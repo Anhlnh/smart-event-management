@@ -1,0 +1,49 @@
+{
+  "name": "smart-event-management",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Smart Event Management System (SEMS) – Website quản lý sự kiện & VOD tích hợp AI (đồ án SE347, UIT)",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "check": "node scripts/check.js",
+    "db:schema": "node scripts/db-run.js database/schema.sql",
+    "db:seed": "node scripts/db-run.js database/seed.sql"
+  },
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
+    "dayjs": "^1.11.23",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "express-mysql-session": "^3.0.3",
+    "express-rate-limit": "^8.7.5",
+    "express-session": "^1.19.0",
+    "express-validator": "^7.3.2",
+    "helmet": "^8.3.0",
+    "mammoth": "^1.13.1",
+    "multer": "^2.5.0",
+    "mysql2": "^3.26.1",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.3",
+    "pdf-parse": "^2.4.5",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "nodemon": "^3.1.14",
+    "prettier": "^3.10.2"
+  }
+}

@@ -1,0 +1,10 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/header') %>
+<main class="container py-5 text-center">
+  <p class="display-4 fw-bold ss-text-primary">Ối</p>
+  <h1 class="h4"><%= message %></h1>
+  <% if (stack) { %><pre class="text-start small bg-light p-3 mt-3 rounded"><%= stack %></pre><% } %>
+  <a class="btn btn-primary mt-3" href="/">Về trang chủ</a>
+</main>
+<%- include('../partials/footer') %>
+<%- include('../partials/scripts') %>

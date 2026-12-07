@@ -1,0 +1,56 @@
+<%# Trang mẫu C02 — viết các trang khác theo khuôn này. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main class="container py-4">
+  <h1 class="h4 mb-3">Sự kiện</h1>
+
+  <form class="row g-2 align-items-end mb-4" method="get" action="/events" id="eventFilters">
+    <div class="col-6 col-md-3">
+      <label class="form-label small" for="fCategory">Danh mục</label>
+      <select class="form-select" id="fCategory" name="category">
+        <option value="">Tất cả</option>
+        <% categories.forEach(function (c) { %>
+          <option value="<%= c.slug %>" <%= filters.category === c.slug ? 'selected' : '' %>><%= c.name %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="fMode">Hình thức</label>
+      <select class="form-select" id="fMode" name="mode">
+        <option value="">Tất cả</option>
+        <option value="offline" <%= filters.mode === 'offline' ? 'selected' : '' %>>Trực tiếp</option>
+        <option value="online" <%= filters.mode === 'online' ? 'selected' : '' %>>Trực tuyến</option>
+        <option value="hybrid" <%= filters.mode === 'hybrid' ? 'selected' : '' %>>Kết hợp</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="fFrom">Từ ngày</label>
+      <input class="form-control <%= errors.from ? 'is-invalid' : '' %>" type="date" id="fFrom" name="from" value="<%= filters.from || '' %>">
+      <% if (errors.from) { %><div class="invalid-feedback"><%= errors.from %></div><% } %>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="fPrice">Giá</label>
+      <select class="form-select" id="fPrice" name="price">
+        <option value="">Tất cả</option>
+        <option value="free" <%= filters.price === 'free' ? 'selected' : '' %>>Miễn phí</option>
+        <option value="paid" <%= filters.price === 'paid' ? 'selected' : '' %>>Có phí</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-3 d-grid">
+      <button class="btn btn-primary" type="submit"><i class="bi bi-funnel"></i> Lọc</button>
+    </div>
+  </form>
+
+  <% if (events.length === 0) { %>
+    <%- include('../../partials/components/empty-state', { message: 'Không có sự kiện phù hợp với bộ lọc.', actionHref: '/events', actionText: 'Xoá bộ lọc' }) %>
+  <% } else { %>
+    <div class="row g-3">
+      <% events.forEach(function (e) { %>
+        <div class="col-12 col-sm-6 col-lg-4"><%- include('../../partials/components/event-card', { event: e }) %></div>
+      <% }) %>
+    </div>
+    <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+  <% } %>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/events-list.js'] }) %>

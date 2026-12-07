@@ -1,0 +1,39 @@
+<%# Thanh điều hướng chung. P2.02 hoàn thiện (chuông thông báo, menu theo vai trò). %>
+<header class="ss-header border-bottom bg-white sticky-top">
+  <nav class="navbar navbar-expand-lg container">
+    <a class="navbar-brand ss-brand" href="/">SEMS</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Mở menu">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link <%= path.startsWith('/events') ? 'active' : '' %>" href="/events">Sự kiện</a></li>
+        <li class="nav-item"><a class="nav-link <%= path.startsWith('/videos') ? 'active' : '' %>" href="/videos">Video</a></li>
+      </ul>
+      <form class="d-flex me-lg-3 my-2 my-lg-0" action="/search" method="get" role="search">
+        <input class="form-control" type="search" name="q" placeholder="Tìm sự kiện, diễn giả, video" aria-label="Tìm kiếm">
+      </form>
+      <% if (currentUser) { %>
+        <div class="dropdown">
+          <button class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown" type="button"><%= currentUser.full_name %></button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="/me/tickets">Vé của tôi</a></li>
+            <% if (currentUser.role === 'organizer') { %><li><a class="dropdown-item" href="/organizer">Khu ban tổ chức</a></li><% } %>
+            <% if (currentUser.role === 'admin') { %><li><a class="dropdown-item" href="/admin">Quản trị</a></li><% } %>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <form action="/logout" method="post">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="dropdown-item" type="submit">Đăng xuất</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      <% } else { %>
+        <a class="btn btn-outline-primary me-2" href="/login">Đăng nhập</a>
+        <a class="btn btn-primary" href="/register">Đăng ký</a>
+      <% } %>
+    </div>
+  </nav>
+</header>
+<%- include('flash') %>
