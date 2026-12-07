@@ -16,16 +16,16 @@ Trước khi viết code cho một việc, **đọc theo thứ tự**: mục li�
 
 ## 1. Stack cố định — không thêm, không đổi
 
-| Lớp | Dùng | KHÔNG dùng |
-| --- | --- | --- |
-| Runtime | Node.js ≥ 22, CommonJS (`require`/`module.exports`) | ESM `import`, TypeScript |
-| Web | Express 5, EJS (render phía server), express-session | React, Vue, Next, Nest, Handlebars, Pug |
-| Giao diện | Bootstrap 5.3 + jQuery 3.7 qua CDN, `public/css/tokens.css` | Tailwind, MUI, styled-components, jQuery 4 |
-| CSDL | MySQL 8 qua `mysql2/promise`, gọi qua `src/config/db.js` | ORM (Sequelize, Prisma, TypeORM, Knex), MongoDB |
-| Real-time | Socket.IO 4 qua `src/sockets` | WebSocket tự viết, Pusher, Firebase |
-| AI | `@google/genai` qua `src/ai/gemini.js` | OpenAI SDK, LangChain, LlamaIndex, vector DB, gọi Gemini từ trình duyệt |
-| Media | Cloudinary qua `src/services/upload.js`; video phát bằng thẻ `<video>` + hls.js | Video.js, lưu file lên ổ server |
-| Khác | bcryptjs, helmet, express-rate-limit, express-validator, multer, nodemailer, qrcode, dayjs, node-cron, pdf-parse, mammoth | moment, axios ở backend (dùng `fetch` có sẵn) |
+| Lớp       | Dùng                                                                                                                      | KHÔNG dùng                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Runtime   | Node.js ≥ 22, CommonJS (`require`/`module.exports`)                                                                       | ESM `import`, TypeScript                                                |
+| Web       | Express 5, EJS (render phía server), express-session                                                                      | React, Vue, Next, Nest, Handlebars, Pug                                 |
+| Giao diện | Bootstrap 5.3 + jQuery 3.7 qua CDN, `public/css/tokens.css`                                                               | Tailwind, MUI, styled-components, jQuery 4                              |
+| CSDL      | MySQL 8 qua `mysql2/promise`, gọi qua `src/config/db.js`                                                                  | ORM (Sequelize, Prisma, TypeORM, Knex), MongoDB                         |
+| Real-time | Socket.IO 4 qua `src/sockets`                                                                                             | WebSocket tự viết, Pusher, Firebase                                     |
+| AI        | `@google/genai` qua `src/ai/gemini.js`                                                                                    | OpenAI SDK, LangChain, LlamaIndex, vector DB, gọi Gemini từ trình duyệt |
+| Media     | Cloudinary qua `src/services/upload.js`; video phát bằng thẻ `<video>` + hls.js                                           | Video.js, lưu file lên ổ server                                         |
+| Khác      | bcryptjs, helmet, express-rate-limit, express-validator, multer, nodemailer, qrcode, dayjs, node-cron, pdf-parse, mammoth | moment, axios ở backend (dùng `fetch` có sẵn)                           |
 
 Muốn thêm package mới: **không tự cài**. Ghi vào mô tả PR lý do, nhóm trưởng duyệt mới được thêm.
 
@@ -58,7 +58,8 @@ public/
   js/pages/<module>-<trang>.js   # JS riêng từng trang
 database/
   schema.sql, seed.sql, tests/
-docs/  prompts/  scripts/  evaluation/
+docs/                # SPEC, API_CONTRACT, CONVENTIONS, UI/AI guide; prompts/ (prompt mẫu cho người dùng AI)
+scripts/             # check.js, db-run.js; evaluation/ (bộ đánh giá AI, kết quả không commit)
 ```
 
 Tên module có sẵn (dùng đúng tên này): `auth`, `users`, `events`, `tickets`, `payments`, `vod`, `organizer`, `admin`,

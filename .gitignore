@@ -7,7 +7,7 @@ npm-debug.log*
 Thumbs.db
 coverage/
 uploads/
-evaluation/results/
+scripts/evaluation/results/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
