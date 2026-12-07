@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Google Sheet phân công & tiến độ
+    url: https://docs.google.com/spreadsheets/d/1r6fKR7DBqcdkxb1nnNExUaMGgupTFUM0YtJdmb-Ppww/edit
+    about: Nhận việc, xem đầu vào/đầu ra và tick checklist ở đây, không mở Issue để nhận việc.

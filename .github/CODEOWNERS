@@ -1,0 +1,12 @@
+# Mọi PR cần nhóm trưởng duyệt trước khi merge (ruleset "Require review from Code Owners" trên nhánh main).
+# Khi nhóm đã quen quy trình, có thể giao thêm người duyệt cho từng phần, ví dụ:
+#   /src/modules/organizer/  @Anhlnh @<github-cua-P5>
+*                         @Anhlnh
+
+# File dùng chung và hợp đồng: luôn do nhóm trưởng giữ.
+/database/                @Anhlnh
+/docs/API_CONTRACT.md     @Anhlnh
+/AGENTS.md                @Anhlnh
+/package.json             @Anhlnh
+/package-lock.json        @Anhlnh
+/.github/                 @Anhlnh

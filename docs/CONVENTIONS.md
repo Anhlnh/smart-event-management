@@ -77,9 +77,12 @@ $(function () {
 
 ## Git
 
-- Nhánh: `feat/<mã việc>-ten-ngan`, `fix/<mã việc>-ten-ngan`. Không push thẳng `main`.
+- Nhánh: `feat/<mã việc>-ten-ngan`, `fix/<mã việc>-ten-ngan` (chữ thường, không dấu); việc chung của nhóm trưởng: `chore/...`, `docs/...`.
+  `main` được khoá trên GitHub: không push thẳng, cần CI xanh và nhóm trưởng duyệt (chi tiết `docs/GITHUB_GUIDE.md` mục 4).
 - Commit: `feat(tickets): huỷ vé trước 24 giờ [P4.07]`, `fix(auth): khoá tạm sau 5 lần sai [P4.01]`.
-- PR nhỏ (lý tưởng < 400 dòng thay đổi), một việc một PR, tiêu đề `[P4.07] Vé của tôi và huỷ vé`.
+- PR nhỏ (lý tưởng < 400 dòng thay đổi), một việc một PR, tiêu đề `[P4.07] Vé của tôi và huỷ vé`. CI job `pr-format` kiểm tra tên nhánh và tiêu đề.
+- Merge bằng squash: tiêu đề PR trở thành commit trên `main`.
+- Lỗi và đổi contract mở Issue theo mẫu trong `.github/ISSUE_TEMPLATE/` (Báo lỗi, Đổi hợp đồng).
 - Kéo `main` mới về trước khi mở PR: `git pull origin main --rebase`.
 - Xung đột ở file dùng chung (routes/index.js, schema.sql…): giữ thay đổi của cả hai bên, hỏi người kia nếu không chắc.
 

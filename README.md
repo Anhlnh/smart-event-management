@@ -42,7 +42,8 @@ Tài khoản demo (mật khẩu `Demo@123`): `admin@sems.local`, `organizer@sems
 | `prompts/SELF_REVIEW_PROMPT.md`, `prompts/BUGFIX_PROMPT.md` | Prompt tự soát trước PR, prompt sửa lỗi | Mọi người |
 | `src/modules/events/` | **Module mẫu** đủ 4 lớp — AI bắt chước khuôn này | AI |
 | `scripts/check.js` (`npm run check`) | Tự bắt vi phạm luật: SQL nối chuỗi, script inline, màu hex, sai stack, sai cấu trúc module… | CI + mọi người |
-| `.github/workflows/ci.yml`, `pull_request_template.md` | CI chạy lint + check mỗi PR; mẫu mô tả PR | GitHub |
+| `.github/workflows/ci.yml`, `pull_request_template.md` | CI chạy lint + check + kiểm tra tên nhánh/tiêu đề mỗi PR; mẫu mô tả PR | GitHub |
+| `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/` | Tự gán nhóm trưởng duyệt PR; mẫu Issue Báo lỗi và Đổi hợp đồng | GitHub |
 
 ## 3. Quy trình mỗi người (tóm tắt)
 
@@ -52,7 +53,8 @@ Tài khoản demo (mật khẩu `Demo@123`): `admin@sems.local`, `organizer@sems
 4. `npm run lint && npm run check` → tự test theo tiêu chí trong `docs/SPEC.md` → dán `prompts/SELF_REVIEW_PROMPT.md`.
 5. Mở PR `[<mã việc>] <tên việc>`, điền template, đổi trạng thái sheet sang Chờ review. Nhóm trưởng merge và chuyển Hoàn thành.
 
-Cần đổi schema, API contract hoặc thêm package → mở Issue nhãn `contract-change`, **không tự đổi**.
+Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đổi hợp đồng**, **không tự đổi**.
+`main` được khoá: không push thẳng, PR cần CI xanh và nhóm trưởng duyệt, merge kiểu squash (xem `docs/GITHUB_GUIDE.md` mục 4).
 
 ## 4. Lệnh
 
