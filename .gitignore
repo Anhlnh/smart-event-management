@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+npm-debug.log*
+.DS_Store
+Thumbs.db
+coverage/
+uploads/
+evaluation/results/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

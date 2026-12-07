@@ -1,0 +1,70 @@
+/* app.css — style dùng chung. Chỉ dùng var(--ss-…) từ tokens.css, không viết mã màu hex ở đây.
+   Class riêng của dự án có tiền tố ss- để không đụng Bootstrap. */
+
+/* Nút Bootstrap theo màu thương hiệu */
+.btn-primary {
+  --bs-btn-bg: var(--ss-primary);
+  --bs-btn-border-color: var(--ss-primary);
+  --bs-btn-hover-bg: var(--ss-primary-hover);
+  --bs-btn-hover-border-color: var(--ss-primary-hover);
+  --bs-btn-active-bg: var(--ss-primary-hover);
+  --bs-btn-disabled-bg: var(--ss-primary);
+  --bs-btn-disabled-border-color: var(--ss-primary);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--ss-primary);
+  --bs-btn-border-color: var(--ss-primary);
+  --bs-btn-hover-bg: var(--ss-primary);
+  --bs-btn-hover-border-color: var(--ss-primary);
+  --bs-btn-active-bg: var(--ss-primary);
+}
+.pagination {
+  --bs-pagination-color: var(--ss-secondary);
+  --bs-pagination-active-bg: var(--ss-primary);
+  --bs-pagination-active-border-color: var(--ss-primary);
+}
+
+/* Bố cục chung */
+.ss-brand {
+  font-weight: 700;
+  color: var(--ss-primary);
+  letter-spacing: -0.02em;
+}
+.ss-text-primary {
+  color: var(--ss-primary);
+}
+.ss-hero {
+  background: var(--ss-surface-soft);
+  color: var(--ss-primary);
+}
+.ss-footer {
+  background: var(--ss-surface);
+}
+
+/* Thẻ */
+.ss-card {
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  box-shadow: var(--ss-shadow);
+  overflow: hidden;
+}
+.ss-card-media img {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.ss-badge {
+  align-self: flex-start;
+  font-size: var(--ss-fs-sm);
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--ss-surface-soft);
+  color: var(--ss-secondary);
+}
+.ss-price {
+  color: var(--ss-primary);
+}
+.ss-empty {
+  background: var(--ss-surface);
+  border: 1px dashed var(--ss-border);
+  border-radius: var(--ss-radius);
+}

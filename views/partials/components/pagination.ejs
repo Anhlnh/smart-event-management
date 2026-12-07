@@ -1,0 +1,19 @@
+<%# Phân trang giữ nguyên bộ lọc. Dùng: include('../../partials/components/pagination', { meta, query: filters }) %>
+<% if (meta && meta.total_pages > 1) {
+  const link = function (p) {
+    const params = new URLSearchParams();
+    Object.entries(query || {}).forEach(function ([k, v]) { if (v) params.set(k, v); });
+    params.set('page', p);
+    return '?' + params.toString();
+  };
+%>
+  <nav aria-label="Phân trang" class="mt-4">
+    <ul class="pagination justify-content-center">
+      <li class="page-item <%= meta.page <= 1 ? 'disabled' : '' %>"><a class="page-link" href="<%= link(meta.page - 1) %>">Trước</a></li>
+      <% for (let p = 1; p <= meta.total_pages; p++) { %>
+        <li class="page-item <%= p === meta.page ? 'active' : '' %>"><a class="page-link" href="<%= link(p) %>"><%= p %></a></li>
+      <% } %>
+      <li class="page-item <%= meta.page >= meta.total_pages ? 'disabled' : '' %>"><a class="page-link" href="<%= link(meta.page + 1) %>">Sau</a></li>
+    </ul>
+  </nav>
+<% } %>

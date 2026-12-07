@@ -1,0 +1,72 @@
+# Smart Event Management System (SEMS)
+
+> Website quản lý sự kiện có thư viện video xem lại (VOD) và trợ lý AI
+
+Đồ án SE347 Công nghệ Web và ứng dụng (UIT). Express 5 + EJS + Bootstrap 5 + MySQL 8 + Socket.IO + Gemini API.
+
+Repo này là **bộ kit khởi đầu**: khung code chạy được, luật chung cho AI (vibe code), hợp đồng API, schema CSDL và prompt mẫu.
+Mục tiêu: 6 người dùng 6 công cụ AI khác nhau vẫn ra code cùng một kiểu, ghép vào là chạy.
+
+## 1. Cài đặt (10 phút)
+
+Cần: Node.js ≥ 22, MySQL 8 (cài máy hoặc dùng chung Aiven), Git.
+
+```bash
+git clone https://github.com/Anhlnh/smart-event-management.git && cd smart-event-management
+npm install
+cp .env.example .env            # Windows: copy .env.example .env  — rồi điền DB_*, SESSION_SECRET
+# Tạo database rỗng tên sems (MySQL Workbench hoặc: CREATE DATABASE sems CHARACTER SET utf8mb4;)
+npm run db:schema               # tạo 35 bảng
+npm run db:seed                 # dữ liệu demo tối thiểu
+npm run dev                     # http://localhost:3000
+```
+
+Tài khoản demo (mật khẩu `Demo@123`): `admin@sems.local`, `organizer@sems.local`, `attendee@sems.local`
+(đăng nhập dùng được sau khi xong việc P4.01).
+
+## 2. Bộ kit gồm những gì
+
+| File | Để làm gì | Ai đọc |
+| --- | --- | --- |
+| `AGENTS.md` | **Luật bắt buộc** cho mọi AI: stack, cấu trúc thư mục, luật backend/frontend/AI, quy trình | Mọi AI (tự nạp) + mọi người |
+| `CLAUDE.md`, `.cursor/rules/sems.mdc`, `.github/copilot-instructions.md` | Trỏ Claude Code / Cursor / Copilot về AGENTS.md, để AI **tự nạp luật** khi mở repo | Công cụ AI |
+| `docs/SPEC.md` | Đặc tả tính năng F01–F42, AI01–AI07 kèm tiêu chí chấp nhận | Mọi người |
+| `docs/API_CONTRACT.md` | Route, format JSON, mã lỗi, sự kiện Socket.IO — **nguồn sự thật** để FE/BE khớp nhau | Mọi người |
+| `database/schema.sql` | 35 bảng — **nguồn sự thật** tên bảng/cột | Mọi người |
+| `docs/CONVENTIONS.md` | Đặt tên, khuôn một tính năng, Git, cách làm việc với AI | Mọi người |
+| `docs/UI_GUIDE.md` | Màu, font, component, thư viện frontend | P2, P3, P4, P5 |
+| `docs/AI_GUIDE.md` | Cách gọi Gemini, quy tắc an toàn, bộ đánh giá | P1 (và ai đụng AI) |
+| `docs/GITHUB_GUIDE.md` | Git từ A–Z: clone, nhánh, PR, xử lý conflict, cài đặt repo | Mọi người (đọc trước tiên) |
+| `docs/REVIEW_CHECKLIST.md` | Checklist trước khi mở PR / khi review | Mọi người |
+| `prompts/TASK_PROMPT.md` | **Prompt dán vào AI đầu mỗi việc** (điền mã việc từ sheet) | Mọi người |
+| `prompts/SELF_REVIEW_PROMPT.md`, `prompts/BUGFIX_PROMPT.md` | Prompt tự soát trước PR, prompt sửa lỗi | Mọi người |
+| `src/modules/events/` | **Module mẫu** đủ 4 lớp — AI bắt chước khuôn này | AI |
+| `scripts/check.js` (`npm run check`) | Tự bắt vi phạm luật: SQL nối chuỗi, script inline, màu hex, sai stack, sai cấu trúc module… | CI + mọi người |
+| `.github/workflows/ci.yml`, `pull_request_template.md` | CI chạy lint + check mỗi PR; mẫu mô tả PR | GitHub |
+
+## 3. Quy trình mỗi người (tóm tắt)
+
+1. Nhận việc trên Google Sheet nhóm, tab **"Việc SEMS"** (trạng thái Đang làm), tick từng bước ở tab **"Checklist SEMS"**. Chưa quen Git: đọc `docs/GITHUB_GUIDE.md`.
+2. `git checkout -b feat/<mã việc>-ten-ngan`
+3. Mở repo bằng công cụ AI của bạn → dán `prompts/TASK_PROMPT.md` đã điền → duyệt danh sách file AI định sửa → cho viết code.
+4. `npm run lint && npm run check` → tự test theo tiêu chí trong `docs/SPEC.md` → dán `prompts/SELF_REVIEW_PROMPT.md`.
+5. Mở PR `[<mã việc>] <tên việc>`, điền template, đổi trạng thái sheet sang Chờ review. Nhóm trưởng merge và chuyển Hoàn thành.
+
+Cần đổi schema, API contract hoặc thêm package → mở Issue nhãn `contract-change`, **không tự đổi**.
+
+## 4. Lệnh
+
+| Lệnh | Việc |
+| --- | --- |
+| `npm run dev` | Chạy có tự khởi động lại (nodemon) |
+| `npm start` | Chạy production |
+| `npm run lint` | ESLint |
+| `npm run check` | Kiểm tra luật dự án |
+| `npm run format` | Prettier cho file JS/CSS/JSON |
+| `npm run db:schema` / `npm run db:seed` | Tạo bảng / nạp seed vào DB trong `.env` (xoá dữ liệu cũ!) |
+
+## 5. Ghi chú
+
+- MySQL cài trên máy (localhost) được tự cho phép lấy public key khi đăng nhập; Aiven thì đặt `DB_SSL=true`.
+- Tên model Gemini trong `.env.example` theo lựa chọn của nhóm; kiểm tra lại đúng tên trong Google AI Studio trước khi dùng.
+- Procedure, hàm `current_org()` và view `v_org_*` thuộc việc P1.02/P1.03 (file `database/procedures.sql`, chạy bằng Workbench vì có DELIMITER).

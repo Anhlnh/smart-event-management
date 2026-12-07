@@ -1,0 +1,16 @@
+---
+description: Luật bắt buộc của dự án SEMS (đồng bộ với AGENTS.md)
+alwaysApply: true
+---
+
+Đọc và tuân thủ tuyệt đối @AGENTS.md ở gốc repo. Trước khi viết code cho một việc, đọc phần liên quan trong
+@docs/SPEC.md, @docs/API_CONTRACT.md, @database/schema.sql, @docs/CONVENTIONS.md và module mẫu src/modules/events/.
+
+Tóm tắt các luật hay bị vi phạm nhất:
+- CommonJS, Express 5, EJS, Bootstrap 5 + jQuery 3.7. Không React/Tailwind/ORM/axios. Không cài package mới.
+- route → validator → controller → service; SQL qua src/config/db.js, luôn dùng `?`; tên bảng/cột đúng schema.sql.
+- API trả res.ok(data, meta) hoặc throw AppError(code, message, status) với mã trong API_CONTRACT.md.
+- Thao tác vé chỉ qua stored procedure. Quyền kiểm tra ở server bằng requireLogin/requireRole.
+- View: không script inline, không onclick=, in dữ liệu bằng <%= %>; màu chỉ từ public/css/tokens.css.
+- Gemini chỉ qua src/ai/gemini.js; tool ghi của agent chỉ tạo pending_actions.
+- Chỉ sửa file trong phạm vi việc đang làm. Xong thì chạy npm run lint và npm run check.

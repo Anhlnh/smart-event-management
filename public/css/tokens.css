@@ -1,0 +1,50 @@
+/* =====================================================================
+   tokens.css — NƠI DUY NHẤT định nghĩa màu, font, bo góc, bóng, khoảng cách.
+   File khác chỉ dùng var(--ss-…). Muốn thêm/đổi token: báo P2 (UI/UX).
+   Bảng màu giữ từ thiết kế đã chốt của nhóm (navy + trắng ngà + xanh thép).
+   ===================================================================== */
+:root {
+  /* Màu thương hiệu */
+  --ss-primary: #1b2a4a; /* navy: nút chính, tiêu đề, header */
+  --ss-primary-hover: #14203a;
+  --ss-secondary: #3d5a80; /* xanh thép: link, icon, nút phụ */
+  --ss-accent-soft: #a9c1de; /* xanh nhạt: viền nhấn, badge */
+  --ss-surface-soft: #e6ecf4; /* nền khối nhấn (hero, chat agent) */
+  --ss-bg: #f7f5ef; /* trắng ngà: nền trang */
+  --ss-surface: #ffffff; /* nền thẻ, form */
+  --ss-text: #1f2633;
+  --ss-text-muted: #5b6475;
+  --ss-border: #dde3ec;
+
+  /* Màu trạng thái */
+  --ss-success: #2e7d4f;
+  --ss-warning: #b7791f;
+  --ss-danger: #b4232c; /* đỏ trầm: lỗi, giá giảm, hết vé */
+  --ss-info: #3d5a80;
+
+  /* Chữ */
+  --ss-font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ss-fs-sm: 0.875rem;
+  --ss-fs-base: 1rem;
+  --ss-fs-lg: 1.125rem;
+
+  /* Hình khối */
+  --ss-radius-sm: 6px;
+  --ss-radius: 10px;
+  --ss-radius-lg: 16px;
+  --ss-shadow: 0 1px 2px rgba(27, 42, 74, 0.06), 0 4px 16px rgba(27, 42, 74, 0.06);
+  --ss-space-section: 3rem;
+
+  /* Ánh xạ sang biến Bootstrap 5.3 */
+  --bs-body-font-family: var(--ss-font);
+  --bs-body-color: var(--ss-text);
+  --bs-body-bg: var(--ss-bg);
+  --bs-border-color: var(--ss-border);
+  --bs-link-color: var(--ss-secondary);
+  --bs-link-color-rgb: 61, 90, 128;
+  --bs-link-hover-color: var(--ss-primary);
+  --bs-primary: var(--ss-primary);
+  --bs-primary-rgb: 27, 42, 74;
+  --bs-border-radius: var(--ss-radius-sm);
+  --bs-border-radius-lg: var(--ss-radius);
+}

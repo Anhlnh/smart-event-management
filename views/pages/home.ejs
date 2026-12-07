@@ -1,0 +1,21 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/header') %>
+<main class="container py-4">
+  <section class="ss-hero rounded-4 p-4 p-md-5 mb-4">
+    <h1 class="display-6 fw-bold mb-2">Sự kiện, vé và video xem lại ở một nơi</h1>
+    <p class="lead mb-0">Tìm hội thảo, workshop trong trường, đăng ký bằng một cú nhấp và xem lại khi lỡ buổi.</p>
+  </section>
+
+  <h2 class="h5 mb-3">Sắp diễn ra</h2>
+  <% if (featured.length === 0) { %>
+    <%- include('../partials/components/empty-state', { message: 'Chưa có sự kiện nào sắp diễn ra.' }) %>
+  <% } else { %>
+    <div class="row g-3">
+      <% featured.forEach(function (e) { %>
+        <div class="col-12 col-sm-6 col-lg-4"><%- include('../partials/components/event-card', { event: e }) %></div>
+      <% }) %>
+    </div>
+  <% } %>
+</main>
+<%- include('../partials/footer') %>
+<%- include('../partials/scripts') %>

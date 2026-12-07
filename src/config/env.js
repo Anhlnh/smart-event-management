@@ -1,0 +1,67 @@
+// Đọc biến môi trường MỘT lần, ở MỘT chỗ. Code khác chỉ require file này, không đọc process.env trực tiếp.
+require('dotenv').config({ quiet: true });
+
+function required(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`Thiếu biến môi trường ${name} — xem .env.example`);
+  return value;
+}
+
+const env = {
+  nodeEnv: process.env.NODE_ENV || 'development',
+  isDev: (process.env.NODE_ENV || 'development') === 'development',
+  port: Number(process.env.PORT || 3000),
+  appUrl: process.env.APP_URL || 'http://localhost:3000',
+  sessionSecret: required('SESSION_SECRET'),
+
+  db: {
+    host: required('DB_HOST'),
+    port: Number(process.env.DB_PORT || 3306),
+    user: required('DB_USER'),
+    password: process.env.DB_PASSWORD || '',
+    database: required('DB_NAME'),
+    ssl: process.env.DB_SSL === 'true',
+    // MySQL 8 trên máy cá nhân (không TLS) cần lấy public key để đăng nhập bằng caching_sha2_password.
+    allowPublicKeyRetrieval: ['localhost', '127.0.0.1'].includes(process.env.DB_HOST || ''),
+    // Tài khoản chỉ đọc cho copilot text-to-SQL (AI04). Để trống khi chưa làm P1.03.
+    copilotUser: process.env.DB_COPILOT_USER || '',
+    copilotPassword: process.env.DB_COPILOT_PASSWORD || '',
+  },
+
+  gemini: {
+    apiKey: process.env.GEMINI_API_KEY || '',
+    modelMain: process.env.GEMINI_MODEL_MAIN || '',
+    modelLite: process.env.GEMINI_MODEL_LITE || '',
+    modelEmbed: process.env.GEMINI_MODEL_EMBED || '',
+  },
+
+  ai: {
+    ragMinScore: Number(process.env.RAG_MIN_SCORE || 0.6),
+    qaClusterThreshold: Number(process.env.QA_CLUSTER_THRESHOLD || 0.82),
+    rateLimitPerMinute: Number(process.env.AI_RATE_LIMIT_PER_MINUTE || 10),
+  },
+
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+    apiKey: process.env.CLOUDINARY_API_KEY || '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET || '',
+    folder: process.env.CLOUDINARY_FOLDER || 'sems',
+  },
+
+  mail: {
+    host: process.env.SMTP_HOST || '',
+    port: Number(process.env.SMTP_PORT || 587),
+    user: process.env.SMTP_USER || '',
+    password: process.env.SMTP_PASSWORD || '',
+    from: process.env.MAIL_FROM || 'SEMS <no-reply@sems.local>',
+  },
+
+  vnpay: {
+    tmnCode: process.env.VNPAY_TMN_CODE || '',
+    hashSecret: process.env.VNPAY_HASH_SECRET || '',
+    url: process.env.VNPAY_URL || 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+    returnUrl: process.env.VNPAY_RETURN_URL || 'http://localhost:3000/payments/vnpay/return',
+  },
+};
+
+module.exports = env;
