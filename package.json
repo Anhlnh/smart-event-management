@@ -12,7 +12,7 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "lint": "eslint .",
-    "format": "prettier --write .",
+    "format": "prettier --write \"{src,public,scripts,database}/**/*.{js,css,json}\" \"*.{js,json}\"",
     "check": "node scripts/check.js",
     "db:schema": "node scripts/db-run.js database/schema.sql",
     "db:seed": "node scripts/db-run.js database/seed.sql"
@@ -45,5 +45,12 @@
     "globals": "^17.15.0",
     "nodemon": "^3.1.14",
     "prettier": "^3.10.2"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "semi": true,
+    "trailingComma": "all",
+    "printWidth": 120,
+    "endOfLine": "lf"
   }
 }
