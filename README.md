@@ -7,6 +7,15 @@
 Repo này là **bộ kit khởi đầu**: khung code chạy được, luật chung cho AI (vibe code), hợp đồng API, schema CSDL và prompt mẫu.
 Mục tiêu: 6 người dùng 6 công cụ AI khác nhau vẫn ra code cùng một kiểu, ghép vào là chạy.
 
+> **Thành viên mới bắt đầu ở đây**
+>
+> 1. Mở [Google Sheet phân công & tiến độ](https://docs.google.com/spreadsheets/d/1r6fKR7DBqcdkxb1nnNExUaMGgupTFUM0YtJdmb-Ppww/edit),
+>    đọc tab **Hướng dẫn SEMS**, điền tên mình ở tab **Tổng hợp SEMS**.
+> 2. Cài đặt và chạy thử theo mục 1 bên dưới (chưa quen Git: `docs/GITHUB_GUIDE.md`). File `.env` xin nhóm trưởng gửi riêng.
+> 3. Đọc `AGENTS.md` và phần của mình trong `docs/SPEC.md`, rồi nhận việc đầu tiên trên tab **Việc SEMS**.
+>
+> `main` đã khoá: mọi thay đổi qua Pull Request, CI xanh và nhóm trưởng duyệt (luật ở `docs/GITHUB_GUIDE.md` mục 4).
+
 ## 1. Cài đặt (10 phút)
 
 Cần: Node.js ≥ 22, MySQL 8 (cài máy hoặc dùng chung Aiven), Git.
