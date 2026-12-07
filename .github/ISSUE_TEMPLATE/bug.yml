@@ -1,0 +1,40 @@
+name: Báo lỗi
+description: Lỗi tìm thấy khi tự test hoặc kiểm thử chéo (P7.02)
+title: '[Bug] '
+labels: [bug]
+body:
+  - type: input
+    id: task
+    attributes:
+      label: Mã việc liên quan
+      description: Lấy ở tab "Việc SEMS", ví dụ P4.07
+      placeholder: P4.07
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Mức độ
+      options:
+        - Chặn demo (trang sập, sai dữ liệu, lộ quyền)
+        - Sai chức năng nhưng có cách né
+        - Giao diện / chữ
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện
+      placeholder: |
+        1. Đăng nhập attendee@sems.local
+        2. Vào /tickets
+        3. Bấm Huỷ vé ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Mong đợi và thực tế
+      placeholder: Mong đợi … / Thực tế … (dán ảnh chụp, log console nếu có)
+    validations:
+      required: true

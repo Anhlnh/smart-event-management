@@ -1,0 +1,37 @@
+name: Đổi hợp đồng (schema, API, package)
+description: Bắt buộc mở trước khi đổi database/schema.sql, docs/API_CONTRACT.md, sự kiện Socket.IO hoặc thêm package
+title: '[Contract] '
+labels: [contract-change]
+body:
+  - type: input
+    id: task
+    attributes:
+      label: Mã việc cần thay đổi này
+      placeholder: P5.03
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Loại thay đổi
+      options:
+        - Thêm/sửa bảng hoặc cột (schema.sql)
+        - Thêm/sửa route hoặc format JSON (API_CONTRACT.md)
+        - Thêm/sửa sự kiện Socket.IO
+        - Thêm package npm
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Thay đổi đề xuất
+      description: Ghi chính xác tên bảng/cột/kiểu, route, payload hoặc tên + phiên bản package
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Lý do và ảnh hưởng
+      description: Vì sao không làm được với contract hiện tại? Module của ai bị ảnh hưởng?
+    validations:
+      required: true

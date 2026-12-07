@@ -49,9 +49,9 @@ npm run lint && npm run check
 git push -u origin feat/P4.07-huy-ve
 ```
 
-6. Vào GitHub → nút **Compare & pull request** → tiêu đề `[P4.07] Vé của tôi và huỷ vé` → điền template → chọn nhóm trưởng ở **Reviewers** → Create.
+6. Vào GitHub → nút **Compare & pull request** → tiêu đề `[P4.07] Vé của tôi và huỷ vé` → điền template → Create. Nhóm trưởng được tự gán duyệt (CODEOWNERS).
 7. Trên sheet: dán link PR vào cột "Link PR / sản phẩm", đổi trạng thái sang **Chờ review**.
-8. Khi CI đỏ (dấu ✗): bấm **Details** xem lỗi, sửa trên máy, commit và `git push` lại — PR tự cập nhật.
+8. Khi CI đỏ (dấu ✗): bấm **Details** xem lỗi, sửa trên máy, commit và `git push` lại — PR tự cập nhật. Luật merge xem mục 4.
 9. Khi được merge: xoá nhánh trên GitHub (nút **Delete branch**), về máy `git checkout main && git pull`.
 
 ## 3. Xử lý sự cố thường gặp
@@ -64,11 +64,24 @@ git push -u origin feat/P4.07-huy-ve
 | Lỡ commit file `.env` hoặc key | Báo nhóm trưởng ngay để đổi key; xoá file khỏi Git bằng `git rm --cached .env`. |
 | Cài thêm package | Không tự cài. Mở Issue nhãn `contract-change`. |
 
-## 4. Dành cho nhóm trưởng (cài một lần)
+## 4. Luật đang bật trên GitHub (nhánh `main`)
 
-- **Settings → Collaborators → Add people**: mời 5 thành viên, quyền Write.
-- **Settings → Branches → Add branch ruleset** (hoặc *Add classic branch protection rule*) cho `main`:
-  bật *Require a pull request before merging* (1 approval), *Require status checks to pass* → chọn `lint-and-check`,
-  *Block force pushes*. Repo private cần GitHub Pro (miễn phí qua GitHub Student Developer Pack) mới có luật này.
-- **Settings → General → Pull Requests**: chỉ bật *Allow squash merging*, bật *Automatically delete head branches*.
-- **Issues → Labels**: tạo nhãn `contract-change`, `bug`, `P1`…`P7`.
+| Luật | Nghĩa là |
+| --- | --- |
+| Không push thẳng, không force push, không xoá `main` | Mọi thay đổi phải đi qua Pull Request. `git push origin main` sẽ bị từ chối. |
+| Cần 1 lượt duyệt của Code Owner (`.github/CODEOWNERS`) | Nhóm trưởng phải bấm Approve thì mới merge được. Có commit mới sau khi duyệt thì phải duyệt lại. |
+| Phải giải quyết hết bình luận review | Bấm **Resolve conversation** sau khi sửa xong góp ý. |
+| CI phải xanh: `lint-and-check` và `pr-format` | `lint-and-check` chạy `npm run lint` + `npm run check`. `pr-format` kiểm tra tên nhánh (`feat/P4.07-huy-ve`, `fix/...`, `chore/...`, `docs/...`) và tiêu đề PR (`[P4.07] Tên việc`, `[chore] ...`, `[docs] ...`). Sai tên thì sửa tiêu đề PR trên GitHub; sai tên nhánh thì tạo nhánh đúng tên và mở PR mới. |
+| Nhánh phải cập nhật với `main` trước khi merge | GitHub hiện nút **Update branch**, hoặc trên máy chạy `git pull origin main --rebase` rồi `git push --force-with-lease`. |
+| Chỉ squash merge, nhánh tự xoá sau khi merge | Mỗi PR thành đúng 1 commit trên `main`, lấy tiêu đề PR làm thông điệp. |
+
+Issue: bấm **New issue** và chọn mẫu **Báo lỗi** hoặc **Đổi hợp đồng (schema, API, package)**. Không mở Issue trống;
+nhận việc thì dùng Google Sheet.
+
+## 5. Dành cho nhóm trưởng
+
+- Mời thành viên: **Settings → Collaborators → Add people**, quyền **Write** (không cấp Admin để luật không bị bỏ qua).
+- Nhãn có sẵn: `bug`, `contract-change`, `P1`…`P7`. Gắn nhãn phần vào Issue để lọc theo người phụ trách.
+- Duyệt PR: đọc theo `docs/REVIEW_CHECKLIST.md`, xem tab **Checks** xanh rồi mới **Squash and merge**. Sau khi merge,
+  đổi trạng thái việc trên sheet sang **Hoàn thành**.
+- Chủ repo vẫn được bỏ qua luật khi khẩn cấp (bypass) — chỉ dùng khi sửa lỗi chặn demo và ghi rõ lý do trong PR.
