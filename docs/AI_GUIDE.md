@@ -29,13 +29,15 @@ const { SAFETY_RULES, nowLine } = require('../prompts/common');
 
 // Văn bản / function calling
 const response = await gemini.generate({
-  feature: 'AI01', userId: user?.id, tier: 'main',
+  feature: 'AI01',
+  userId: user?.id,
+  tier: 'main',
   systemInstruction: `${SAFETY_RULES}\n${nowLine()}\n…`,
-  contents: history,                 // [{ role: 'user'|'model', parts: [{ text }] }, …]
-  tools: toGeminiTools(),            // từ agent/tools.js
+  contents: history, // [{ role: 'user'|'model', parts: [{ text }] }, …]
+  tools: toGeminiTools(), // từ agent/tools.js
 });
-response.functionCalls;              // [{ name, args }] hoặc undefined
-response.text;                       // câu trả lời khi không gọi hàm
+response.functionCalls; // [{ name, args }] hoặc undefined
+response.text; // câu trả lời khi không gọi hàm
 
 // JSON theo schema (AI03, AI04, AI06…)
 const draft = await gemini.generateJson({ feature: 'AI03', userId, tier: 'lite', schema, contents });
@@ -66,14 +68,14 @@ const score = gemini.cosine(qVec, chunk.embedding);
 
 ## Đánh giá (P1.13, P7.01)
 
-Bộ dữ liệu trong `evaluation/datasets/` (JSON, một file mỗi tính năng), kết quả ghi `evaluation/results/` (không commit).
+Bộ dữ liệu trong `scripts/evaluation/datasets/` (JSON, một file mỗi tính năng), kết quả ghi `scripts/evaluation/results/` (không commit).
 
-| File | Mỗi phần tử | Chỉ số |
-| --- | --- | --- |
-| `agent.json` | `{ message, expected_tool, expected_args? }` | tỉ lệ đúng hàm, đúng tham số, 100% ghi qua xác nhận |
-| `poster.json` | `{ image_path \| text, expected: EventDraft }` | độ chính xác từng trường |
-| `copilot.json` | `{ question, gold_sql }` | execution accuracy, tỉ lệ chặn SQL xấu |
-| `rag.json` | `{ event_id, question, answerable, expected_page? }` | đúng + trích đúng trang, từ chối đúng |
-| `qa.json` | `{ content, gold_group }` | purity, quét ngưỡng 0,75–0,90 |
+| File           | Mỗi phần tử                                          | Chỉ số                                              |
+| -------------- | ---------------------------------------------------- | --------------------------------------------------- |
+| `agent.json`   | `{ message, expected_tool, expected_args? }`         | tỉ lệ đúng hàm, đúng tham số, 100% ghi qua xác nhận |
+| `poster.json`  | `{ image_path \| text, expected: EventDraft }`       | độ chính xác từng trường                            |
+| `copilot.json` | `{ question, gold_sql }`                             | execution accuracy, tỉ lệ chặn SQL xấu              |
+| `rag.json`     | `{ event_id, question, answerable, expected_page? }` | đúng + trích đúng trang, từ chối đúng               |
+| `qa.json`      | `{ content, gold_group }`                            | purity, quét ngưỡng 0,75–0,90                       |
 
 Viết bộ dữ liệu **trước** khi chỉnh prompt, không sửa bộ test cho khớp kết quả.

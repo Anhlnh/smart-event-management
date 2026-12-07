@@ -3,10 +3,10 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 module.exports = [
-  { ignores: ['node_modules/**', 'evaluation/results/**'] },
+  { ignores: ['node_modules/**', 'scripts/evaluation/results/**'] },
   js.configs.recommended,
   {
-    files: ['src/**/*.js', 'scripts/**/*.js', 'database/**/*.js', 'evaluation/**/*.js', 'eslint.config.js'],
+    files: ['src/**/*.js', 'scripts/**/*.js', 'database/**/*.js', 'eslint.config.js'],
     languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: { ...globals.node } },
     rules: {
       'no-unused-vars': ['error', { argsIgnorePattern: '^_|^next$|^req$|^res$' }],
