@@ -14,7 +14,7 @@ Mục tiêu: 6 người dùng 6 công cụ AI khác nhau vẫn ra code cùng m�
 > 2. Cài đặt và chạy thử theo mục 1 bên dưới (chưa quen Git: `docs/GITHUB_GUIDE.md`). File `.env` xin nhóm trưởng gửi riêng.
 > 3. Đọc `AGENTS.md` và phần của mình trong `docs/SPEC.md`, rồi nhận việc đầu tiên trên tab **Việc SEMS**.
 >
-> `main` đã khoá: mọi thay đổi qua Pull Request, CI xanh và nhóm trưởng duyệt (luật ở `docs/GITHUB_GUIDE.md` mục 4).
+> `main` đã khoá: mọi thay đổi qua Pull Request, CI xanh và nhóm trưởng duyệt (luật ở `docs/GITHUB_GUIDE.md` mục 5).
 
 ## 1. Cài đặt (10 phút)
 
@@ -64,7 +64,7 @@ Các file cấu hình còn lại ở thư mục gốc (`package.json`, `eslint.c
 | `docs/CONVENTIONS.md`                                                    | Đặt tên, khuôn một tính năng, Git, cách làm việc với AI                                     | Mọi người                   |
 | `docs/UI_GUIDE.md`                                                       | Màu, font, component, thư viện frontend                                                     | P2, P3, P4, P5              |
 | `docs/AI_GUIDE.md`                                                       | Kiến trúc AI, cách gọi Gemini và ai-service, bộ đánh giá                                    | P1 (và ai đụng AI)          |
-| `docs/GITHUB_GUIDE.md`                                                   | Git từ A–Z: clone, nhánh, PR, xử lý conflict, cài đặt repo                                  | Mọi người (đọc trước tiên)  |
+| `docs/GITHUB_GUIDE.md`                                                   | Git từ A–Z: clone, nhánh cá nhân, PR, xử lý conflict, luật repo                                | Mọi người (đọc trước tiên)  |
 | `docs/REVIEW_CHECKLIST.md`                                               | Checklist trước khi mở PR / khi review                                                      | Mọi người                   |
 | `docs/prompts/TASK_PROMPT.md`                                            | **Prompt dán vào AI đầu mỗi việc** (điền mã việc từ sheet)                                  | Mọi người                   |
 | `docs/prompts/SELF_REVIEW_PROMPT.md`, `docs/prompts/BUGFIX_PROMPT.md`    | Prompt tự soát trước PR, prompt sửa lỗi                                                     | Mọi người                   |
@@ -76,13 +76,13 @@ Các file cấu hình còn lại ở thư mục gốc (`package.json`, `eslint.c
 ## 4. Quy trình mỗi người (tóm tắt)
 
 1. Nhận việc trên Google Sheet nhóm, tab **"Việc SEMS"** (trạng thái Đang làm), tick từng bước ở tab **"Checklist SEMS"**. Chưa quen Git: đọc `docs/GITHUB_GUIDE.md`.
-2. `git checkout -b feat/<mã việc>-ten-ngan`
+2. Làm trên nhánh của mình (`git switch p<số phần>-<tên>`, vd `p3-phuc`), trước mỗi việc chạy `git pull origin main`.
 3. Mở repo bằng công cụ AI của bạn → dán `docs/prompts/TASK_PROMPT.md` đã điền → duyệt danh sách file AI định sửa → cho viết code.
 4. `npm run lint && npm run check` → tự test theo tiêu chí trong `docs/SPEC.md` → dán `docs/prompts/SELF_REVIEW_PROMPT.md`.
 5. Mở PR `[<mã việc>] <tên việc>`, điền template, đổi trạng thái sheet sang Chờ review. Nhóm trưởng merge và chuyển Hoàn thành.
 
 Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đổi hợp đồng**, **không tự đổi**.
-`main` được khoá: không push thẳng, PR cần CI xanh và nhóm trưởng duyệt, merge kiểu squash (xem `docs/GITHUB_GUIDE.md` mục 4).
+`main` được khoá: không push thẳng, PR cần CI xanh và nhóm trưởng duyệt, merge kiểu squash (xem `docs/GITHUB_GUIDE.md` mục 5).
 
 ## 5. Lệnh
 

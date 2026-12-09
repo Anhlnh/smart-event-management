@@ -77,13 +77,14 @@ $(function () {
 
 ## Git
 
-- Nhánh: `feat/<mã việc>-ten-ngan`, `fix/<mã việc>-ten-ngan` (chữ thường, không dấu); việc chung của nhóm trưởng: `chore/...`, `docs/...`.
-  `main` được khoá trên GitHub: không push thẳng, cần CI xanh và nhóm trưởng duyệt (chi tiết `docs/GITHUB_GUIDE.md` mục 4).
+- Nhánh: mỗi người một nhánh cố định `p1-hoang-anh`, `p2-van-anh`, `p3-phuc`, `p4-son`, `p5-tai`, `p6-thai-binh`; việc chung của nhóm trưởng: `chore/...`, `docs/...`.
+  Nhánh không bị xoá sau khi merge; sau mỗi lần PR được merge chạy `git pull origin main` trên nhánh của mình rồi mới code tiếp.
+  `main` được khoá trên GitHub: không push thẳng, cần CI xanh và nhóm trưởng duyệt (chi tiết `docs/GITHUB_GUIDE.md` mục 5).
 - Commit: `feat(tickets): huỷ vé trước 24 giờ [P4.07]`, `fix(auth): khoá tạm sau 5 lần sai [P4.01]`.
 - PR nhỏ (lý tưởng < 400 dòng thay đổi), một việc một PR, tiêu đề `[P4.07] Vé của tôi và huỷ vé`. CI job `pr-format` kiểm tra tên nhánh và tiêu đề.
 - Merge bằng squash: tiêu đề PR trở thành commit trên `main`.
 - Lỗi và đổi contract mở Issue theo mẫu trong `.github/ISSUE_TEMPLATE/` (Báo lỗi, Đổi hợp đồng).
-- Kéo `main` mới về trước khi mở PR: `git pull origin main --rebase`.
+- Kéo `main` mới về trước khi mở PR: `git pull origin main` (merge, không dùng `--rebase` vì nhánh dùng lâu dài và merge kiểu squash).
 - Xung đột ở file dùng chung (routes/index.js, schema.sql…): giữ thay đổi của cả hai bên, hỏi người kia nếu không chắc.
 
 ## Khi làm việc với AI

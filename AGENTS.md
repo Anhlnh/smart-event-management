@@ -129,8 +129,9 @@ Tên module có sẵn (dùng đúng tên này): `auth`, `users`, `events`, `tick
 
 ## 6. Quy trình làm việc với AI
 
-- Mỗi việc một nhánh `feat/<mã việc>-ten-ngan` (vd `feat/P3.04-event-detail`). Commit theo Conventional Commits có mã
-  việc: `feat(events): trang chi tiết sự kiện [P3.04]`.
+- Mỗi người một nhánh cố định `p<số phần>-<tên>` (vd `p3-phuc`), không code trên `main`. Mỗi việc là một PR từ nhánh đó,
+  tiêu đề `[P3.04] Chi tiết sự kiện`. Commit theo Conventional Commits có mã việc: `feat(events): trang chi tiết sự kiện [P3.04]`.
+  Đồng bộ `main` vào nhánh bằng `git pull origin main` (merge), không rebase nhánh đã push.
 - **Chỉ sửa file thuộc phạm vi việc của mình.** Cần sửa file dùng chung (app.js, routes/index.js, db.js, schema.sql,
   tokens.css, partial dùng chung, API_CONTRACT.md) → làm thay đổi nhỏ nhất và ghi rõ trong PR; đổi contract thì mở Issue
   `contract-change` trước.

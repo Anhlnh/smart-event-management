@@ -30,8 +30,8 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           ok=1
-          if ! printf '%s' "$HEAD_REF" | grep -Eq '^((feat|fix)/P[1-7]\.[0-9]{2}-[a-z0-9-]+|(chore|docs)/[a-z0-9.-]+)$'; then
-            echo "::error::Tên nhánh '$HEAD_REF' sai quy ước. Dùng feat/P4.07-huy-ve hoặc fix/P4.07-..., việc chung dùng chore/... hoặc docs/..."
+          if ! printf '%s' "$HEAD_REF" | grep -Eq '^(p[1-7]-[a-z0-9-]+|(feat|fix)/P[1-7]\.[0-9]{2}-[a-z0-9-]+|(chore|docs)/[a-z0-9.-]+)$'; then
+            echo "::error::Tên nhánh '$HEAD_REF' sai quy ước. Mỗi người làm trên nhánh của mình: p1-hoang-anh, p2-van-anh, p3-phuc, p4-son, p5-tai, p6-thai-binh (việc chung của nhóm trưởng: chore/... hoặc docs/...)"
             ok=0
           fi
           if ! printf '%s' "$PR_TITLE" | grep -Eq '^\[(P[1-7]\.[0-9]{2}|chore|docs)\] .+'; then

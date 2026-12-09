@@ -10,7 +10,7 @@
    ```bash
    git config --global user.name "Tên Của Bạn"
    git config --global user.email "email-github@cua-ban.com"
-   git config --global pull.rebase true
+   git config --global pull.rebase false
    ```
 
 3. Mở email (hoặc github.com/notifications) → **Accept invitation** vào repo.
@@ -27,61 +27,82 @@
 
 5. Đăng nhập Git lần đầu khi push: Windows/macOS sẽ hiện cửa sổ đăng nhập GitHub trên trình duyệt. Nếu bị hỏi mật khẩu trên terminal, dùng [GitHub CLI](https://cli.github.com/) chạy `gh auth login` rồi push lại.
 
-## 2. Mỗi việc trên sheet
+## 2. Nhánh của mỗi người
+
+Mỗi người có **một nhánh riêng, dùng suốt đồ án**, nhóm trưởng đã tạo sẵn trên GitHub. Không ai code trên `main`.
+
+| Phần | Người | Nhánh |
+| ---- | ----- | ----- |
+| P1 | Hoàng Anh (nhóm trưởng) | `p1-hoang-anh` |
+| P2 | Vân Anh | `p2-van-anh` |
+| P3 | Phúc | `p3-phuc` |
+| P4 | Sơn | `p4-son` |
+| P5 | Tài | `p5-tai` |
+| P6 | Thái Bình | `p6-thai-binh` |
+
+Lần đầu (sau khi clone):
 
 ```bash
-# 1) Lấy main mới nhất
-git checkout main
-git pull
-
-# 2) Tạo nhánh theo mã việc
-git checkout -b feat/P4.07-huy-ve
-
-# 3) Code (dán docs/prompts/TASK_PROMPT.md vào AI), commit nhỏ và thường xuyên
-git add .
-git commit -m "feat(tickets): huỷ vé trước 24 giờ [P4.07]"
-
-# 4) Trước khi mở PR: cập nhật main và chạy kiểm tra
-git pull origin main --rebase
-npm run lint && npm run check
-
-# 5) Đẩy nhánh lên
-git push -u origin feat/P4.07-huy-ve
+git fetch origin
+git switch p3-phuc                       # thay bằng nhánh của bạn
 ```
 
-6. Vào GitHub → nút **Compare & pull request** → tiêu đề `[P4.07] Vé của tôi và huỷ vé` → điền template → Create. Nhóm trưởng được tự gán duyệt (CODEOWNERS).
-7. Trên sheet: dán link PR vào cột "Link PR / sản phẩm", đổi trạng thái sang **Chờ review**.
-8. Khi CI đỏ (dấu ✗): bấm **Details** xem lỗi, sửa trên máy, commit và `git push` lại — PR tự cập nhật. Luật merge xem mục 4.
-9. Khi được merge: xoá nhánh trên GitHub (nút **Delete branch**), về máy `git checkout main && git pull`.
+## 3. Mỗi việc trên sheet
 
-## 3. Xử lý sự cố thường gặp
+Mỗi việc (mã P3.04, P4.07…) là **một Pull Request** từ nhánh của bạn vào `main`.
+
+```bash
+# 1) Đứng trên nhánh của mình, lấy main mới nhất về
+git switch p3-phuc
+git pull origin main
+
+# 2) Code (dán docs/prompts/TASK_PROMPT.md vào AI), commit nhỏ và thường xuyên
+git add .
+git commit -m "feat(events): trang chi tiết sự kiện [P3.04]"
+
+# 3) Trước khi mở PR: lấy main lần nữa và chạy kiểm tra
+git pull origin main
+npm run lint && npm run check
+
+# 4) Đẩy nhánh lên
+git push
+```
+
+5. Vào GitHub → **Pull requests** → **New pull request** → base `main`, compare `p3-phuc` → tiêu đề `[P3.04] Chi tiết sự kiện` → điền template → Create. Nhóm trưởng được tự gán duyệt (CODEOWNERS).
+6. Trên sheet: dán link PR vào cột "Link PR / sản phẩm", đổi trạng thái sang **Chờ review**.
+7. Khi CI đỏ (dấu ✗) hoặc nhóm trưởng góp ý: sửa trên máy, commit và `git push` lại — PR tự cập nhật. Luật merge xem mục 5.
+8. **Mỗi lúc chỉ một PR mở.** Trong lúc chờ duyệt chỉ sửa theo góp ý; việc mới thì chờ PR được merge (mọi commit đẩy lên nhánh đều chui vào PR đang mở).
+9. Khi PR được merge: chạy `git pull origin main` trên nhánh của mình rồi mới làm việc tiếp theo. Không xoá nhánh.
+
+## 4. Xử lý sự cố thường gặp
 
 | Tình huống                                  | Cách làm                                                                                                                                                                               |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `git pull --rebase` báo conflict            | Mở file bị đánh dấu, giữ đúng phần code, xoá các dòng `<<<<<<<`, `=======`, `>>>>>>>` → `git add <file>` → `git rebase --continue`. Rối quá: `git rebase --abort` rồi nhờ nhóm trưởng. |
-| `push` bị từ chối (rejected) sau khi rebase | `git push --force-with-lease` (chỉ trên nhánh của mình, **không bao giờ** trên `main`).                                                                                                |
-| Lỡ commit vào `main` trên máy               | `git branch feat/<mã>-ten` → `git reset --hard origin/main` → `git checkout feat/<mã>-ten`.                                                                                            |
+| `git pull origin main` báo conflict | Mở file bị đánh dấu, giữ đúng phần code, xoá các dòng `<<<<<<<`, `=======`, `>>>>>>>` → `git add <file>` → `git commit`. Rối quá: `git merge --abort` rồi nhờ nhóm trưởng. |
+| `push` bị từ chối (rejected) | Trên GitHub có commit mới hơn (ví dụ bấm **Update branch**): chạy `git pull origin p3-phuc` (tên nhánh của bạn) rồi `git push` lại. Không force push. |
+| Lỡ commit vào `main` trên máy | `git switch p3-phuc` → `git merge main` (đưa commit sang nhánh mình) → `git switch main` → `git reset --hard origin/main` → `git switch p3-phuc`. |
 | Lỡ commit file `.env` hoặc key              | Báo nhóm trưởng ngay để đổi key; xoá file khỏi Git bằng `git rm --cached .env`.                                                                                                        |
 | Cài thêm package                            | Không tự cài. Mở Issue nhãn `contract-change`.                                                                                                                                         |
 
-## 4. Luật đang bật trên GitHub (nhánh `main`)
+## 5. Luật đang bật trên GitHub (nhánh `main`)
 
 | Luật                                                   | Nghĩa là                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Không push thẳng, không force push, không xoá `main`   | Mọi thay đổi phải đi qua Pull Request. `git push origin main` sẽ bị từ chối.                                                                                                                                                                                                                                 |
 | Cần 1 lượt duyệt của Code Owner (`.github/CODEOWNERS`) | Nhóm trưởng phải bấm Approve thì mới merge được. Có commit mới sau khi duyệt thì phải duyệt lại.                                                                                                                                                                                                             |
 | Phải giải quyết hết bình luận review                   | Bấm **Resolve conversation** sau khi sửa xong góp ý.                                                                                                                                                                                                                                                         |
-| CI phải xanh: `lint-and-check` và `pr-format`          | `lint-and-check` chạy `npm run lint` + `npm run check`. `pr-format` kiểm tra tên nhánh (`feat/P4.07-huy-ve`, `fix/...`, `chore/...`, `docs/...`) và tiêu đề PR (`[P4.07] Tên việc`, `[chore] ...`, `[docs] ...`). Sai tên thì sửa tiêu đề PR trên GitHub; sai tên nhánh thì tạo nhánh đúng tên và mở PR mới. |
-| Nhánh phải cập nhật với `main` trước khi merge         | GitHub hiện nút **Update branch**, hoặc trên máy chạy `git pull origin main --rebase` rồi `git push --force-with-lease`.                                                                                                                                                                                     |
-| Chỉ squash merge, nhánh tự xoá sau khi merge           | Mỗi PR thành đúng 1 commit trên `main`, lấy tiêu đề PR làm thông điệp.                                                                                                                                                                                                                                       |
+| CI phải xanh: `lint-and-check` và `pr-format`          | `lint-and-check` chạy `npm run lint` + `npm run check`. `pr-format` kiểm tra tên nhánh (nhánh cá nhân `p3-phuc`…, hoặc `chore/...`, `docs/...` của nhóm trưởng) và tiêu đề PR (`[P3.04] Tên việc`, `[chore] ...`, `[docs] ...`). Sai tiêu đề thì sửa tiêu đề PR trên GitHub. |
+| Nhánh phải cập nhật với `main` trước khi merge         | Bấm nút **Update branch** trên PR, hoặc trên máy chạy `git pull origin main` rồi `git push`.                                                                                                                                                                                     |
+| Chỉ squash merge, nhánh không bị xoá sau khi merge | Mỗi PR thành đúng 1 commit trên `main`, lấy tiêu đề PR làm thông điệp. Nhánh cá nhân giữ lại; nhớ `git pull origin main` sau mỗi lần merge.                                                                                                                                                                                                                                       |
 
 Issue: bấm **New issue** và chọn mẫu **Báo lỗi** hoặc **Đổi hợp đồng (schema, API, package)**. Không mở Issue trống;
 nhận việc thì dùng Google Sheet.
 
-## 5. Dành cho nhóm trưởng
+## 6. Dành cho nhóm trưởng
 
 - Mời thành viên: **Settings → Collaborators → Add people**, quyền **Write** (không cấp Admin để luật không bị bỏ qua).
 - Nhãn có sẵn: `bug`, `contract-change`, `P1`…`P7`. Gắn nhãn phần vào Issue để lọc theo người phụ trách.
 - Duyệt PR: đọc theo `docs/REVIEW_CHECKLIST.md`, xem tab **Checks** xanh rồi mới **Squash and merge**. Sau khi merge,
-  đổi trạng thái việc trên sheet sang **Hoàn thành**.
+  đổi trạng thái việc trên sheet sang **Hoàn thành**. **Không bấm Delete branch** – nhánh cá nhân dùng tiếp cho việc sau
+  (repo đã tắt *Automatically delete head branches*).
 - Chủ repo vẫn được bỏ qua luật khi khẩn cấp (bypass) — chỉ dùng khi sửa lỗi chặn demo và ghi rõ lý do trong PR.
