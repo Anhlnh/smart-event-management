@@ -10,7 +10,7 @@
    ```bash
    git config --global user.name "Tên Của Bạn"
    git config --global user.email "email-github@cua-ban.com"
-   git config --global pull.rebase true
+   git config --global pull.rebase false
    ```
 
 3. Mở email (hoặc github.com/notifications) → **Accept invitation** vào repo.
@@ -43,7 +43,6 @@ Mỗi người có **một nhánh riêng, dùng suốt đồ án**, nhóm trư�
 Lần đầu (sau khi clone):
 
 ```bash
-git config --global pull.rebase false   # git pull luôn dùng merge
 git fetch origin
 git switch p3-phuc                       # thay bằng nhánh của bạn
 ```
