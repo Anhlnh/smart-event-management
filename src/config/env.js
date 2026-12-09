@@ -23,22 +23,25 @@ const env = {
     ssl: process.env.DB_SSL === 'true',
     // MySQL 8 trên máy cá nhân (không TLS) cần lấy public key để đăng nhập bằng caching_sha2_password.
     allowPublicKeyRetrieval: ['localhost', '127.0.0.1'].includes(process.env.DB_HOST || ''),
-    // Tài khoản chỉ đọc cho copilot text-to-SQL (AI04). Để trống khi chưa làm P1.03.
-    copilotUser: process.env.DB_COPILOT_USER || '',
-    copilotPassword: process.env.DB_COPILOT_PASSWORD || '',
   },
 
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || '',
     modelMain: process.env.GEMINI_MODEL_MAIN || '',
     modelLite: process.env.GEMINI_MODEL_LITE || '',
-    modelEmbed: process.env.GEMINI_MODEL_EMBED || '',
   },
 
   ai: {
     ragMinScore: Number(process.env.RAG_MIN_SCORE || 0.6),
-    qaClusterThreshold: Number(process.env.QA_CLUSTER_THRESHOLD || 0.82),
     rateLimitPerMinute: Number(process.env.AI_RATE_LIMIT_PER_MINUTE || 10),
+  },
+
+  // Service Python chạy mô hình tự dựng (AI01, AI03, AI04, AI05) — xem ai-service/README.md
+  aiService: {
+    url: (process.env.AI_SERVICE_URL || '').replace(/\/$/, ''),
+    token: process.env.AI_SERVICE_TOKEN || '',
+    timeoutMs: Number(process.env.AI_SERVICE_TIMEOUT_MS || 15000),
+    imageTimeoutMs: Number(process.env.AI_SERVICE_IMAGE_TIMEOUT_MS || 60000),
   },
 
   cloudinary: {

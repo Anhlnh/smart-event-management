@@ -11,3 +11,14 @@ scripts/evaluation/results/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# ai-service (Python)
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+ai-service/data/
+ai-service/output/
+*.safetensors
+*.bin

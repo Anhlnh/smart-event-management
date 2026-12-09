@@ -14,7 +14,7 @@ Bổ sung chi tiết cho `AGENTS.md`. Khi hai file khác nhau, `AGENTS.md` thắ
 | View                    | `views/pages/<module>/<trang>.ejs`    | `views/pages/tickets/my-tickets.ejs`               |
 | JS trang                | `public/js/pages/<module>-<trang>.js` | `public/js/pages/organizer-checkin.js`             |
 | Class CSS riêng         | tiền tố `ss-`                         | `.ss-card`, `.ss-chat-bubble`                      |
-| Sự kiện socket          | `module:hành-động`                    | `support:message`, `qa:clusters`                   |
+| Sự kiện socket          | `module:hành-động`                    | `support:message`, `qa:questions`                  |
 | Procedure               | `sp_` + động từ                       | `sp_register_ticket`                               |
 
 ## Khuôn một tính năng (đi từ dưới lên)

@@ -74,14 +74,4 @@ async function callProc(name, args = [], conn = pool) {
   }
 }
 
-/** Pool chỉ đọc cho copilot (AI04). Tạo khi cần, chỉ dùng trong src/ai/copilot. */
-let copilotPool = null;
-function getCopilotPool() {
-  if (!env.db.copilotUser) throw new AppError('AI_UNAVAILABLE', 'Copilot chưa được cấu hình tài khoản chỉ đọc', 503);
-  if (!copilotPool) {
-    copilotPool = createPool({ user: env.db.copilotUser, password: env.db.copilotPassword, connectionLimit: 3 });
-  }
-  return copilotPool;
-}
-
-module.exports = { pool, query, one, tx, callProc, getCopilotPool };
+module.exports = { pool, query, one, tx, callProc };

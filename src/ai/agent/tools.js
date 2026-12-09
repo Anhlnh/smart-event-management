@@ -1,18 +1,19 @@
-// Khai báo tool của SEMS Agent (AI01, AI02) — HỢP ĐỒNG giữa Gemini, server và giao diện.
+// Khai báo tool của SEMS Agent (AI02) — HỢP ĐỒNG giữa Gemini, server và giao diện.
 // Đổi tên/tham số tool = đổi contract: mở Issue "contract-change".
-// Phần thực thi (handler) do P1.05/P1.06 viết trong src/ai/agent/handlers.js theo quy tắc:
+// Phần thực thi (handler) do P1.07 viết trong src/ai/agent/handlers.js theo quy tắc:
 //   - user_id lấy từ session, KHÔNG có trong tham số tool;
-//   - tool có write: true KHÔNG ghi DB, chỉ tạo pending_actions và trả action cho giao diện.
+//   - mọi tool chỉ ĐỌC dữ liệu. Agent không đặt/huỷ vé: trả thẻ sự kiện có nút dẫn tới trang chọn vé.
 
 const TOOLS = [
   {
     name: 'search_events',
     write: false,
-    description: 'Tìm sự kiện đã công bố theo từ khoá, khoảng ngày, danh mục, hình thức, miễn phí hay có phí.',
+    description:
+      'Tìm sự kiện đã công bố bằng câu mô tả tự nhiên (tìm kiếm ngữ nghĩa AI01), có thể kèm bộ lọc ngày, danh mục, hình thức, giá.',
     parametersJsonSchema: {
       type: 'object',
       properties: {
-        keyword: { type: 'string', description: 'Từ khoá, ví dụ "AI", "khởi nghiệp"' },
+        query: { type: 'string', description: 'Câu mô tả nhu cầu, ví dụ "workshop AI cho người mới cuối tuần"' },
         from_date: { type: 'string', description: 'Ngày bắt đầu YYYY-MM-DD' },
         to_date: { type: 'string', description: 'Ngày kết thúc YYYY-MM-DD' },
         category_slug: { type: 'string' },
@@ -20,6 +21,7 @@ const TOOLS = [
         price: { type: 'string', enum: ['free', 'paid'] },
         limit: { type: 'integer', minimum: 1, maximum: 5 },
       },
+      required: ['query'],
     },
   },
   {
@@ -68,31 +70,6 @@ const TOOLS = [
     parametersJsonSchema: {
       type: 'object',
       properties: { reason: { type: 'string' } },
-    },
-  },
-  {
-    name: 'register_ticket',
-    write: true,
-    description:
-      'Đề xuất đăng ký vé cho CHÍNH người đang đăng nhập. Không đăng ký hộ người khác. Người dùng phải bấm xác nhận.',
-    parametersJsonSchema: {
-      type: 'object',
-      properties: {
-        event_id: { type: 'integer' },
-        ticket_type_id: { type: 'integer' },
-        quantity: { type: 'integer', minimum: 1, maximum: 5 },
-      },
-      required: ['event_id', 'ticket_type_id', 'quantity'],
-    },
-  },
-  {
-    name: 'cancel_ticket',
-    write: true,
-    description: 'Đề xuất huỷ một vé của chính người đang đăng nhập. Người dùng phải bấm xác nhận.',
-    parametersJsonSchema: {
-      type: 'object',
-      properties: { ticket_id: { type: 'integer' } },
-      required: ['ticket_id'],
     },
   },
 ];

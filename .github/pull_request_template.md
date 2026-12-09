@@ -21,4 +21,4 @@
 - [ ] API theo format `{ ok, data }` / `AppError`
 - [ ] View không script inline, in dữ liệu bằng `<%= %>`, màu từ tokens.css, ổn ở 360 px
 - [ ] Đáp ứng tiêu chí chấp nhận trong docs/SPEC.md
-- [ ] (AI) gọi qua gemini.js, tool ghi chỉ tạo pending_action, route có aiLimiter
+- [ ] (AI) gọi qua gemini.js / aiService.js, có dự phòng khi ai-service tắt, route có aiLimiter; sửa ai-service thì `ruff check .` + `pytest` sạch
