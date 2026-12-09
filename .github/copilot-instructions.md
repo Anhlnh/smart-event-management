@@ -9,5 +9,5 @@ Các luật hay bị vi phạm nhất:
 - API trả `res.ok(data, meta)`; lỗi `throw new AppError(code, message, status)` với mã trong `API_CONTRACT.md`. Không cần try/catch chỉ để `next(err)`.
 - Thao tác vé chỉ qua stored procedure. Quyền kiểm tra ở server bằng `requireLogin` / `requireRole`; không tin id, role, giá từ client.
 - View EJS: không `<script>` inline, không `onclick=`, in dữ liệu bằng `<%= %>`; màu chỉ dùng biến trong `public/css/tokens.css`.
-- Gemini chỉ gọi qua `src/ai/gemini.js`; tên model đọc từ `.env`; tool ghi của agent chỉ tạo `pending_actions`.
+- Gemini chỉ gọi qua `src/ai/gemini.js`, mô hình tự dựng chỉ qua `src/services/aiService.js`; tên model đọc từ biến môi trường; agent chỉ có tool đọc; code Python chỉ trong `ai-service/`.
 - Chỉ sửa file thuộc phạm vi việc đang làm. Xong chạy `npm run lint` và `npm run check`.

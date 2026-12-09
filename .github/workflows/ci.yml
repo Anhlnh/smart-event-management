@@ -40,3 +40,19 @@ jobs:
           fi
           [ "$ok" = 1 ] && echo "Tên nhánh và tiêu đề PR đúng quy ước."
           [ "$ok" = 1 ]
+
+  ai-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check . ../scripts/evaluation
+      - name: Pytest (backend giả, không tải mô hình)
+        run: pytest -q

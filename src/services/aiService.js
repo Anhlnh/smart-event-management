@@ -1,0 +1,138 @@
+// Cửa DUY NHẤT gọi ai-service (Python FastAPI, thư mục ai-service/) — các mô hình nhóm tự dựng:
+//   AI01 tìm kiếm ngữ nghĩa, embedding + rerank cho AI03, AI04 sinh poster, AI05 phân loại cảm xúc.
+// Hợp đồng HTTP: docs/API_CONTRACT.md mục "ai-service". Mọi hàm nhận { feature, userId } để ghi ai_logs.
+// ai-service tắt/lỗi → AppError('AI_UNAVAILABLE', …, 503); nơi gọi tự quyết định phương án dự phòng
+// (AI01 → MySQL FULLTEXT, AI05 → gán theo số sao).
+const env = require('../config/env');
+const { log } = require('../ai/gemini');
+const AppError = require('../utils/AppError');
+
+async function call(path, body, { feature, userId, kind, timeoutMs = env.aiService.timeoutMs, summary } = {}) {
+  if (!env.aiService.url) throw new AppError('AI_UNAVAILABLE', 'Chưa cấu hình AI_SERVICE_URL', 503);
+  const startedAt = Date.now();
+  const model = `ai-service${path}`;
+  try {
+    const res = await fetch(`${env.aiService.url}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(env.aiService.token ? { 'X-AI-Token': env.aiService.token } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`ai-service ${path} trả ${res.status}: ${text.slice(0, 200)}`);
+    }
+    const data = await res.json();
+    await log({ feature, userId, model, kind, input: summary?.input, output: summary?.output?.(data), startedAt });
+    return data;
+  } catch (err) {
+    await log({ feature, userId, model, kind, input: summary?.input, startedAt, status: 'error', error: err.message });
+    throw new AppError('AI_UNAVAILABLE', 'Dịch vụ AI đang bận hoặc chưa bật, vui lòng thử lại sau', 503);
+  }
+}
+
+/** Kiểm tra ai-service còn sống (dùng cho trang admin/khởi động). */
+async function health() {
+  if (!env.aiService.url) return { ok: false };
+  try {
+    const res = await fetch(`${env.aiService.url}/health`, { signal: AbortSignal.timeout(3000) });
+    return res.ok ? await res.json() : { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** AI01/AI03: vector cho mảng chuỗi. kind = 'query' cho câu hỏi, 'passage' cho tài liệu. */
+async function embed(texts, { kind = 'passage', feature, userId } = {}) {
+  const data = await call(
+    '/embed',
+    { texts, kind },
+    {
+      feature,
+      userId,
+      kind: 'embed',
+      summary: { input: `${texts.length} đoạn (${kind})`, output: (d) => `${d.vectors.length} vector` },
+    },
+  );
+  return data.vectors;
+}
+
+/** AI03: điểm liên quan của từng đoạn với câu hỏi (cross-encoder). Trả mảng số cùng thứ tự passages. */
+async function rerank(query, passages, { feature = 'AI03', userId } = {}) {
+  const data = await call(
+    '/rerank',
+    { query, passages },
+    { feature, userId, kind: 'rerank', summary: { input: `${query} | ${passages.length} đoạn`, output: () => 'ok' } },
+  );
+  return data.scores;
+}
+
+/**
+ * AI01: nạp lại toàn bộ kho tìm kiếm. documents: [{ id: 'event:12', type: 'event'|'video'|'speaker', title, text, meta }].
+ * Gọi khi khởi động server và sau mỗi lần công bố/sửa sự kiện, video, diễn giả.
+ */
+async function indexSearch(documents) {
+  return call(
+    '/search/index',
+    { documents },
+    {
+      feature: 'AI01',
+      kind: 'embed',
+      timeoutMs: 120000,
+      summary: { input: `${documents.length} tài liệu`, output: (d) => `${d.indexed} đã lập chỉ mục` },
+    },
+  );
+}
+
+/**
+ * AI01: tìm kiếm. mode: 'bm25' | 'dense' | 'hybrid' | 'hybrid_rerank' (mặc định).
+ * Trả [{ id, type, score }] đã xếp hạng; Node tự lấy chi tiết từ MySQL và kiểm tra trạng thái/quyền.
+ */
+async function search({ query, types, topK = 10, mode = 'hybrid_rerank' }, { userId } = {}) {
+  const data = await call(
+    '/search',
+    { query, types, top_k: topK, mode },
+    {
+      feature: 'AI01',
+      userId,
+      kind: 'search',
+      summary: { input: `${mode}: ${query}`, output: (d) => d.results.map((r) => r.id).join(',') },
+    },
+  );
+  return data.results;
+}
+
+/** AI04: sinh n ảnh poster từ prompt tiếng Anh. Trả [{ data_url }] (PNG base64). Cần GPU phía ai-service. */
+async function generatePoster({ prompt, negativePrompt, n = 4, width = 1024, height = 576, seed }, { userId } = {}) {
+  const data = await call(
+    '/generate/poster',
+    { prompt, negative_prompt: negativePrompt, n, width, height, seed },
+    {
+      feature: 'AI04',
+      userId,
+      kind: 'image',
+      timeoutMs: env.aiService.imageTimeoutMs,
+      summary: { input: prompt, output: (d) => `${d.images.length} ảnh, ${d.model}` },
+    },
+  );
+  return data;
+}
+
+/** AI05: nhãn cảm xúc cho mảng nhận xét. Trả { model, results: [{ label, score }] }. */
+async function sentiment(texts, { userId } = {}) {
+  return call(
+    '/sentiment',
+    { texts },
+    {
+      feature: 'AI05',
+      userId,
+      kind: 'classify',
+      summary: { input: `${texts.length} nhận xét`, output: (d) => d.results.map((r) => r.label).join(',') },
+    },
+  );
+}
+
+module.exports = { health, embed, rerank, indexSearch, search, generatePoster, sentiment };

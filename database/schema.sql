@@ -3,8 +3,7 @@
 -- Không tự ALTER: cần đổi thì mở Issue "contract-change" (xem AGENTS.md).
 -- Quy ước: snake_case; khoá chính id BIGINT UNSIGNED AUTO_INCREMENT;
 -- thời gian DATETIME theo giờ Việt Nam (+07:00); tiền INT UNSIGNED (VNĐ).
--- Procedure (sp_register_ticket, sp_cancel_ticket, sp_checkin_ticket,
--- sp_confirm_action), hàm current_org() và view v_org_* thuộc việc P1.02/P1.03,
+-- Procedure (sp_register_ticket, sp_cancel_ticket, sp_checkin_ticket) thuộc việc P1.02,
 -- viết ở database/procedures.sql.
 -- =====================================================================
 
@@ -12,8 +11,8 @@ SET NAMES utf8mb4;
 SET time_zone = '+07:00';
 SET FOREIGN_KEY_CHECKS = 0;
 
-DROP TABLE IF EXISTS audit_logs, feedbacks, kb_documents, ai_logs, pending_actions, chat_messages, chat_sessions,
-  qa_votes, qa_questions, qa_clusters, qa_sessions, document_chunks, event_documents,
+DROP TABLE IF EXISTS audit_logs, feedbacks, kb_documents, ai_logs, chat_messages, chat_sessions,
+  qa_votes, qa_questions, qa_sessions, document_chunks, event_documents,
   comment_reports, video_comments, video_views, video_chapters, videos,
   checkins, tickets, payments, order_items, orders, ticket_types,
   session_speakers, speakers, event_sessions, events, venues, categories,
@@ -345,7 +344,7 @@ CREATE TABLE comment_reports (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- 5. Tài liệu sự kiện (AI05) và Q&A trực tiếp (AI06)
+-- 5. Tài liệu sự kiện (AI03) và Q&A trực tiếp (không dùng AI)
 -- ---------------------------------------------------------------------
 CREATE TABLE event_documents (
   id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -370,7 +369,7 @@ CREATE TABLE document_chunks (
   chunk_index      INT UNSIGNED NOT NULL,
   page_number      INT UNSIGNED NULL,
   content          TEXT NOT NULL,
-  embedding        JSON NOT NULL,                   -- mảng số thực từ Gemini embedding
+  embedding        JSON NOT NULL,                   -- vector từ ai-service POST /embed (cùng mô hình AI01)
   KEY idx_chunks_event (event_id),
   CONSTRAINT fk_chunks_doc FOREIGN KEY (document_id) REFERENCES event_documents(id) ON DELETE CASCADE,
   CONSTRAINT fk_chunks_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
@@ -383,7 +382,6 @@ CREATE TABLE qa_sessions (
   title            VARCHAR(200) NOT NULL,
   code             VARCHAR(12) NOT NULL,            -- mã ngắn trong URL /qa/:code
   status           ENUM('open','closed') NOT NULL DEFAULT 'open',
-  summary          TEXT NULL,                       -- AI07: tóm tắt câu hỏi chưa trả lời
   created_by       BIGINT UNSIGNED NOT NULL,
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   closed_at        DATETIME NULL,
@@ -393,33 +391,17 @@ CREATE TABLE qa_sessions (
   CONSTRAINT fk_qas_user FOREIGN KEY (created_by) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE qa_clusters (
-  id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  qa_session_id    BIGINT UNSIGNED NOT NULL,
-  representative   VARCHAR(300) NOT NULL,          -- câu đại diện (Gemini viết lại khi nhóm ≥ 2 câu)
-  centroid         JSON NOT NULL,                   -- vector tâm nhóm
-  question_count   INT UNSIGNED NOT NULL DEFAULT 0,
-  vote_count       INT UNSIGNED NOT NULL DEFAULT 0,
-  status           ENUM('open','pinned','answered','hidden') NOT NULL DEFAULT 'open',
-  updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  KEY idx_qac_session (qa_session_id),
-  CONSTRAINT fk_qac_session FOREIGN KEY (qa_session_id) REFERENCES qa_sessions(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE qa_questions (
   id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   qa_session_id    BIGINT UNSIGNED NOT NULL,
-  cluster_id       BIGINT UNSIGNED NULL,
   user_id          BIGINT UNSIGNED NULL,            -- NULL nếu khách chưa đăng nhập
   display_name     VARCHAR(60) NOT NULL,
   content          VARCHAR(300) NOT NULL,
-  embedding        JSON NULL,
-  is_flagged       TINYINT(1) NOT NULL DEFAULT 0,   -- AI đánh dấu xúc phạm/spam
+  status           ENUM('open','pinned','answered','hidden') NOT NULL DEFAULT 'open', -- MC điều phối
   vote_count       INT UNSIGNED NOT NULL DEFAULT 0,
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_qaq_session (qa_session_id, created_at),
   CONSTRAINT fk_qaq_session FOREIGN KEY (qa_session_id) REFERENCES qa_sessions(id) ON DELETE CASCADE,
-  CONSTRAINT fk_qaq_cluster FOREIGN KEY (cluster_id) REFERENCES qa_clusters(id) ON DELETE SET NULL,
   CONSTRAINT fk_qaq_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -458,35 +440,18 @@ CREATE TABLE chat_messages (
   session_id       BIGINT UNSIGNED NOT NULL,
   sender           ENUM('user','agent','staff','system','tool') NOT NULL,
   content          TEXT NOT NULL,
-  payload          JSON NULL,                       -- cards, action, tool call/result
+  payload          JSON NULL,                       -- cards, tool call/result
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_cm_session (session_id, id),
   CONSTRAINT fk_cm_session FOREIGN KEY (session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE pending_actions (
-  id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  user_id          BIGINT UNSIGNED NOT NULL,
-  chat_session_id  BIGINT UNSIGNED NULL,
-  type             ENUM('register_ticket','cancel_ticket') NOT NULL,
-  params           JSON NOT NULL,                   -- đã được server kiểm tra
-  summary          VARCHAR(300) NOT NULL,           -- câu hiển thị trên thẻ xác nhận
-  status           ENUM('pending','done','cancelled','expired','failed') NOT NULL DEFAULT 'pending',
-  result           JSON NULL,
-  expires_at       DATETIME NOT NULL,
-  created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  decided_at       DATETIME NULL,
-  KEY idx_pa_user (user_id, status),
-  CONSTRAINT fk_pa_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  CONSTRAINT fk_pa_chat FOREIGN KEY (chat_session_id) REFERENCES chat_sessions(id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE ai_logs (
   id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  feature          VARCHAR(10) NOT NULL,            -- AI01..AI07
+  feature          VARCHAR(10) NOT NULL,            -- AI01..AI05
   user_id          BIGINT UNSIGNED NULL,
   model            VARCHAR(80) NOT NULL,
-  kind             ENUM('generate','json','embed','tool_call','sql') NOT NULL,
+  kind             ENUM('generate','json','embed','tool_call','search','rerank','image','classify') NOT NULL,
   input_summary    VARCHAR(1000) NULL,
   output_summary   VARCHAR(2000) NULL,
   latency_ms       INT UNSIGNED NULL,
@@ -515,8 +480,12 @@ CREATE TABLE feedbacks (
   user_id          BIGINT UNSIGNED NOT NULL,
   rating           TINYINT UNSIGNED NOT NULL,
   comment          VARCHAR(2000) NULL,
+  sentiment        ENUM('positive','neutral','negative') NULL, -- AI05; NULL khi chưa phân tích
+  sentiment_score  DECIMAL(4,3) NULL,               -- xác suất của nhãn, 0..1
+  sentiment_model  VARCHAR(80) NULL,                -- tên mô hình đã gán nhãn (hoặc 'rating' khi gán theo sao)
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_feedback (event_id, user_id),
+  KEY idx_fb_sentiment (event_id, sentiment),
   CONSTRAINT fk_fb_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
   CONSTRAINT fk_fb_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT chk_fb_rating CHECK (rating BETWEEN 1 AND 5)

@@ -12,5 +12,5 @@ Tóm tắt các luật hay bị vi phạm nhất:
 - API trả res.ok(data, meta) hoặc throw AppError(code, message, status) với mã trong API_CONTRACT.md.
 - Thao tác vé chỉ qua stored procedure. Quyền kiểm tra ở server bằng requireLogin/requireRole.
 - View: không script inline, không onclick=, in dữ liệu bằng <%= %>; màu chỉ từ public/css/tokens.css.
-- Gemini chỉ qua src/ai/gemini.js; tool ghi của agent chỉ tạo pending_actions.
+- Gemini chỉ qua src/ai/gemini.js; mô hình tự dựng chỉ qua src/services/aiService.js; agent chỉ có tool đọc. Python chỉ trong ai-service/.
 - Chỉ sửa file trong phạm vi việc đang làm. Xong thì chạy npm run lint và npm run check.

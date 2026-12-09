@@ -1,0 +1,5 @@
+# Thêm khi chạy AI04 sinh poster trên GPU (Colab/Kaggle): pip install -r requirements.txt -r requirements-gpu.txt
+diffusers>=0.30
+accelerate>=0.33
+peft>=0.12
+huggingface_hub>=0.24

@@ -1,5 +1,5 @@
 // Phần prompt dùng chung cho mọi tính năng AI. Prompt riêng của từng tính năng đặt cạnh file này:
-// agent.js (AI01/AI02), eventExtract.js (AI03), copilot.js (AI04), rag.js (AI05), qa.js (AI06), draft.js (AI07).
+// agent.js (AI02), rag.js (AI03), poster.js (AI04). AI01 và AI05 không dùng prompt (mô hình tự dựng trong ai-service).
 
 const SAFETY_RULES = `
 Quy tắc bắt buộc:
