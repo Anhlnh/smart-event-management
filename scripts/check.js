@@ -61,6 +61,11 @@ scan(srcJs, [
     skip: (f) => f === 'src/ai/gemini.js',
   },
   { pattern: /model:\s*['"]gemini-/, message: 'Hard-code tên model Gemini: đọc từ .env qua gemini.js' },
+  {
+    pattern: /env\.aiService\./,
+    message: 'Gọi ai-service trực tiếp: dùng src/services/aiService.js',
+    skip: (f) => f === 'src/services/aiService.js',
+  },
   { pattern: /INSERT\s+INTO\s+tickets\b/i, message: 'Ghi thẳng bảng tickets: phải qua stored procedure' },
   {
     pattern:
@@ -102,6 +107,7 @@ scan(publicJs, [
     skip: (f) => f === 'public/js/api.js',
   },
   { pattern: /generativelanguage\.googleapis|GEMINI_API_KEY/, message: 'Gọi Gemini từ trình duyệt: chỉ gọi từ server' },
+  { pattern: /AI_SERVICE_|ai-service|:8000\//, message: 'Gọi ai-service từ trình duyệt: chỉ server Node được gọi' },
   { pattern: /console\.log\(/, message: 'Còn console.log trong public/js', level: 'warn' },
 ]);
 

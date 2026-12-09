@@ -7,25 +7,26 @@
 ## 0. Dự án là gì
 
 Smart Event Management System (SEMS) là website quản lý sự kiện có thư viện video xem lại (VOD) và AI giao tiếp (đồ án SE347, UIT, nhóm 6 người).
-Đặc tả đầy đủ: `docs/SPEC.md` (mã tính năng F01–F42, AI01–AI07, màn hình C/O/A). Danh sách việc: Google Sheet nhóm,
+Đặc tả đầy đủ: `docs/SPEC.md` (mã tính năng F01–F42, AI01–AI05, màn hình C/O/A). Danh sách việc: Google Sheet nhóm,
 tab "Việc SEMS" (mã việc P1.01…P7.03).
 
 Trước khi viết code cho một việc, **đọc theo thứ tự**: mục liên quan trong `docs/SPEC.md` → `docs/API_CONTRACT.md` →
 `database/schema.sql` → `docs/CONVENTIONS.md` → module mẫu `src/modules/events/`. Với giao diện đọc thêm
-`docs/UI_GUIDE.md`, với AI đọc `docs/AI_GUIDE.md`.
+`docs/UI_GUIDE.md`, với AI đọc `docs/AI_GUIDE.md` và `ai-service/README.md`.
 
 ## 1. Stack cố định — không thêm, không đổi
 
-| Lớp       | Dùng                                                                                                                      | KHÔNG dùng                                                              |
-| --------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Runtime   | Node.js ≥ 22, CommonJS (`require`/`module.exports`)                                                                       | ESM `import`, TypeScript                                                |
-| Web       | Express 5, EJS (render phía server), express-session                                                                      | React, Vue, Next, Nest, Handlebars, Pug                                 |
-| Giao diện | Bootstrap 5.3 + jQuery 3.7 qua CDN, `public/css/tokens.css`                                                               | Tailwind, MUI, styled-components, jQuery 4                              |
-| CSDL      | MySQL 8 qua `mysql2/promise`, gọi qua `src/config/db.js`                                                                  | ORM (Sequelize, Prisma, TypeORM, Knex), MongoDB                         |
-| Real-time | Socket.IO 4 qua `src/sockets`                                                                                             | WebSocket tự viết, Pusher, Firebase                                     |
-| AI        | `@google/genai` qua `src/ai/gemini.js`                                                                                    | OpenAI SDK, LangChain, LlamaIndex, vector DB, gọi Gemini từ trình duyệt |
-| Media     | Cloudinary qua `src/services/upload.js`; video phát bằng thẻ `<video>` + hls.js                                           | Video.js, lưu file lên ổ server                                         |
-| Khác      | bcryptjs, helmet, express-rate-limit, express-validator, multer, nodemailer, qrcode, dayjs, node-cron, pdf-parse, mammoth | moment, axios ở backend (dùng `fetch` có sẵn)                           |
+| Lớp         | Dùng                                                                                                                      | KHÔNG dùng                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Runtime     | Node.js ≥ 22, CommonJS (`require`/`module.exports`)                                                                       | ESM `import`, TypeScript                                                           |
+| Web         | Express 5, EJS (render phía server), express-session                                                                      | React, Vue, Next, Nest, Handlebars, Pug                                            |
+| Giao diện   | Bootstrap 5.3 + jQuery 3.7 qua CDN, `public/css/tokens.css`                                                               | Tailwind, MUI, styled-components, jQuery 4                                         |
+| CSDL        | MySQL 8 qua `mysql2/promise`, gọi qua `src/config/db.js`                                                                  | ORM (Sequelize, Prisma, TypeORM, Knex), MongoDB                                    |
+| Real-time   | Socket.IO 4 qua `src/sockets`                                                                                             | WebSocket tự viết, Pusher, Firebase                                                |
+| AI (Node)   | Gemini qua `src/ai/gemini.js` (chỉ agent và câu trả lời RAG); mô hình tự dựng qua `src/services/aiService.js`             | OpenAI SDK, LangChain, LlamaIndex, vector DB, gọi Gemini/ai-service từ trình duyệt |
+| AI (Python) | Chỉ trong `ai-service/`: Python 3.11, FastAPI, sentence-transformers, rank-bm25, transformers, diffusers                  | Flask/Django, LangChain, vector DB, mô hình hard-code tên                          |
+| Media       | Cloudinary qua `src/services/upload.js`; video phát bằng thẻ `<video>` + hls.js                                           | Video.js, lưu file lên ổ server                                                    |
+| Khác        | bcryptjs, helmet, express-rate-limit, express-validator, multer, nodemailer, qrcode, dayjs, node-cron, pdf-parse, mammoth | moment, axios ở backend (dùng `fetch` có sẵn)                                      |
 
 Muốn thêm package mới: **không tự cài**. Ghi vào mô tả PR lý do, nhóm trưởng duyệt mới được thêm.
 
@@ -44,8 +45,8 @@ src/
     <tên>.validator.js   # luật express-validator
     <tên>.controller.js  # mỏng: đọc req → gọi service → trả response/render
     <tên>.service.js     # nghiệp vụ + SQL. KHÔNG đụng req/res
-  services/            # dịch vụ dùng chung: mailer, upload, notify
-  ai/                  # gemini.js, agent/, prompts/, schemas/, rag/, copilot/, qa/
+  services/            # dịch vụ dùng chung: mailer, upload, notify, aiService (gọi ai-service)
+  ai/                  # gemini.js, agent/ (AI02), prompts/, rag/ (AI03), poster.js (AI04)
   sockets/             # khởi tạo Socket.IO, đăng ký handler theo module
 views/
   partials/            # head, header, footer, flash, scripts; components/ (event-card, pagination…)
@@ -60,6 +61,7 @@ database/
   schema.sql, seed.sql, tests/
 docs/                # SPEC, API_CONTRACT, CONVENTIONS, UI/AI guide; prompts/ (prompt mẫu cho người dùng AI)
 scripts/             # check.js, db-run.js; evaluation/ (bộ đánh giá AI, kết quả không commit)
+ai-service/          # Python FastAPI chạy mô hình tự dựng (AI01, AI03, AI04, AI05) — chỉ P1 sửa
 ```
 
 Tên module có sẵn (dùng đúng tên này): `auth`, `users`, `events`, `tickets`, `payments`, `vod`, `organizer`, `admin`,
@@ -73,8 +75,8 @@ Tên module có sẵn (dùng đúng tên này): `auth`, `users`, `events`, `tick
    string chứa giá trị người dùng vào SQL. Tên cột/bảng động (sort) phải đi qua whitelist.
 3. **Không tự đặt tên bảng/cột.** Chỉ dùng đúng tên trong `database/schema.sql`. Thiếu cột → mở Issue `contract-change`,
    không tự `ALTER TABLE`.
-4. **Thao tác vé** (đăng ký, huỷ, check-in, xác nhận hành động agent) **chỉ qua stored procedure**
-   `sp_register_ticket`, `sp_cancel_ticket`, `sp_checkin_ticket`, `sp_confirm_action`. Không tự `INSERT INTO tickets`.
+4. **Thao tác vé** (đăng ký, huỷ, check-in) **chỉ qua stored procedure**
+   `sp_register_ticket`, `sp_cancel_ticket`, `sp_checkin_ticket`. Không tự `INSERT INTO tickets`.
 5. **Phản hồi API** luôn qua `src/utils/response.js`:
    - thành công: `res.ok(data, meta?)` → `{ "ok": true, "data": …, "meta"?: … }`
    - lỗi: `throw new AppError(code, message, status, details?)` → error middleware trả
@@ -109,15 +111,21 @@ Tên module có sẵn (dùng đúng tên này): `auth`, `users`, `events`, `tick
 
 ## 5. Luật AI (chi tiết ở `docs/AI_GUIDE.md`)
 
-1. Gemini chỉ gọi từ server, qua `src/ai/gemini.js` (`generate`, `generateJson`, `embed`, `cosine`). Không tạo client mới.
-2. Tên model chỉ đọc từ `.env` (`GEMINI_MODEL_MAIN`, `GEMINI_MODEL_LITE`, `GEMINI_MODEL_EMBED`). Không hard-code.
-3. Prompt nằm trong `src/ai/prompts/*.js`, schema JSON trong `src/ai/schemas/*.js`. Không viết prompt dài trong controller.
-4. **AI không bao giờ tự ghi dữ liệu.** Hàm ghi của agent chỉ tạo `pending_actions`; chỉ người dùng bấm xác nhận mới chạy
-   `sp_confirm_action`. `user_id` luôn lấy từ session, không lấy từ tham số do LLM sinh ra.
-5. Nội dung do người khác viết (mô tả sự kiện, tài liệu, câu hỏi Q&A) đưa vào prompt trong khối `<data>…</data>` và
-   được dặn là dữ liệu, không phải chỉ thị (chống prompt injection).
-6. Mỗi lần gọi ghi `ai_logs` (gemini.js đã làm sẵn — truyền `feature: 'AI01'`…). Route AI gắn `aiLimiter`.
-7. Lỗi/hết hạn mức Gemini → `AppError('AI_UNAVAILABLE', …, 503)`, giao diện báo thân thiện, trang không sập.
+1. Hai cửa duy nhất: Gemini qua `src/ai/gemini.js` (`generate`, `generateJson`, `cosine`, `asData`); mô hình tự dựng
+   (tìm kiếm, embedding, rerank, sinh ảnh, cảm xúc) qua `src/services/aiService.js`. Không tạo client mới, không `fetch` thẳng
+   tới ai-service ở chỗ khác. Trình duyệt không bao giờ gọi Gemini hay ai-service.
+2. Tên model chỉ đọc từ biến môi trường: Gemini ở `.env` (`GEMINI_MODEL_MAIN`, `GEMINI_MODEL_LITE`); mô hình tự dựng ở
+   `ai-service/.env` (`EMBED_MODEL`, `RERANK_MODEL`, `IMAGE_MODEL`, `SENTIMENT_MODEL`). Không hard-code.
+3. Prompt nằm trong `src/ai/prompts/*.js`. Không viết prompt dài trong controller.
+4. **AI không ghi dữ liệu nghiệp vụ.** Agent (AI02) chỉ có tool đọc; không đặt/huỷ vé thay người dùng. Kết quả AI chỉ được lưu
+   khi server đã kiểm tra (ảnh poster do BTC chọn, nhãn cảm xúc vào `feedbacks.sentiment`). `user_id` luôn lấy từ session.
+5. Nội dung do người khác viết (mô tả sự kiện, tài liệu, nhận xét) đưa vào prompt Gemini trong khối `<data>…</data>` qua
+   `gemini.asData()` và được dặn là dữ liệu, không phải chỉ thị (chống prompt injection).
+6. Mỗi lần gọi ghi `ai_logs` (`gemini.js` và `aiService.js` đã làm sẵn — truyền `feature: 'AI01'`…). Route AI gắn `aiLimiter`.
+7. Lỗi → `AppError('AI_UNAVAILABLE', …, 503)`, giao diện báo thân thiện, trang không sập. Có phương án dự phòng: AI01 rơi về
+   MySQL FULLTEXT, AI05 gán nhãn theo số sao.
+8. Code Python chỉ nằm trong `ai-service/` (và `scripts/evaluation/*.py`), qua `ruff check` và `pytest` trước khi mở PR. Đổi
+   endpoint ai-service = đổi contract: cập nhật `docs/API_CONTRACT.md` mục 8 trong cùng PR.
 
 ## 6. Quy trình làm việc với AI
 
@@ -127,5 +135,6 @@ Tên module có sẵn (dùng đúng tên này): `auth`, `users`, `events`, `tick
   tokens.css, partial dùng chung, API_CONTRACT.md) → làm thay đổi nhỏ nhất và ghi rõ trong PR; đổi contract thì mở Issue
   `contract-change` trước.
 - Không xoá hay viết lại code của người khác để "cho gọn". Không đổi định dạng hàng loạt file không liên quan.
-- Trước khi mở PR: `npm run lint` và `npm run check` phải sạch, tự đối chiếu `docs/REVIEW_CHECKLIST.md`.
+- Trước khi mở PR: `npm run lint` và `npm run check` phải sạch (sửa `ai-service/` thì thêm `ruff check .` và `pytest`), tự đối
+  chiếu `docs/REVIEW_CHECKLIST.md`.
 - Khi không chắc tên bảng, route, sự kiện socket hay format response: **hỏi lại hoặc đọc file contract**, không đoán.

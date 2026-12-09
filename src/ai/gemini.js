@@ -1,4 +1,5 @@
 // Cửa DUY NHẤT gọi Gemini. Không tạo GoogleGenAI ở chỗ khác, không hard-code tên model.
+// Embedding, rerank, sinh ảnh, phân loại cảm xúc KHÔNG ở đây: gọi ai-service qua src/services/aiService.js.
 // Mọi hàm nhận { feature: 'AI01'…, userId } để ghi ai_logs.
 const { GoogleGenAI } = require('@google/genai');
 const env = require('../config/env');
@@ -13,9 +14,8 @@ function getClient() {
 }
 
 const MODELS = {
-  main: () => env.gemini.modelMain, // agent, text-to-SQL, trả lời RAG
-  lite: () => env.gemini.modelLite, // trích xuất poster, kiểm duyệt, viết lại câu hỏi
-  embed: () => env.gemini.modelEmbed,
+  main: () => env.gemini.modelMain, // agent (AI02), câu trả lời của trợ lý tài liệu (AI03)
+  lite: () => env.gemini.modelLite, // việc nhẹ: viết lại câu hỏi, dựng prompt poster (AI04)
 };
 
 function modelName(tier) {
@@ -133,38 +133,6 @@ async function generateJson({ feature, userId, tier = 'lite', contents, systemIn
   }
 }
 
-/** Tạo embedding cho một mảng chuỗi, trả mảng vector (number[][]). */
-async function embed(texts, { feature, userId } = {}) {
-  const model = modelName('embed');
-  const startedAt = Date.now();
-  try {
-    const response = await getClient().models.embedContent({ model, contents: texts });
-    const vectors = response.embeddings.map((e) => e.values);
-    await log({
-      feature,
-      userId,
-      model,
-      kind: 'embed',
-      input: `${texts.length} đoạn`,
-      output: `${vectors.length} vector`,
-      startedAt,
-    });
-    return vectors;
-  } catch (err) {
-    await log({
-      feature,
-      userId,
-      model,
-      kind: 'embed',
-      input: `${texts.length} đoạn`,
-      startedAt,
-      status: 'error',
-      error: err.message,
-    });
-    throw toAppError(err);
-  }
-}
-
 /** Độ tương đồng cosine giữa hai vector cùng độ dài. */
 function cosine(a, b) {
   let dot = 0;
@@ -184,4 +152,4 @@ function asData(label, text) {
   return `<data source="${label}">\n${safe}\n</data>`;
 }
 
-module.exports = { generate, generateJson, embed, cosine, asData, log };
+module.exports = { generate, generateJson, cosine, asData, log };

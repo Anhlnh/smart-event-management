@@ -2,7 +2,7 @@
 
 > Website quản lý sự kiện có thư viện video xem lại (VOD) và trợ lý AI
 
-Đồ án SE347 Công nghệ Web và ứng dụng (UIT). Express 5 + EJS + Bootstrap 5 + MySQL 8 + Socket.IO + Gemini API.
+Đồ án SE347 Công nghệ Web và ứng dụng (UIT). Express 5 + EJS + Bootstrap 5 + MySQL 8 + Socket.IO; phần AI gồm service Python `ai-service/` (mô hình tự dựng: tìm kiếm ngữ nghĩa, sinh poster, phân tích cảm xúc) và Gemini API cho hội thoại.
 
 Repo này là **bộ kit khởi đầu**: khung code chạy được, luật chung cho AI (vibe code), hợp đồng API, schema CSDL và prompt mẫu.
 Mục tiêu: 6 người dùng 6 công cụ AI khác nhau vẫn ra code cùng một kiểu, ghép vào là chạy.
@@ -25,7 +25,7 @@ git clone https://github.com/Anhlnh/smart-event-management.git && cd smart-event
 npm install
 cp .env.example .env            # Windows: copy .env.example .env  — rồi điền DB_*, SESSION_SECRET
 # Tạo database rỗng tên sems (MySQL Workbench hoặc: CREATE DATABASE sems CHARACTER SET utf8mb4;)
-npm run db:schema               # tạo 35 bảng
+npm run db:schema               # tạo 33 bảng
 npm run db:seed                 # dữ liệu demo tối thiểu
 npm run dev                     # http://localhost:3000
 ```
@@ -40,9 +40,10 @@ smart-event-management/
 ├── src/          # Backend Express: config, middlewares, modules/<nghiệp vụ>, ai/, sockets/
 ├── views/        # Giao diện EJS: partials/, pages/<module>/, emails/, errors/
 ├── public/       # CSS (tokens.css), JS dùng chung và JS từng trang, ảnh
-├── database/     # schema.sql (35 bảng), seed.sql; procedures.sql và tests/ do P1 bổ sung
+├── database/     # schema.sql (33 bảng), seed.sql; procedures.sql và tests/ do P1 bổ sung
 ├── docs/         # Đặc tả, API contract, quy ước, hướng dẫn Git/UI/AI, prompts/ mẫu
 ├── scripts/      # npm run check, nạp DB, evaluation/ (bộ đánh giá AI)
+├── ai-service/   # Python FastAPI chạy mô hình AI tự dựng (xem ai-service/README.md)
 ├── .github/      # CI, CODEOWNERS, mẫu Issue và PR, hướng dẫn cho Copilot
 ├── AGENTS.md     # Luật bắt buộc cho mọi công cụ AI (Claude, Cursor, Copilot… tự nạp)
 └── README.md
@@ -57,12 +58,12 @@ Các file cấu hình còn lại ở thư mục gốc (`package.json`, `eslint.c
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | --------------------------- |
 | `AGENTS.md`                                                              | **Luật bắt buộc** cho mọi AI: stack, cấu trúc thư mục, luật backend/frontend/AI, quy trình  | Mọi AI (tự nạp) + mọi người |
 | `CLAUDE.md`, `.cursor/rules/sems.mdc`, `.github/copilot-instructions.md` | Trỏ Claude Code / Cursor / Copilot về AGENTS.md, để AI **tự nạp luật** khi mở repo          | Công cụ AI                  |
-| `docs/SPEC.md`                                                           | Đặc tả tính năng F01–F42, AI01–AI07 kèm tiêu chí chấp nhận                                  | Mọi người                   |
+| `docs/SPEC.md`                                                           | Đặc tả tính năng F01–F42, AI01–AI05 kèm tiêu chí chấp nhận                                  | Mọi người                   |
 | `docs/API_CONTRACT.md`                                                   | Route, format JSON, mã lỗi, sự kiện Socket.IO — **nguồn sự thật** để FE/BE khớp nhau        | Mọi người                   |
-| `database/schema.sql`                                                    | 35 bảng — **nguồn sự thật** tên bảng/cột                                                    | Mọi người                   |
+| `database/schema.sql`                                                    | 33 bảng — **nguồn sự thật** tên bảng/cột                                                    | Mọi người                   |
 | `docs/CONVENTIONS.md`                                                    | Đặt tên, khuôn một tính năng, Git, cách làm việc với AI                                     | Mọi người                   |
 | `docs/UI_GUIDE.md`                                                       | Màu, font, component, thư viện frontend                                                     | P2, P3, P4, P5              |
-| `docs/AI_GUIDE.md`                                                       | Cách gọi Gemini, quy tắc an toàn, bộ đánh giá                                               | P1 (và ai đụng AI)          |
+| `docs/AI_GUIDE.md`                                                       | Kiến trúc AI, cách gọi Gemini và ai-service, bộ đánh giá                                    | P1 (và ai đụng AI)          |
 | `docs/GITHUB_GUIDE.md`                                                   | Git từ A–Z: clone, nhánh, PR, xử lý conflict, cài đặt repo                                  | Mọi người (đọc trước tiên)  |
 | `docs/REVIEW_CHECKLIST.md`                                               | Checklist trước khi mở PR / khi review                                                      | Mọi người                   |
 | `docs/prompts/TASK_PROMPT.md`                                            | **Prompt dán vào AI đầu mỗi việc** (điền mã việc từ sheet)                                  | Mọi người                   |
@@ -98,4 +99,4 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 
 - MySQL cài trên máy (localhost) được tự cho phép lấy public key khi đăng nhập; Aiven thì đặt `DB_SSL=true`.
 - Tên model Gemini trong `.env.example` theo lựa chọn của nhóm; kiểm tra lại đúng tên trong Google AI Studio trước khi dùng.
-- Procedure, hàm `current_org()` và view `v_org_*` thuộc việc P1.02/P1.03 (file `database/procedures.sql`, chạy bằng Workbench vì có DELIMITER).
+- Procedure vé thuộc việc P1.02 (file `database/procedures.sql`, chạy bằng Workbench vì có DELIMITER).
