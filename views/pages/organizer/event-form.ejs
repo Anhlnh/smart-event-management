@@ -131,25 +131,8 @@
         <form class="ss-panel" id="speakersForm" novalidate>
           <% if (editor.sessions.length === 0) { %>
             <%- include('../../partials/components/empty-state', { message: 'Thêm phiên ở bước Lịch trình trước khi gắn diễn giả.', actionHref: '/organizer/events/' + ev.id + '/edit?step=sessions', actionText: 'Sang bước Lịch trình', icon: 'bi-list-ol' }) %>
-          <% } else if (editor.speakers.length === 0) { %>
-            <%- include('../../partials/components/empty-state', { message: 'Bạn chưa có diễn giả nào.', actionHref: '/organizer/speakers', actionText: 'Quản lý diễn giả', icon: 'bi-person-video3' }) %>
           <% } else { %>
-            <p class="small text-secondary">Chọn diễn giả cho từng phiên. Thêm diễn giả mới ở <a href="/organizer/speakers">Quản lý diễn giả</a>.</p>
-            <div class="vstack gap-3">
-              <% editor.sessions.forEach(function (se) { %>
-                <fieldset class="ss-session-speakers" data-session-id="<%= se.id %>">
-                  <legend class="h6 fw-bold mb-2"><%= se.title %> <span class="small text-secondary fw-normal"><%= se.start_at.replace('T', ' ') %></span></legend>
-                  <div class="d-flex flex-wrap gap-3">
-                    <% editor.speakers.forEach(function (sp) { %>
-                      <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="sp-<%= se.id %>-<%= sp.id %>" value="<%= sp.id %>" <%= se.speaker_ids.includes(sp.id) ? 'checked' : '' %>>
-                        <label class="form-check-label" for="sp-<%= se.id %>-<%= sp.id %>"><%= sp.full_name %><% if (sp.title) { %> <span class="text-secondary small">· <%= sp.title %></span><% } %></label>
-                      </div>
-                    <% }) %>
-                  </div>
-                </fieldset>
-              <% }) %>
-            </div>
+            <%- include('./_speaker-assign', { editor }) %>
           <% } %>
           <%- include('./_form-actions', { editor, nextStep }) %>
         </form>

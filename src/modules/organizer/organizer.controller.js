@@ -82,7 +82,29 @@ async function updateCover(req, res) {
   res.ok(await organizerService.updateCover(req.session.user.organizer_id, req.params.id, req.file));
 }
 
+/** GET /organizer/events/:id/speakers — O04 diễn giả + gắn vào phiên (P5.05) */
+async function speakersPage(req, res) {
+  const editor = toForm(await organizerService.getEditor(req.session.user.organizer_id, req.params.id));
+  const speakers = await organizerService.listSpeakers(req.session.user.organizer_id);
+  res.render('pages/organizer/speakers', { title: 'Diễn giả', editor, speakers });
+}
+
+const orgId = (req) => req.session.user.organizer_id;
+const listSpeakersApi = async (req, res) => res.ok(await organizerService.listSpeakers(orgId(req)));
+const createSpeakerApi = async (req, res) => res.created(await organizerService.createSpeaker(orgId(req), req.body));
+const updateSpeakerApi = async (req, res) =>
+  res.ok(await organizerService.updateSpeaker(orgId(req), req.params.id, req.body));
+const deleteSpeakerApi = async (req, res) => res.ok(await organizerService.deleteSpeaker(orgId(req), req.params.id));
+const speakerAvatarApi = async (req, res) =>
+  res.ok(await organizerService.updateSpeakerAvatar(orgId(req), req.params.id, req.file));
+
 module.exports = {
+  speakersPage,
+  listSpeakersApi,
+  createSpeakerApi,
+  updateSpeakerApi,
+  deleteSpeakerApi,
+  speakerAvatarApi,
   videoSignature,
   dashboard,
   myEvents,

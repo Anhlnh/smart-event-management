@@ -7,6 +7,7 @@ const {
   listEventsRules,
   createEventRules,
   updateEventRules,
+  speakerRules,
 } = require('./organizer.validator');
 const { imageUpload } = require('../../services/upload');
 const validate = require('../../middlewares/validate');
@@ -20,8 +21,21 @@ router.get('/organizer', organizerOnly, controller.dashboard);
 router.get('/organizer/events', organizerOnly, listEventsRules, validate, controller.myEvents);
 router.get('/organizer/events/new', organizerOnly, controller.newEventPage);
 router.get('/organizer/events/:id/edit', organizerOnly, idParam, validate, controller.editEventPage);
+router.get('/organizer/events/:id/speakers', organizerOnly, idParam, validate, controller.speakersPage);
 
 // API
+router.get('/api/organizer/speakers', organizerOnly, controller.listSpeakersApi);
+router.post('/api/organizer/speakers', organizerOnly, speakerRules, validate, controller.createSpeakerApi);
+router.put('/api/organizer/speakers/:id', organizerOnly, idParam, speakerRules, validate, controller.updateSpeakerApi);
+router.delete('/api/organizer/speakers/:id', organizerOnly, idParam, validate, controller.deleteSpeakerApi);
+router.post(
+  '/api/organizer/speakers/:id/avatar',
+  organizerOnly,
+  idParam,
+  validate,
+  imageUpload('avatar'),
+  controller.speakerAvatarApi,
+);
 router.post('/api/organizer/events', organizerOnly, createEventRules, validate, controller.createEvent);
 router.put('/api/organizer/events/:id', organizerOnly, updateEventRules, validate, controller.updateEvent);
 router.post(

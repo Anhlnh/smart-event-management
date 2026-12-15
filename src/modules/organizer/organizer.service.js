@@ -403,7 +403,69 @@ async function updateCover(organizerId, eventId, file) {
   return { cover_url: url };
 }
 
+// ---- P5.05 (F23, O04): diễn giả của ban tổ chức ----
+
+const SPEAKER_SELECT = `SELECT s.id, s.full_name, s.title, s.bio, s.avatar_url,
+       (SELECT COUNT(*) FROM session_speakers ss WHERE ss.speaker_id = s.id) AS session_count
+  FROM speakers s WHERE s.organizer_id = ?`;
+const toSpeaker = (r) => ({ ...r, session_count: Number(r.session_count) });
+
+async function listSpeakers(organizerId) {
+  const rows = await db.query(SPEAKER_SELECT + ' ORDER BY s.full_name', [organizerId]);
+  return rows.map(toSpeaker);
+}
+
+async function getSpeaker(organizerId, speakerId) {
+  const row = await db.one(SPEAKER_SELECT + ' AND s.id = ?', [organizerId, speakerId]);
+  if (!row) throw AppError.notFound('Không tìm thấy diễn giả');
+  return toSpeaker(row);
+}
+
+async function createSpeaker(organizerId, { full_name, title, bio }) {
+  const r = await db.query('INSERT INTO speakers (organizer_id, full_name, title, bio) VALUES (?, ?, ?, ?)', [
+    organizerId,
+    full_name,
+    title || null,
+    bio || null,
+  ]);
+  return getSpeaker(organizerId, r.insertId);
+}
+
+async function updateSpeaker(organizerId, speakerId, { full_name, title, bio }) {
+  await getSpeaker(organizerId, speakerId);
+  await db.query('UPDATE speakers SET full_name = ?, title = ?, bio = ? WHERE id = ? AND organizer_id = ?', [
+    full_name,
+    title || null,
+    bio || null,
+    speakerId,
+    organizerId,
+  ]);
+  scheduleReindex();
+  return getSpeaker(organizerId, speakerId);
+}
+
+/** Xoá diễn giả: session_speakers tự xoá theo (ON DELETE CASCADE). */
+async function deleteSpeaker(organizerId, speakerId) {
+  await getSpeaker(organizerId, speakerId);
+  await db.query('DELETE FROM speakers WHERE id = ? AND organizer_id = ?', [speakerId, organizerId]);
+  scheduleReindex();
+  return { deleted: true };
+}
+
+async function updateSpeakerAvatar(organizerId, speakerId, file) {
+  await getSpeaker(organizerId, speakerId);
+  if (!file) throw fieldErr([{ field: 'avatar', message: 'Chọn một ảnh để tải lên' }]);
+  const { url } = await upload.uploadImage(file.buffer, { folder: 'speakers' });
+  await db.query('UPDATE speakers SET avatar_url = ? WHERE id = ? AND organizer_id = ?', [url, speakerId, organizerId]);
+  return getSpeaker(organizerId, speakerId);
+}
+
 module.exports = {
+  listSpeakers,
+  createSpeaker,
+  updateSpeaker,
+  deleteSpeaker,
+  updateSpeakerAvatar,
   getOwnEvent,
   videoUploadSignature,
   getDashboard,

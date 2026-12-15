@@ -82,4 +82,17 @@ const updateEventRules = [
   ...ticketsChains,
 ];
 
-module.exports = { videoSignatureRules, idParam, listEventsRules, createEventRules, updateEventRules };
+const speakerRules = [
+  body('full_name').trim().isLength({ min: 2, max: 100 }).withMessage('Họ tên 2–100 ký tự'),
+  body('title').optional({ values: 'falsy' }).trim().isLength({ max: 150 }).withMessage('Chức danh tối đa 150 ký tự'),
+  body('bio').optional({ values: 'falsy' }).trim().isLength({ max: 5000 }).withMessage('Giới thiệu tối đa 5000 ký tự'),
+];
+
+module.exports = {
+  speakerRules,
+  videoSignatureRules,
+  idParam,
+  listEventsRules,
+  createEventRules,
+  updateEventRules,
+};

@@ -1,0 +1,94 @@
+<%# O04 — Diễn giả (F23, P5.05). Thêm/sửa/xoá diễn giả của BTC (dùng chung mọi sự kiện) + gắn vào phiên của sự kiện này.
+    API: /api/organizer/speakers (CRUD), /api/organizer/speakers/:id/avatar, PUT /api/organizer/events/:id { step: 'speakers' }. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %>
+    <div class="ss-shell-main" id="speakersPage" data-event-id="<%= editor.event.id %>">
+      <div class="ss-page-head d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <div>
+          <span class="ss-eyebrow"><a class="text-reset" href="/organizer/events/<%= editor.event.id %>/edit"><%= editor.event.title %></a></span>
+          <h1>Diễn giả</h1>
+          <p class="text-secondary mb-0">Diễn giả dùng chung cho mọi sự kiện của bạn.</p>
+        </div>
+        <button class="btn btn-primary" type="button" data-speaker-new><i class="bi bi-person-plus me-2" aria-hidden="true"></i>Thêm diễn giả</button>
+      </div>
+
+      <section class="mb-4" aria-label="Danh sách diễn giả">
+        <% if (speakers.length === 0) { %>
+          <%- include('../../partials/components/empty-state', { message: 'Bạn chưa có diễn giả nào. Bấm "Thêm diễn giả" để bắt đầu.', icon: 'bi-person-video3' }) %>
+        <% } else { %>
+          <ul class="list-unstyled ss-speaker-list mb-0">
+            <% speakers.forEach(function (sp) { %>
+              <li class="ss-panel ss-speaker-item" data-speaker="<%= JSON.stringify({ id: sp.id, full_name: sp.full_name, title: sp.title || '', bio: sp.bio || '' }) %>">
+                <img class="ss-speaker-avatar" src="<%= sp.avatar_url || '/img/event-placeholder.svg' %>" alt="Ảnh <%= sp.full_name %>" width="64" height="64">
+                <div class="ss-upcoming-text">
+                  <h2 class="h6 fw-bold mb-0"><%= sp.full_name %></h2>
+                  <p class="small text-secondary mb-0"><%= sp.title || 'Chưa có chức danh' %> · <%= sp.session_count %> phiên</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <label class="btn btn-sm btn-outline-secondary mb-0" for="av-<%= sp.id %>"><i class="bi bi-image me-1" aria-hidden="true"></i>Ảnh</label>
+                  <input class="visually-hidden" id="av-<%= sp.id %>" type="file" accept="image/jpeg,image/png,image/webp" data-speaker-avatar="<%= sp.id %>">
+                  <button class="btn btn-sm btn-outline-primary" type="button" data-speaker-edit><i class="bi bi-pencil me-1" aria-hidden="true"></i>Sửa</button>
+                  <button class="btn btn-sm btn-outline-danger" type="button" data-speaker-delete="<%= sp.id %>"><i class="bi bi-trash me-1" aria-hidden="true"></i>Xoá</button>
+                </div>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+
+      <section aria-labelledby="assignHead">
+        <h2 id="assignHead" class="h5 fw-bold mb-3">Gắn vào phiên của sự kiện</h2>
+        <form class="ss-panel" id="assignForm" novalidate>
+          <% if (editor.sessions.length === 0) { %>
+            <%- include('../../partials/components/empty-state', { message: 'Sự kiện chưa có phiên nào.', actionHref: '/organizer/events/' + editor.event.id + '/edit?step=sessions', actionText: 'Thêm phiên', icon: 'bi-list-ol' }) %>
+          <% } else { %>
+            <%- include('./_speaker-assign', { editor: Object.assign({}, editor, { speakers: speakers }) }) %>
+            <% if (speakers.length) { %>
+              <div class="d-flex justify-content-end border-top pt-3 mt-4">
+                <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1" aria-hidden="true"></i>Lưu gắn diễn giả</button>
+              </div>
+            <% } %>
+          <% } %>
+        </form>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div class="modal fade" id="speakerModal" tabindex="-1" aria-labelledby="speakerModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="speakerForm" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="speakerModalTitle">Diễn giả</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body vstack gap-3">
+        <input type="hidden" name="id">
+        <div>
+          <label class="form-label" for="sp-name">Họ tên <span class="text-danger">*</span></label>
+          <input class="form-control" id="sp-name" name="full_name" maxlength="100" required>
+          <div class="invalid-feedback" data-error-for="full_name"></div>
+        </div>
+        <div>
+          <label class="form-label" for="sp-title">Chức danh</label>
+          <input class="form-control" id="sp-title" name="title" maxlength="150">
+          <div class="invalid-feedback" data-error-for="title"></div>
+        </div>
+        <div>
+          <label class="form-label" for="sp-bio">Giới thiệu</label>
+          <textarea class="form-control" id="sp-bio" name="bio" rows="4" maxlength="5000"></textarea>
+          <div class="invalid-feedback" data-error-for="bio"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button>
+        <button type="submit" class="btn btn-primary">Lưu</button>
+      </div>
+    </form>
+  </div>
+</div>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-speakers.js'] }) %>
