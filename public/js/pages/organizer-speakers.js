@@ -70,7 +70,7 @@
     fd.append('avatar', file);
     try {
       const res = await api.upload(`/api/organizer/speakers/${this.dataset.speakerAvatar}/avatar`, fd);
-      $(this).closest('[data-speaker]').find('.ss-speaker-avatar').attr('src', res.data.avatar_url);
+      $(this).closest('[data-speaker]').find('.ss-speaker-avatar').attr('src', res.avatar_url);
       ui.toast('Đã cập nhật ảnh.', 'success');
     } catch (err) {
       ui.toast(err.message, 'error');

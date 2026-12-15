@@ -23,7 +23,7 @@
     ui.setLoading(btn, true);
     try {
       const res = await api.post(`/api/organizer/events/${page.dataset.eventId}/announcements`, data);
-      ui.toast(`Đã xếp ${res.data.queued} email vào hàng gửi.`, 'success');
+      ui.toast(`Đã xếp ${res.queued} email vào hàng gửi.`, 'success');
       form.reset();
       $tt.addClass('d-none');
     } catch (err) {
