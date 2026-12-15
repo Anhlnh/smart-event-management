@@ -33,7 +33,7 @@ npm run dev                     # http://localhost:3000
 
 Tài khoản demo (mật khẩu `Demo@123`): `admin@`, `admin2@`, `admin3@`, `organizer@`, `organizer2@`, `organizer3@`,
 `attendee@`, `attendee2@`, `attendee3@` (đuôi `sems.local`); thêm `sv01@` … `sv27@` là người tham dự để có dữ liệu phản hồi
-(đăng nhập dùng được sau khi xong việc P4.01).
+(đăng nhập dùng được từ P4.01).
 
 ## 2. Cấu trúc thư mục
 
@@ -99,6 +99,7 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 | `npm run db:procedures`                 | Nạp lại procedure vé (chạy sau mỗi lần `db:schema`)       |
 | `npm run test:race`                     | Kiểm thử procedure vé: 100 người tranh 50 chỗ, huỷ, check-in |
 | `npm run test:rag`                      | Kiểm thử lập chỉ mục tài liệu AI03 (PDF/DOCX mẫu)            |
+| `npm run test:auth`                     | Kiểm thử đăng ký, đăng nhập, khoá tạm, quên mật khẩu         |
 
 ## 6. Ghi chú
 
