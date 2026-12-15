@@ -1,0 +1,58 @@
+<%# O11 — Thống kê sự kiện (F31, P5.11). 6 biểu đồ Chart.js (CDN jsdelivr, theo SPEC F31): đăng ký theo ngày, tỉ lệ check-in,
+    doanh thu theo loại vé, lượt xem video, điểm phản hồi, tỉ lệ cảm xúc (AI05). Số liệu truyền qua data-stats; màu đọc từ tokens.css. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'stats' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <div>
+          <span class="ss-eyebrow">Khu ban tổ chức</span>
+          <h1>Thống kê</h1>
+        </div>
+        <% if (events.length) { %>
+          <form method="get" class="d-flex gap-2 align-items-center">
+            <label class="visually-hidden" for="statEvent">Chọn sự kiện</label>
+            <select class="form-select" id="statEvent" name="event_id" data-autosubmit>
+              <% events.forEach(function (e) { %><option value="<%= e.id %>" <%= e.id === event.id ? 'selected' : '' %>><%= e.title %></option><% }) %>
+            </select>
+            <noscript><button class="btn btn-outline-primary" type="submit">Xem</button></noscript>
+          </form>
+        <% } %>
+      </div>
+
+      <% if (!event) { %>
+        <%- include('../../partials/components/empty-state', { message: 'Chưa có sự kiện nào đã gửi duyệt hoặc công bố để thống kê.', actionHref: '/organizer/events', actionText: 'Sự kiện của tôi', icon: 'bi-bar-chart-line' }) %>
+      <% } else { %>
+        <div class="ss-stat-grid mb-4">
+          <div class="ss-stat"><span class="ss-stat-value"><%= stats.daily.reduce(function (a, d) { return a + d.n; }, 0) %></span><span class="ss-stat-label">Vé đã phát hành</span></div>
+          <div class="ss-stat"><span class="ss-stat-value"><%= stats.checkin.total ? Math.round(stats.checkin.checked * 100 / stats.checkin.total) : 0 %>%</span><span class="ss-stat-label">Tỉ lệ check-in</span></div>
+          <div class="ss-stat"><span class="ss-stat-value"><%= fmtMoney(stats.revenue.reduce(function (a, r) { return a + r.revenue; }, 0)).replace('Miễn phí', '0 ₫') %></span><span class="ss-stat-label">Doanh thu</span></div>
+          <div class="ss-stat"><span class="ss-stat-value"><%= stats.ratings.total ? stats.ratings.avg : '–' %></span><span class="ss-stat-label">Điểm TB (<%= stats.ratings.total %> phản hồi)</span></div>
+        </div>
+        <div class="row g-3" id="statsCharts" data-stats="<%= JSON.stringify(stats) %>">
+          <% [
+            { id: 'chDaily', title: 'Đăng ký theo ngày', col: 'col-lg-8' },
+            { id: 'chCheckin', title: 'Tỉ lệ check-in', col: 'col-md-6 col-lg-4' },
+            { id: 'chRevenue', title: 'Doanh thu theo loại vé', col: 'col-md-6' },
+            { id: 'chVideo', title: 'Lượt xem video', col: 'col-md-6' },
+            { id: 'chRating', title: 'Điểm phản hồi', col: 'col-md-6' },
+            { id: 'chSentiment', title: 'Cảm xúc phản hồi (AI05)', col: 'col-md-6' },
+          ].forEach(function (c) { %>
+            <div class="<%= c.col %>">
+              <section class="ss-panel h-100" aria-labelledby="<%= c.id %>H">
+                <h2 class="h6 fw-bold" id="<%= c.id %>H"><%= c.title %></h2>
+                <div class="ss-chart"><canvas id="<%= c.id %>" role="img" aria-label="Biểu đồ <%= c.title.toLowerCase() %>"></canvas></div>
+                <p class="small text-secondary mb-0 d-none" data-empty-for="<%= c.id %>">Chưa có dữ liệu.</p>
+                <% if (c.id === 'chSentiment') { %><a class="small" href="/organizer/events/<%= event.id %>/feedback">Xem danh sách phản hồi</a><% } %>
+              </section>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js', '/js/pages/organizer-stats.js'] }) %>

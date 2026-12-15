@@ -150,7 +150,15 @@ const uploadDocumentApi = async (req, res) =>
   res.created(await organizerService.uploadDocument(orgId(req), req.session.user.id, req.params.id, req.file));
 const deleteDocumentApi = async (req, res) => res.ok(await organizerService.deleteDocument(orgId(req), req.params.id));
 
+/** GET /organizer/stats?event_id= — O11 (P5.11) */
+async function statsPage(req, res) {
+  const eventId = Number.parseInt(req.query.event_id, 10) > 0 ? Number.parseInt(req.query.event_id, 10) : null;
+  const data = await organizerService.getStats(orgId(req), eventId);
+  res.render('pages/organizer/stats', { title: 'Thống kê', ...data });
+}
+
 module.exports = {
+  statsPage,
   documentsPage,
   listDocumentsApi,
   uploadDocumentApi,

@@ -2233,3 +2233,7 @@ h6,
 .ss-chapter-time {
   flex: 0 0 6rem;
 }
+.ss-chart {
+  position: relative;
+  height: 16rem;
+}

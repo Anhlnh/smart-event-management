@@ -753,7 +753,79 @@ async function deleteDocument(organizerId, documentId) {
   return { deleted: true };
 }
 
+// ---- P5.11 (F31, O11): thống kê sự kiện ----
+
+/** Số liệu cho 6 biểu đồ của một sự kiện. Không truyền eventId thì lấy sự kiện mới nhất của BTC. */
+async function getStats(organizerId, eventId) {
+  const events = await db.query(
+    "SELECT id, title, start_at FROM events WHERE organizer_id = ? AND status <> 'draft' ORDER BY start_at DESC",
+    [organizerId],
+  );
+  if (!events.length) return { events, event: null };
+  const event = eventId ? events.find((e) => e.id === eventId) : events[0];
+  if (!event) throw AppError.notFound('Không tìm thấy sự kiện');
+  const id = event.id;
+
+  const [daily, checkin, revenue, videoViews, ratings, sentiments] = await Promise.all([
+    db.query(
+      `SELECT DATE_FORMAT(issued_at, '%Y-%m-%d') AS day, COUNT(*) AS n
+         FROM tickets WHERE event_id = ? AND status IN ('valid', 'refund_pending')
+        GROUP BY day ORDER BY day`,
+      [id],
+    ),
+    db.one(
+      `SELECT COUNT(*) AS total, COUNT(c.id) AS checked
+         FROM tickets t LEFT JOIN checkins c ON c.ticket_id = t.id
+        WHERE t.event_id = ? AND t.status = 'valid'`,
+      [id],
+    ),
+    db.query(
+      `SELECT tt.name, COALESCE(SUM(CASE WHEN o.status = 'paid' THEN oi.quantity * oi.unit_price END), 0) AS revenue,
+              COALESCE(SUM(CASE WHEN o.status = 'paid' THEN oi.quantity END), 0) AS sold
+         FROM ticket_types tt
+         LEFT JOIN order_items oi ON oi.ticket_type_id = tt.id
+         LEFT JOIN orders o ON o.id = oi.order_id
+        WHERE tt.event_id = ?
+        GROUP BY tt.id, tt.name ORDER BY tt.price, tt.id`,
+      [id],
+    ),
+    db.query(
+      `SELECT v.title, COUNT(vv.user_id) AS viewers
+         FROM videos v LEFT JOIN video_views vv ON vv.video_id = v.id
+        WHERE v.event_id = ? GROUP BY v.id, v.title ORDER BY viewers DESC, v.id LIMIT 10`,
+      [id],
+    ),
+    db.query('SELECT rating, COUNT(*) AS n FROM feedbacks WHERE event_id = ? GROUP BY rating', [id]),
+    db.query(
+      'SELECT sentiment, COUNT(*) AS n FROM feedbacks WHERE event_id = ? AND sentiment IS NOT NULL GROUP BY sentiment',
+      [id],
+    ),
+  ]);
+
+  const ratingCounts = [1, 2, 3, 4, 5].map((r) => Number((ratings.find((x) => x.rating === r) || {}).n || 0));
+  const ratingTotal = ratingCounts.reduce((a, b) => a + b, 0);
+  const ratingAvg = ratingTotal ? ratingCounts.reduce((a, n, i) => a + n * (i + 1), 0) / ratingTotal : 0;
+  const sent = Object.fromEntries(['positive', 'neutral', 'negative'].map((k) => [k, 0]));
+  sentiments.forEach((s) => {
+    sent[s.sentiment] = Number(s.n);
+  });
+
+  return {
+    events,
+    event,
+    stats: {
+      daily: daily.map((d) => ({ day: d.day, n: Number(d.n) })),
+      checkin: { checked: Number(checkin.checked), total: Number(checkin.total) },
+      revenue: revenue.map((r) => ({ name: r.name, revenue: Number(r.revenue), sold: Number(r.sold) })),
+      videoViews: videoViews.map((v) => ({ title: v.title, viewers: Number(v.viewers) })),
+      ratings: { counts: ratingCounts, total: ratingTotal, avg: Math.round(ratingAvg * 100) / 100 },
+      sentiment: sent,
+    },
+  };
+}
+
 module.exports = {
+  getStats,
   listDocuments,
   uploadDocument,
   deleteDocument,
