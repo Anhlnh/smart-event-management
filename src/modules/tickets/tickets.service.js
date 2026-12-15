@@ -182,7 +182,8 @@ const TICKET_COLUMNS = `
   e.id AS event_id, e.slug, e.title, e.cover_url, e.mode, e.online_url, e.start_at, e.end_at, e.status AS event_status,
   v.name AS venue, v.address,
   c.checked_in_at,
-  e.start_at > NOW() + INTERVAL 24 HOUR AS can_cancel_time`;
+  e.start_at > NOW() + INTERVAL 24 HOUR AS can_cancel_time,
+  (c.checked_in_at IS NOT NULL AND NOW() <= e.end_at + INTERVAL 7 DAY) AS can_feedback_time`;
 const TICKET_FROM = `
   FROM tickets t
   JOIN ticket_types tt ON tt.id = t.ticket_type_id
@@ -197,6 +198,8 @@ function shapeTicket(t) {
     ...t,
     can_cancel: t.status === 'valid' && !t.checked_in_at && Boolean(t.can_cancel_time),
     can_cancel_time: undefined,
+    can_feedback: Boolean(t.can_feedback_time),
+    can_feedback_time: undefined,
   };
 }
 

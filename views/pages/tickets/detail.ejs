@@ -25,6 +25,9 @@
         </table>
         <div class="d-flex flex-wrap gap-2 justify-content-center">
           <a class="btn btn-outline-primary" href="/events/<%= ticket.slug %>">Xem sự kiện</a>
+          <% if (ticket.can_feedback) { %>
+            <a class="btn btn-primary" href="/events/<%= ticket.slug %>/feedback"><i class="bi bi-star me-1" aria-hidden="true"></i>Gửi phản hồi</a>
+          <% } %>
           <% if (ticket.can_cancel) { %>
             <button class="btn btn-outline-danger" type="button" id="cancelBtn" data-ticket-id="<%= ticket.id %>"
                     data-paid="<%= ticket.price > 0 ? '1' : '0' %>">Huỷ vé</button>
