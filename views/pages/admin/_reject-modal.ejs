@@ -1,0 +1,21 @@
+<%# Hộp nhập lý do từ chối dùng chung cho A02/A03; JS trang mở bằng data-review="reject". %>
+<div class="modal fade" id="rejectModal" tabindex="-1" aria-labelledby="rejectModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="rejectForm" novalidate>
+      <div class="modal-header border-0 pb-0">
+        <h2 class="modal-title h5" id="rejectModalTitle">Từ chối</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-secondary" data-reject-target></p>
+        <label class="form-label" for="rejectReason">Lý do (gửi tới người yêu cầu)</label>
+        <textarea class="form-control" id="rejectReason" name="reason" rows="4" maxlength="500" required></textarea>
+        <div class="invalid-feedback">Cần nhập lý do từ chối.</div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button>
+        <button type="submit" class="btn btn-danger">Từ chối</button>
+      </div>
+    </form>
+  </div>
+</div>
