@@ -225,6 +225,88 @@ async function listEventVideos(eventId, user) {
   return rows.map((r) => ({ ...r, can_watch: Number(r.can_watch) === 1 }));
 }
 
+// ------------------------------------------------------------------ C05, C06: diễn giả và ban tổ chức (P3.05)
+
+/** Sự kiện công khai (published/ended) dạng EventCard theo điều kiện viết sẵn; sắp tới trước, rồi đã qua gần nhất. */
+async function listPublicEventsWhere(condition, params, limit = 12) {
+  const rows = await db.query(
+    `SELECT ${CARD_COLUMNS}, e.end_at < NOW() AS finished ${CARD_FROM}
+     WHERE e.status IN ('published', 'ended') AND ${condition}
+     ORDER BY (e.end_at < NOW()), CASE WHEN e.end_at >= NOW() THEN e.start_at END ASC, e.start_at DESC
+     LIMIT ?`,
+    [...params, limit],
+  );
+  return rows.map((r) => ({ ...r, finished: Boolean(r.finished) }));
+}
+
+/** Video công khai của các sự kiện thoả điều kiện, dạng VideoCard (can_watch chỉ để hiện khoá). */
+async function listPublicVideosWhere(condition, params, user, limit = 8) {
+  const rows = await db.query(
+    `SELECT vd.id, vd.title, vd.thumbnail_url, vd.duration_seconds, ev.title AS event_title, vd.visibility,
+            CASE
+              WHEN vd.visibility = 'public' OR ? = 1 OR ev.organizer_id = ? THEN 1
+              WHEN vd.visibility = 'attendees' AND EXISTS (
+                SELECT 1 FROM tickets t WHERE t.event_id = vd.event_id AND t.user_id = ? AND t.status = 'valid') THEN 1
+              ELSE 0
+            END AS can_watch
+     FROM videos vd
+     JOIN events ev ON ev.id = vd.event_id
+     WHERE vd.is_hidden = 0 AND ev.status IN ('published', 'ended') AND ${condition}
+     ORDER BY vd.created_at DESC, vd.id DESC
+     LIMIT ?`,
+    [user && user.role === 'admin' ? 1 : 0, (user && user.organizer_id) || null, user ? user.id : null, ...params, limit],
+  );
+  return rows.map((r) => ({ ...r, can_watch: Number(r.can_watch) === 1 }));
+}
+
+/** GET /speakers/:id (F10): giới thiệu diễn giả + sự kiện và video liên quan. Chỉ diễn giả của BTC đã duyệt. */
+async function getSpeaker(id, user) {
+  const speaker = await db.one(
+    `SELECT s.id, s.full_name, s.title, s.bio, s.avatar_url, o.name AS organizer_name, o.slug AS organizer_slug
+     FROM speakers s JOIN organizer_profiles o ON o.id = s.organizer_id
+     WHERE s.id = ? AND o.status = 'approved'`,
+    [id],
+  );
+  if (!speaker) throw AppError.notFound('Không tìm thấy diễn giả');
+  const inSpeakerEvents = `e.id IN (SELECT es.event_id FROM event_sessions es
+                             JOIN session_speakers ss ON ss.session_id = es.id WHERE ss.speaker_id = ?)`;
+  const [events, videos] = await Promise.all([
+    listPublicEventsWhere(inSpeakerEvents, [id]),
+    listPublicVideosWhere(
+      // Video của phiên có diễn giả này, hoặc video cả sự kiện (không gắn phiên) của sự kiện có diễn giả này.
+      `(vd.session_id IN (SELECT ss.session_id FROM session_speakers ss WHERE ss.speaker_id = ?)
+        OR (vd.session_id IS NULL AND vd.event_id IN (SELECT es.event_id FROM event_sessions es
+              JOIN session_speakers ss ON ss.session_id = es.id WHERE ss.speaker_id = ?)))`,
+      [id, id],
+      user,
+    ),
+  ]);
+  return { speaker, events, videos };
+}
+
+/** GET /organizers/:slug (F10, hiện hồ sơ F33): BTC đã duyệt + sự kiện sắp tới, đã qua và video. */
+async function getOrganizer(slug, user) {
+  const organizer = await db.one(
+    `SELECT o.id, o.name, o.slug, o.description, o.logo_url, o.contact_name, o.contact_email,
+            (SELECT COUNT(*) FROM events e WHERE e.organizer_id = o.id AND e.status IN ('published', 'ended')) AS event_count,
+            (SELECT COUNT(*) FROM speakers s WHERE s.organizer_id = o.id) AS speaker_count
+     FROM organizer_profiles o
+     WHERE o.slug = ? AND o.status = 'approved'`,
+    [slug],
+  );
+  if (!organizer) throw AppError.notFound('Không tìm thấy ban tổ chức');
+  const [events, videos] = await Promise.all([
+    listPublicEventsWhere('e.organizer_id = ?', [organizer.id], 24),
+    listPublicVideosWhere('ev.organizer_id = ?', [organizer.id], user),
+  ]);
+  return {
+    organizer,
+    upcoming: events.filter((e) => !e.finished),
+    past: events.filter((e) => e.finished),
+    videos,
+  };
+}
+
 async function listCategories() {
   return db.query('SELECT id, name, slug FROM categories WHERE is_active = 1 ORDER BY sort_order, name');
 }
@@ -237,4 +319,6 @@ module.exports = {
   listByCategory,
   listCategories,
   getDetail,
+  getSpeaker,
+  getOrganizer,
 };

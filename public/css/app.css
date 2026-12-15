@@ -1077,6 +1077,43 @@ h6,
 .ss-person-text {
   min-width: 0;
 }
+.ss-profile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem 1.5rem;
+  padding-block: 2rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--ss-border);
+}
+.ss-profile-head .ss-avatar.ss-avatar-xl {
+  width: 112px;
+  height: 112px;
+  font-size: 2.5rem;
+}
+.ss-avatar.ss-avatar-square {
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-surface);
+  border: 1px solid var(--ss-border);
+}
+.ss-profile-name {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: var(--ss-tracking-tight);
+  margin-bottom: 0.25rem;
+}
+.ss-profile-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--ss-text-muted);
+}
+.ss-profile-stats strong {
+  color: var(--ss-primary);
+}
+.ss-profile-head + .row .ss-detail-block:first-child {
+  padding-top: 2rem;
+}
 .ss-map {
   aspect-ratio: 16 / 9;
   overflow: hidden;

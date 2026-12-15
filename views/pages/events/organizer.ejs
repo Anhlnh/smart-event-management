@@ -1,0 +1,80 @@
+<%# C06 — Trang ban tổ chức (F10, hồ sơ F33; P3.05). Dữ liệu từ events.service.getOrganizer: organizer, upcoming, past, videos. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5">
+  <section class="ss-profile-head" data-enter>
+    <% if (organizer.logo_url) { %>
+      <img class="ss-avatar ss-avatar-xl ss-avatar-square" src="<%= organizer.logo_url %>" alt="Logo <%= organizer.name %>" width="112" height="112">
+    <% } else { %>
+      <span class="ss-avatar ss-avatar-xl ss-avatar-square" aria-hidden="true"><i class="bi bi-people"></i></span>
+    <% } %>
+    <div class="ss-person-text">
+      <span class="ss-eyebrow">Ban tổ chức</span>
+      <h1 class="ss-profile-name"><%= organizer.name %></h1>
+      <ul class="ss-profile-stats list-unstyled mb-0">
+        <li><strong><%= organizer.event_count %></strong> sự kiện</li>
+        <li><strong><%= organizer.speaker_count %></strong> diễn giả</li>
+        <li><strong><%= videos.length %></strong> video</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="row g-4 g-lg-5">
+    <div class="col-lg-8">
+      <section class="ss-detail-block" aria-labelledby="aboutTitle">
+        <h2 class="ss-section-title" id="aboutTitle">Giới thiệu</h2>
+        <% if (organizer.description) { %>
+          <div class="ss-prose ss-pre-line"><%= organizer.description %></div>
+        <% } else { %>
+          <p class="text-secondary mb-0">Ban tổ chức chưa thêm phần giới thiệu.</p>
+        <% } %>
+      </section>
+
+      <section class="ss-detail-block" aria-labelledby="upcomingTitle">
+        <h2 class="ss-section-title" id="upcomingTitle">Sự kiện sắp tới</h2>
+        <% if (upcoming.length === 0) { %>
+          <%- include('../../partials/components/empty-state', { message: 'Chưa có sự kiện sắp tới.', icon: 'bi-calendar-x' }) %>
+        <% } else { %>
+          <div class="row g-3">
+            <% upcoming.forEach(function (e) { %>
+              <div class="col-12 col-sm-6"><%- include('../../partials/components/event-card', { event: e }) %></div>
+            <% }) %>
+          </div>
+        <% } %>
+      </section>
+
+      <% if (past.length) { %>
+        <section class="ss-detail-block" aria-labelledby="pastTitle">
+          <h2 class="ss-section-title" id="pastTitle">Sự kiện đã tổ chức</h2>
+          <div class="row g-3">
+            <% past.forEach(function (e) { %>
+              <div class="col-12 col-sm-6"><%- include('../../partials/components/event-card', { event: e }) %></div>
+            <% }) %>
+          </div>
+        </section>
+      <% } %>
+
+      <section class="ss-detail-block" aria-labelledby="videosTitle">
+        <h2 class="ss-section-title" id="videosTitle">Video xem lại</h2>
+        <% if (videos.length === 0) { %>
+          <%- include('../../partials/components/empty-state', { message: 'Chưa có video xem lại.', icon: 'bi-camera-video' }) %>
+        <% } else { %>
+          <div class="row g-3">
+            <% videos.forEach(function (v) { %>
+              <div class="col-12 col-sm-6"><%- include('../../partials/components/video-card', { video: v }) %></div>
+            <% }) %>
+          </div>
+        <% } %>
+      </section>
+    </div>
+    <aside class="col-lg-4">
+      <div class="ss-sticky card ss-card p-3">
+        <h2 class="h6 fw-bold mb-2">Liên hệ</h2>
+        <p class="mb-1"><i class="bi bi-person me-1" aria-hidden="true"></i><%= organizer.contact_name %></p>
+        <p class="mb-0 text-break"><i class="bi bi-envelope me-1" aria-hidden="true"></i><a href="mailto:<%= organizer.contact_email %>"><%= organizer.contact_email %></a></p>
+      </div>
+    </aside>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>
