@@ -14,7 +14,7 @@ Mục tiêu: 6 người dùng 6 công cụ AI khác nhau vẫn ra code cùng m�
 > 2. Cài đặt và chạy thử theo mục 1 bên dưới (chưa quen Git: `docs/GITHUB_GUIDE.md`). File `.env` xin nhóm trưởng gửi riêng.
 > 3. Đọc `AGENTS.md` và phần của mình trong `docs/SPEC.md`, rồi nhận việc đầu tiên trên tab **Việc SEMS**.
 >
-> `main` đã khoá: mọi thay đổi qua Pull Request, CI xanh và nhóm trưởng duyệt (luật ở `docs/GITHUB_GUIDE.md` mục 5).
+> `main` đã khoá: mọi thay đổi qua Pull Request, CI xanh là tự merge được (luật ở `docs/GITHUB_GUIDE.md` mục 5).
 
 ## 1. Cài đặt (10 phút)
 
@@ -71,7 +71,7 @@ Các file cấu hình còn lại ở thư mục gốc (`package.json`, `eslint.c
 | `src/modules/events/`                                                    | **Module mẫu** đủ 4 lớp — AI bắt chước khuôn này                                            | AI                          |
 | `scripts/check.js` (`npm run check`)                                     | Tự bắt vi phạm luật: SQL nối chuỗi, script inline, màu hex, sai stack, sai cấu trúc module… | CI + mọi người              |
 | `.github/workflows/ci.yml`, `pull_request_template.md`                   | CI chạy lint + check + kiểm tra tên nhánh/tiêu đề mỗi PR; mẫu mô tả PR                      | GitHub                      |
-| `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/`                          | Tự gán nhóm trưởng duyệt PR; mẫu Issue Báo lỗi và Đổi hợp đồng                              | GitHub                      |
+| `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/`                          | Tự gán nhóm trưởng xem PR; mẫu Issue Báo lỗi và Đổi hợp đồng                                 | GitHub                      |
 
 ## 4. Quy trình mỗi người (tóm tắt)
 
@@ -82,7 +82,7 @@ Các file cấu hình còn lại ở thư mục gốc (`package.json`, `eslint.c
 5. Mở PR `[<mã việc>] <tên việc>`, điền template, đổi trạng thái sheet sang Chờ review. Nhóm trưởng merge và chuyển Hoàn thành.
 
 Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đổi hợp đồng**, **không tự đổi**.
-`main` được khoá: không push thẳng, PR cần CI xanh và nhóm trưởng duyệt, merge kiểu squash (xem `docs/GITHUB_GUIDE.md` mục 5).
+`main` được khoá: không push thẳng, PR cần CI xanh (không bắt buộc duyệt), merge kiểu squash (xem `docs/GITHUB_GUIDE.md` mục 5).
 
 ## 5. Lệnh
 
