@@ -23,7 +23,8 @@
     "test:auth": "node database/tests/auth-flow.js",
     "test:upload": "node database/tests/upload.js",
     "test:sockets": "node database/tests/sockets.js",
-    "test": "npm run test:race && npm run test:auth && npm run test:upload && npm run test:sockets && npm run test:rag"
+    "test": "npm run test:race && npm run test:auth && npm run test:upload && npm run test:sockets && npm run test:rag && npm run test:tickets",
+    "test:tickets": "node database/tests/tickets-flow.js"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
