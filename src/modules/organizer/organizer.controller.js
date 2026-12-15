@@ -157,7 +157,29 @@ async function statsPage(req, res) {
   res.render('pages/organizer/stats', { title: 'Thống kê', ...data });
 }
 
+const SENTIMENTS = ['positive', 'neutral', 'negative'];
+
+/** GET /organizer/events/:id/feedback?sentiment= — O12 (P5.12) */
+async function feedbackPage(req, res) {
+  const sentiment = SENTIMENTS.includes(req.query.sentiment) ? req.query.sentiment : '';
+  const data = await organizerService.listFeedback(orgId(req), req.params.id, sentiment, getPaging(req.query, 20));
+  res.render('pages/organizer/feedback', { title: `Phản hồi: ${data.event.title}`, sentiment, ...data });
+}
+
+/** GET /api/organizer/events/:id/feedback?sentiment=&page= */
+async function feedbackApi(req, res) {
+  const { items, meta } = await organizerService.listFeedback(
+    orgId(req),
+    req.params.id,
+    req.query.sentiment || '',
+    getPaging(req.query, 20),
+  );
+  res.ok(items, meta);
+}
+
 module.exports = {
+  feedbackPage,
+  feedbackApi,
   statsPage,
   documentsPage,
   listDocumentsApi,

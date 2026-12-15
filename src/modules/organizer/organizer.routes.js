@@ -11,6 +11,7 @@ const {
   checkinRules,
   createVideoRules,
   updateVideoRules,
+  feedbackRules,
 } = require('./organizer.validator');
 const { imageUpload, documentUpload } = require('../../services/upload');
 const validate = require('../../middlewares/validate');
@@ -30,8 +31,10 @@ router.get('/organizer/events/:id/attendees', organizerOnly, idParam, validate, 
 router.get('/organizer/events/:id/checkin', organizerOnly, idParam, validate, controller.checkinPage);
 router.get('/organizer/events/:id/videos', organizerOnly, idParam, validate, controller.videosPage);
 router.get('/organizer/events/:id/documents', organizerOnly, idParam, validate, controller.documentsPage);
+router.get('/organizer/events/:id/feedback', organizerOnly, idParam, validate, controller.feedbackPage);
 
 // API
+router.get('/api/organizer/events/:id/feedback', organizerOnly, feedbackRules, validate, controller.feedbackApi);
 router.get('/api/organizer/events/:id/documents', organizerOnly, idParam, validate, controller.listDocumentsApi);
 router.post(
   '/api/organizer/events/:id/documents',

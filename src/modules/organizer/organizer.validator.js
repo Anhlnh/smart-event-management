@@ -130,7 +130,16 @@ const updateVideoRules = [
   body('chapters.*.title').trim().isLength({ min: 1, max: 200 }).withMessage('Tên chương 1–200 ký tự'),
 ];
 
+const feedbackRules = [
+  ...idParam,
+  query('sentiment')
+    .optional({ values: 'falsy' })
+    .isIn(['positive', 'neutral', 'negative'])
+    .withMessage('Nhãn không hợp lệ'),
+];
+
 module.exports = {
+  feedbackRules,
   createVideoRules,
   updateVideoRules,
   checkinRules,
