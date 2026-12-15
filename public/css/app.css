@@ -1159,6 +1159,82 @@ h6,
   padding: 0;
   list-style: none;
 }
+/* Nút tim trên thẻ sự kiện, lịch sử xem (P3.08) */
+.ss-fav {
+  position: absolute;
+  z-index: 2; /* nằm trên stretched-link của thẻ */
+  top: 0.625rem;
+  right: 0.625rem;
+  display: inline-grid;
+  place-items: center;
+  width: var(--ss-tap);
+  height: var(--ss-tap);
+  border: 0;
+  border-radius: 50%;
+  background: var(--ss-surface);
+  color: var(--ss-text-muted);
+  box-shadow: var(--ss-shadow);
+  font-size: 1.125rem;
+  transition:
+    transform var(--ss-dur-fast) var(--ss-ease),
+    color var(--ss-dur-fast) var(--ss-ease);
+}
+.ss-fav:hover {
+  transform: scale(1.08);
+  color: var(--ss-danger);
+}
+.ss-fav:active {
+  transform: scale(0.94);
+}
+.ss-fav[aria-pressed='true'] {
+  color: var(--ss-danger);
+}
+.ss-history {
+  display: grid;
+  gap: 0.75rem;
+}
+.ss-history-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  padding: 0.75rem;
+  background: var(--ss-surface);
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+}
+.ss-history-thumb {
+  position: relative;
+  flex: 0 0 9rem;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-primary);
+}
+@media (min-width: 576px) {
+  .ss-history-thumb {
+    flex-basis: 12rem;
+  }
+}
+.ss-history-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ss-history-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--ss-overlay);
+}
+.ss-history-bar-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--ss-danger);
+}
+
 /* Trình xem video (P3.07) */
 .ss-player {
   position: relative;

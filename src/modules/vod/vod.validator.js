@@ -25,4 +25,7 @@ const progressRules = [
     .toInt(),
 ];
 
-module.exports = { listRules, idRules, progressRules };
+// GET /me/history (C14, P3.08).
+const pageRules = [query('page').optional().isInt({ min: 1 }).withMessage('Trang không hợp lệ')];
+
+module.exports = { listRules, idRules, progressRules, pageRules };

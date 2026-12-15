@@ -283,6 +283,53 @@ async function getOrganizer(slug, user) {
   };
 }
 
+// ------------------------------------------------------------------ F11: yêu thích (P3.08)
+
+/** Mảng id sự kiện người dùng đã thích (để partial event-card tô tim). Khách → []. */
+async function favoriteIds(user) {
+  if (!user) return [];
+  const rows = await db.query('SELECT event_id FROM favorites WHERE user_id = ?', [user.id]);
+  return rows.map((r) => r.event_id);
+}
+
+/** POST /api/favorites/:eventId — chỉ sự kiện đã công bố/đã kết thúc. Gọi lặp không lỗi. */
+async function addFavorite(userId, eventId) {
+  const event = await db.one("SELECT id FROM events WHERE id = ? AND status IN ('published', 'ended')", [eventId]);
+  if (!event) throw AppError.notFound('Không tìm thấy sự kiện');
+  await db.query('INSERT IGNORE INTO favorites (user_id, event_id) VALUES (?, ?)', [userId, eventId]);
+  return { favorited: true };
+}
+
+/** DELETE /api/favorites/:eventId. Gọi lặp không lỗi. */
+async function removeFavorite(userId, eventId) {
+  await db.query('DELETE FROM favorites WHERE user_id = ? AND event_id = ?', [userId, eventId]);
+  return { favorited: false };
+}
+
+/** Trang /me/favorites (C15): sự kiện đã thích, mới thích trước; chỉ sự kiện công khai. Trả { items, meta }. */
+async function listFavorites(userId, paging) {
+  const where = "f.user_id = ? AND e.status IN ('published', 'ended')";
+  const [items, count] = await Promise.all([
+    db.query(
+      `SELECT ${CARD_COLUMNS}, e.end_at < NOW() AS finished, f.created_at AS favorited_at
+       FROM favorites f JOIN events e ON e.id = f.event_id
+       JOIN categories c ON c.id = e.category_id
+       JOIN organizer_profiles o ON o.id = e.organizer_id
+       LEFT JOIN venues v ON v.id = e.venue_id
+       WHERE ${where}
+       ORDER BY f.created_at DESC
+       LIMIT ? OFFSET ?`,
+      [userId, paging.limit, paging.offset],
+    ),
+    db.one(
+      `SELECT COUNT(*) AS total FROM favorites f JOIN events e ON e.id = f.event_id
+       WHERE f.user_id = ? AND e.status IN ('published', 'ended')`,
+      [userId],
+    ),
+  ]);
+  return { items: items.map((r) => ({ ...r, finished: Boolean(r.finished) })), meta: buildMeta(paging, count.total) };
+}
+
 async function listCategories() {
   return db.query('SELECT id, name, slug FROM categories WHERE is_active = 1 ORDER BY sort_order, name');
 }
@@ -297,4 +344,8 @@ module.exports = {
   getDetail,
   getSpeaker,
   getOrganizer,
+  favoriteIds,
+  addFavorite,
+  removeFavorite,
+  listFavorites,
 };

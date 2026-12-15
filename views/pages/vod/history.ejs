@@ -1,0 +1,39 @@
+<%# C14 — Lịch sử xem (F17, P3.08). Dữ liệu từ video_views (vị trí lưu mỗi 15 giây ở trình xem). %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5">
+  <div class="ss-page-head">
+    <span class="ss-eyebrow">Tài khoản</span>
+    <h1>Lịch sử xem</h1>
+    <p class="text-secondary mb-0">Video bạn đã xem gần đây. Bấm "Xem tiếp" để quay lại đúng chỗ đang dừng.</p>
+  </div>
+  <% if (videos.length === 0) { %>
+    <%- include('../../partials/components/empty-state', { message: 'Bạn chưa xem video nào.', actionHref: '/videos', actionText: 'Vào thư viện video', icon: 'bi-clock-history' }) %>
+  <% } else { %>
+    <ul class="ss-history list-unstyled mb-0">
+      <% videos.forEach(function (v) { %>
+        <li class="ss-history-item">
+          <a class="ss-history-thumb" href="/videos/<%= v.id %>" tabindex="-1" aria-hidden="true">
+            <img src="<%= v.thumbnail_url || '/img/video-placeholder.svg' %>" alt="" width="320" height="180" loading="lazy">
+            <span class="ss-history-bar"><span class="ss-history-bar-fill" data-width="<%= v.progress_pct %>"></span></span>
+          </a>
+          <div class="ss-person-text flex-grow-1">
+            <h2 class="h6 fw-bold mb-1"><a class="text-reset" href="/videos/<%= v.id %>"><%= v.title %></a></h2>
+            <p class="small text-secondary mb-1"><%= v.event_title %></p>
+            <p class="small mb-0">
+              <% if (v.finished) { %>Đã xem hết<% } else { %>Đang dừng ở <%= fmtDuration(v.position_seconds) %> / <%= fmtDuration(v.duration_seconds) %> (<%= v.progress_pct %>%)<% } %>
+              · <span class="text-secondary">xem lúc <%= fmtDateTime(v.watched_at) %></span>
+            </p>
+            <% if (!v.can_watch) { %><span class="ss-badge ss-badge-warning mt-2"><i class="bi bi-lock" aria-hidden="true"></i>Không còn quyền xem</span><% } %>
+          </div>
+          <% if (v.can_watch) { %>
+            <a class="btn btn-outline-primary btn-sm align-self-center" href="/videos/<%= v.id %>"><%= v.finished ? 'Xem lại' : 'Xem tiếp' %></a>
+          <% } %>
+        </li>
+      <% }) %>
+    </ul>
+    <%- include('../../partials/components/pagination', { meta, query: {} }) %>
+  <% } %>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/vod-history.js'] }) %>

@@ -1,9 +1,11 @@
 <%# Thẻ sự kiện dùng chung. Dùng: include('../../partials/components/event-card', { event: e })
-    event là EventCard trong docs/API_CONTRACT.md mục 7. Cả thẻ bấm được (stretched-link), ảnh 16:9. %>
+    event là EventCard trong docs/API_CONTRACT.md mục 7. Cả thẻ bấm được (stretched-link), ảnh 16:9.
+    Nút tim (F11): trang truyền favoriteIds (mảng id đã thích) để tô tim; JS ở public/js/favorites.js. %>
 <%
   const start = event.start_at ? new Date(event.start_at) : null;
   const months = ['Th1', 'Th2', 'Th3', 'Th4', 'Th5', 'Th6', 'Th7', 'Th8', 'Th9', 'Th10', 'Th11', 'Th12'];
   const isFree = event.price_from !== null && event.price_from !== undefined && Number(event.price_from) === 0;
+  const isFav = typeof favoriteIds !== 'undefined' && Array.isArray(favoriteIds) && favoriteIds.indexOf(event.id) !== -1;
 %>
 <article class="card ss-card ss-event-card h-100">
   <div class="ss-card-media">
@@ -15,6 +17,12 @@
       </span>
     <% } %>
     <% if (event.mode === 'online') { %><span class="ss-card-overlay"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>Trực tuyến</span><% } %>
+    <% if (event.id) { %>
+      <button class="ss-fav" type="button" data-favorite="<%= event.id %>" aria-pressed="<%= isFav ? 'true' : 'false' %>"
+              aria-label="<%= isFav ? 'Bỏ yêu thích' : 'Thêm vào yêu thích' %>: <%= event.title %>">
+        <i class="bi <%= isFav ? 'bi-heart-fill' : 'bi-heart' %>" aria-hidden="true"></i>
+      </button>
+    <% } %>
   </div>
   <div class="card-body d-flex flex-column gap-2">
     <% if (event.category) { %><span class="ss-badge"><%= event.category %></span><% } %>

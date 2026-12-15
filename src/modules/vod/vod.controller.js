@@ -47,4 +47,10 @@ async function progressApi(req, res) {
   res.ok(await vodService.saveProgress(req.params.id, req.session.user, req.body.position_seconds));
 }
 
-module.exports = { listPage, watchPage, streamApi, progressApi };
+/** GET /me/history — lịch sử xem C14 (P3.08). */
+async function historyPage(req, res) {
+  const { items, meta } = await vodService.listHistory(req.session.user, getPaging(req.query, 12));
+  res.render('pages/vod/history', { title: 'Lịch sử xem', videos: items, meta });
+}
+
+module.exports = { listPage, watchPage, streamApi, progressApi, historyPage };

@@ -223,7 +223,34 @@ async function saveProgress(id, user, positionSeconds) {
   return { saved: true };
 }
 
+// ------------------------------------------------------------------ C14: lịch sử xem (P3.08)
+
+/** Video người dùng đã xem (từ video_views), xem gần nhất trước. Trả { items, meta }. */
+async function listHistory(user, paging) {
+  const cols = cardColumns(user);
+  const listSql = `SELECT ${cols.sql}, vv.position_seconds, vv.watched_seconds, vv.updated_at AS watched_at
+    ${VIDEO_FROM} JOIN video_views vv ON vv.video_id = vd.id
+    WHERE vv.user_id = ? AND ${VISIBLE}
+    ORDER BY vv.updated_at DESC
+    LIMIT ? OFFSET ?`;
+  const countSql = `SELECT COUNT(*) AS total ${VIDEO_FROM} JOIN video_views vv ON vv.video_id = vd.id
+    WHERE vv.user_id = ? AND ${VISIBLE}`;
+  const [items, count] = await Promise.all([
+    db.query(listSql, [...cols.params, user.id, paging.limit, paging.offset]),
+    db.one(countSql, [user.id]),
+  ]);
+  return {
+    items: items.map((r) => {
+      const card = toCard(r);
+      const pct = r.duration_seconds ? Math.min(100, Math.round((r.position_seconds / r.duration_seconds) * 100)) : 0;
+      return { ...card, progress_pct: pct, finished: r.duration_seconds > 0 && r.position_seconds >= r.duration_seconds - 10 };
+    }),
+    meta: buildMeta(paging, count.total),
+  };
+}
+
 module.exports = {
+  listHistory,
   getWatchPage,
   getStream,
   saveProgress,

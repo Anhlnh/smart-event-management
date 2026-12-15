@@ -46,4 +46,10 @@ const slugRules = [param('slug').isSlug().withMessage('Đường dẫn sự ki�
 // GET /speakers/:id, GET /organizers/:slug (C05, C06, P3.05). Sai định dạng → trang 404.
 const speakerIdRules = [param('id').isInt({ min: 1 }).withMessage('Mã diễn giả không hợp lệ').toInt()];
 
-module.exports = { listRules, searchRules, searchPageRules, slugRules, speakerIdRules };
+// POST/DELETE /api/favorites/:eventId (F11, P3.08).
+const favoriteRules = [param('eventId').isInt({ min: 1 }).withMessage('Mã sự kiện không hợp lệ').toInt()];
+
+// GET /me/favorites (C15, P3.08).
+const pageRules = [query('page').optional().isInt({ min: 1 }).withMessage('Trang không hợp lệ')];
+
+module.exports = { listRules, searchRules, searchPageRules, slugRules, speakerIdRules, favoriteRules, pageRules };

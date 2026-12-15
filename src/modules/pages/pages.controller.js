@@ -8,10 +8,11 @@ function health(req, res) {
 
 /** GET / — trang chủ C01 (F06): nổi bật, sắp diễn ra, theo danh mục, video mới. Chỉ sự kiện published. */
 async function home(req, res) {
-  const [featured, categories, videos] = await Promise.all([
+  const [featured, categories, videos, favoriteIds] = await Promise.all([
     eventsService.listFeatured(3),
     eventsService.listCategoryCounts(),
     pagesService.listLatestVideos(req.session.user, 4),
+    eventsService.favoriteIds(req.session.user),
   ]);
   // Hai danh mục có nhiều sự kiện nhất được hiện thành hàng riêng.
   const topCategories = categories
@@ -23,7 +24,7 @@ async function home(req, res) {
     ...topCategories.map((c) => eventsService.listByCategory(c.id, 3)),
   ]);
   const categoryRows = topCategories.map((c, i) => ({ ...c, events: rows[i] }));
-  res.render('pages/home', { title: 'Trang chủ', featured, upcoming, categories, categoryRows, videos });
+  res.render('pages/home', { title: 'Trang chủ', featured, upcoming, categories, categoryRows, videos, favoriteIds });
 }
 
 /** GET /about — giới thiệu (C26). */
