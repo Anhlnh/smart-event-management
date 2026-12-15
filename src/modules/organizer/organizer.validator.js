@@ -166,7 +166,30 @@ const profileRules = [
     .withMessage('Số điện thoại không hợp lệ'),
 ];
 
+// ---- P5.10 Q&A ----
+const qaSessionRules = [
+  body('event_id').isInt({ min: 1 }).withMessage('Chọn sự kiện').toInt(),
+  body('session_id')
+    .optional({ values: 'falsy' })
+    .isInt({ min: 1 })
+    .withMessage('Phiên trình bày không hợp lệ')
+    .toInt(),
+  body('title')
+    .trim()
+    .notEmpty()
+    .withMessage('Nhập tiêu đề phiên hỏi đáp')
+    .bail()
+    .isLength({ max: 200 })
+    .withMessage('Tiêu đề tối đa 200 ký tự'),
+];
+const qaQuestionRules = [
+  param('id').isInt({ min: 1 }).withMessage('Mã câu hỏi không hợp lệ').toInt(),
+  body('status').isIn(['open', 'pinned', 'answered', 'hidden']).withMessage('Trạng thái không hợp lệ'),
+];
+
 module.exports = {
+  qaSessionRules,
+  qaQuestionRules,
   announcementRules,
   profileRules,
   feedbackRules,

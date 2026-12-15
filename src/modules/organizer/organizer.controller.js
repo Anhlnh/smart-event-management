@@ -211,7 +211,46 @@ async function profileSubmit(req, res) {
 }
 const logoApi = async (req, res) => res.ok(await organizerService.updateLogo(orgId(req), req.file));
 
+// ---- P5.10 Q&A ----
+/** GET /organizer/events/:id/qa — danh sách phiên Q&A của sự kiện + mở phiên mới */
+async function qaListPage(req, res) {
+  const data = await organizerService.listQaSessions(orgId(req), req.params.id);
+  res.render('pages/organizer/qa-list', { title: `Hỏi đáp: ${data.event.title}`, ...data });
+}
+
+/** GET /organizer/qa/:id — O10 màn hình MC */
+async function qaMcPage(req, res) {
+  const data = await organizerService.getQaMc(orgId(req), req.params.id);
+  res.render('pages/organizer/qa-mc', { title: `MC: ${data.qa.title}`, ...data });
+}
+
+/** POST /api/organizer/qa-sessions */
+async function createQaSession(req, res) {
+  res.created(await organizerService.createQaSession(orgId(req), req.session.user.id, req.body));
+}
+
+/** POST /api/organizer/qa-sessions/:id/close */
+async function closeQaSession(req, res) {
+  res.ok(await organizerService.closeQaSession(orgId(req), req.params.id));
+}
+
+/** GET /api/organizer/qa-sessions/:id/questions — MC tải lại cả câu đã ẩn */
+async function qaQuestions(req, res) {
+  res.ok(await organizerService.listQaQuestions(orgId(req), req.params.id));
+}
+
+/** PUT /api/organizer/qa-questions/:id */
+async function updateQaQuestion(req, res) {
+  res.ok(await organizerService.updateQaQuestion(orgId(req), req.params.id, req.body.status));
+}
+
 module.exports = {
+  qaListPage,
+  qaMcPage,
+  createQaSession,
+  closeQaSession,
+  qaQuestions,
+  updateQaQuestion,
   announcementsPage,
   announcementApi,
   ordersPage,

@@ -1,0 +1,67 @@
+<%# Danh sách phiên Q&A của một sự kiện + mở phiên mới (P5.10). Mở xong chuyển tới màn hình MC /organizer/qa/:id (O10). %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow"><a href="/organizer/events">Sự kiện của tôi</a> / <%= event.title %></span>
+        <h1>Hỏi đáp trực tiếp</h1>
+        <p class="text-secondary mb-0">Mở phiên cho từng phần trình bày; khán giả quét QR trên màn chiếu để gửi câu hỏi và bấm thích.</p>
+      </div>
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <section class="ss-panel" aria-labelledby="qaNewHead">
+            <h2 id="qaNewHead" class="h5 fw-bold mb-3">Mở phiên mới</h2>
+            <% if (event.status !== 'published') { %>
+              <p class="small text-secondary mb-0">Chỉ mở được Q&amp;A khi sự kiện đã công bố.</p>
+            <% } else { %>
+              <form data-qa-create data-event-id="<%= event.id %>" novalidate>
+                <div class="mb-3">
+                  <label class="form-label" for="qaTitle">Tiêu đề</label>
+                  <input class="form-control" id="qaTitle" name="title" maxlength="200" required placeholder="VD: Hỏi đáp phần keynote">
+                  <div class="invalid-feedback" data-error-for="title"></div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label" for="qaSession">Phiên trình bày (không bắt buộc)</label>
+                  <select class="form-select" id="qaSession" name="session_id">
+                    <option value="">Cả sự kiện</option>
+                    <% sessions.forEach(function (s) { %><option value="<%= s.id %>"><%= s.title %> · <%= fmtDateTime(s.start_at) %></option><% }) %>
+                  </select>
+                  <div class="invalid-feedback" data-error-for="session_id"></div>
+                </div>
+                <button class="btn btn-primary w-100" type="submit"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>Mở phiên và vào màn hình MC</button>
+              </form>
+            <% } %>
+          </section>
+        </div>
+        <div class="col-lg-7">
+          <section aria-labelledby="qaListHead">
+            <h2 id="qaListHead" class="h5 fw-bold mb-3">Các phiên đã mở</h2>
+            <% if (qaSessions.length === 0) { %>
+              <%- include('../../partials/components/empty-state', { message: 'Chưa có phiên hỏi đáp nào.', icon: 'bi-chat-square-text' }) %>
+            <% } else { %>
+              <ul class="list-unstyled mb-0">
+                <% qaSessions.forEach(function (q) { %>
+                  <li class="ss-panel ss-org-event mb-2">
+                    <div class="ss-upcoming-text">
+                      <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span class="ss-badge <%= q.status === 'open' ? 'ss-badge-success' : 'ss-badge-dark' %>"><%= q.status === 'open' ? 'Đang mở' : 'Đã đóng' %></span>
+                        <h3 class="h6 fw-bold mb-0"><%= q.title %></h3>
+                      </div>
+                      <p class="small text-secondary mb-0">Mã <strong><%= q.code %></strong><% if (q.session_title) { %> · <%= q.session_title %><% } %> · <%= q.question_count %> câu hỏi · mở lúc <%= fmtDateTime(q.created_at) %></p>
+                    </div>
+                    <a class="btn btn-sm <%= q.status === 'open' ? 'btn-primary' : 'btn-outline-secondary' %>" href="/organizer/qa/<%= q.id %>"><i class="bi bi-display me-1" aria-hidden="true"></i><%= q.status === 'open' ? 'Màn hình MC' : 'Xem lại' %></a>
+                  </li>
+                <% }) %>
+              </ul>
+            <% } %>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-qa.js'] }) %>

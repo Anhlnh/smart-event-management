@@ -2302,3 +2302,11 @@ h6,
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+.ss-qa-qr {
+  max-width: 20rem;
+  width: 100%;
+  height: auto;
+}
+.ss-qa-code {
+  letter-spacing: 0.2em;
+}
