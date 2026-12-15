@@ -1,0 +1,62 @@
+<%# A08 — Nhật ký AI (F41, P6.09). Chỉ đọc bảng ai_logs; lọc theo tính năng và trạng thái. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<% const statusInfo = { ok: { label: 'Thành công', badge: 'ss-badge-success' }, error: { label: 'Lỗi', badge: 'ss-badge-danger' }, blocked: { label: 'Bị chặn', badge: 'ss-badge-warning' } }; %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-admin', { active: 'ai-logs' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow">Khu quản trị</span>
+        <h1>Nhật ký AI</h1>
+        <p class="text-secondary mb-0">Mọi lượt gọi Gemini và mô hình tự dựng: tính năng, hàm đã gọi, độ trễ, lỗi.</p>
+      </div>
+      <div class="ss-stat-grid mb-4">
+        <div class="ss-stat"><i class="bi bi-cpu" aria-hidden="true"></i><span class="ss-stat-value"><%= today.n %></span><span class="ss-stat-label">Lượt gọi hôm nay</span></div>
+        <div class="ss-stat"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span class="ss-stat-value"><%= today.errors %></span><span class="ss-stat-label">Lỗi / bị chặn hôm nay</span></div>
+        <div class="ss-stat"><i class="bi bi-stopwatch" aria-hidden="true"></i><span class="ss-stat-value"><%= today.avgMs %> ms</span><span class="ss-stat-label">Độ trễ trung bình</span></div>
+      </div>
+      <form class="row g-2 mb-3" method="get" action="/admin/ai-logs">
+        <div class="col-6 col-md-4">
+          <label class="visually-hidden" for="logFeature">Tính năng</label>
+          <select class="form-select" id="logFeature" name="feature">
+            <option value="">Mọi tính năng</option>
+            <% features.forEach(function (f) { %><option value="<%= f %>" <%= filters.feature === f ? 'selected' : '' %>><%= f %></option><% }) %>
+          </select>
+        </div>
+        <div class="col-6 col-md-4">
+          <label class="visually-hidden" for="logStatus">Trạng thái</label>
+          <select class="form-select" id="logStatus" name="status">
+            <option value="">Mọi trạng thái</option>
+            <% Object.keys(statusInfo).forEach(function (k) { %><option value="<%= k %>" <%= filters.status === k ? 'selected' : '' %>><%= statusInfo[k].label %></option><% }) %>
+          </select>
+        </div>
+        <div class="col-12 col-md-4 d-grid"><button class="btn btn-outline-primary" type="submit"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Lọc</button></div>
+      </form>
+      <% if (logs.length === 0) { %>
+        <%- include('../../partials/components/empty-state', { message: 'Chưa có lượt gọi AI nào khớp bộ lọc.', icon: 'bi-cpu' }) %>
+      <% } else { %>
+        <div class="table-responsive ss-panel p-0 mb-3">
+          <table class="table table-sm align-middle mb-0 small">
+            <thead><tr><th scope="col">Thời gian</th><th scope="col">Tính năng</th><th scope="col">Loại / mô hình</th><th scope="col">Vào → ra</th><th scope="col" class="text-end">ms</th><th scope="col">Trạng thái</th></tr></thead>
+            <tbody>
+              <% logs.forEach(function (l) { const st = statusInfo[l.status]; %>
+                <tr>
+                  <td class="text-nowrap"><%= fmtDateTime(l.created_at) %><% if (l.user_email) { %><div class="text-secondary"><%= l.user_email %></div><% } %></td>
+                  <td><%= l.feature %></td>
+                  <td><%= l.kind %><div class="text-secondary"><%= l.model %></div></td>
+                  <td class="text-break"><%= l.input_summary || '—' %><% if (l.output_summary) { %><div class="text-secondary">→ <%= l.output_summary.length > 200 ? l.output_summary.slice(0, 200) + '…' : l.output_summary %></div><% } %></td>
+                  <td class="text-end"><%= l.latency_ms === null ? '—' : l.latency_ms %></td>
+                  <td><span class="ss-badge <%= st.badge %>"><%= st.label %></span><% if (l.error_message) { %><div class="text-danger"><%= l.error_message %></div><% } %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: [] }) %>

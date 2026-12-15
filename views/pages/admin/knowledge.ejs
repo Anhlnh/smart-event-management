@@ -1,0 +1,82 @@
+<%# A08 — Kho tri thức (F41, P6.09). FAQ/quy định dùng chung cho agent (AI02) và trang /faq. CRUD qua /api/admin/kb. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-admin', { active: 'knowledge' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <div>
+          <span class="ss-eyebrow">Khu quản trị</span>
+          <h1>Kho tri thức</h1>
+          <p class="text-secondary mb-0">Câu hỏi thường gặp và quy định mà trợ lý AI dùng để trả lời. Mục đang bật cũng hiện ở trang Câu hỏi thường gặp.</p>
+        </div>
+        <button class="btn btn-primary" type="button" data-crud-new><i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Thêm mục</button>
+      </div>
+      <form class="d-flex gap-2 mb-3" method="get" action="/admin/knowledge" role="search">
+        <label class="visually-hidden" for="kbQ">Tìm theo tiêu đề hoặc nội dung</label>
+        <input class="form-control" id="kbQ" type="search" name="q" maxlength="100" value="<%= filters.q %>" placeholder="Tìm theo tiêu đề hoặc nội dung">
+        <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Tìm</span></button>
+      </form>
+      <% if (docs.length === 0) { %>
+        <%- include('../../partials/components/empty-state', { message: filters.q ? 'Không có mục nào khớp.' : 'Kho tri thức đang trống.', icon: 'bi-journal-text' }) %>
+      <% } else { %>
+        <ul class="list-unstyled mb-3">
+          <% docs.forEach(function (k) { %>
+            <li class="ss-panel ss-org-event" data-crud-row data-item="<%= JSON.stringify({ id: k.id, title: k.title, content: k.content, is_active: k.is_active }) %>">
+              <div class="ss-upcoming-text">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <span class="ss-badge <%= k.is_active ? 'ss-badge-success' : 'ss-badge-dark' %>"><%= k.is_active ? 'Đang bật' : 'Tắt' %></span>
+                  <h2 class="h6 fw-bold mb-0"><%= k.title %></h2>
+                </div>
+                <p class="small mb-1"><%= k.content.length > 240 ? k.content.slice(0, 240) + '…' : k.content %></p>
+                <p class="small text-secondary mb-0">
+                  Cập nhật <%= fmtDateTime(k.updated_at) %><% if (k.updated_by_name) { %> bởi <%= k.updated_by_name %><% } %>
+                  · <%= k.has_embedding ? 'Đã tạo embedding' : 'Chưa có embedding (dùng tìm theo từ khoá)' %>
+                </p>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-sm btn-outline-primary" type="button" data-crud-edit><i class="bi bi-pencil me-1" aria-hidden="true"></i>Sửa</button>
+                <button class="btn btn-sm btn-outline-danger" type="button" data-crud-delete><i class="bi bi-trash me-1" aria-hidden="true"></i>Xoá</button>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+        <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+      <% } %>
+    </div>
+  </div>
+</main>
+<div class="modal fade" id="crudModal" tabindex="-1" aria-labelledby="crudModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <form class="modal-content" id="crudForm" novalidate>
+      <div class="modal-header border-0 pb-0">
+        <h2 class="modal-title h5" id="crudModalTitle">Mục tri thức</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" for="kbTitle">Tiêu đề</label>
+          <input class="form-control" id="kbTitle" name="title" maxlength="200" required>
+          <div class="invalid-feedback" data-error-for="title"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="kbContent">Nội dung</label>
+          <textarea class="form-control" id="kbContent" name="content" rows="8" maxlength="20000" required></textarea>
+          <div class="invalid-feedback" data-error-for="content"></div>
+        </div>
+        <div class="form-check form-switch">
+          <input class="form-check-input" id="kbActive" name="is_active" type="checkbox" role="switch">
+          <label class="form-check-label" for="kbActive">Bật (agent và trang FAQ dùng mục này)</label>
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button>
+        <button type="submit" class="btn btn-primary">Lưu</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div hidden data-crud data-endpoint="/api/admin/kb" data-new-title="Thêm mục tri thức" data-edit-title="Sửa mục tri thức" data-defaults="<%= JSON.stringify({ is_active: true }) %>"></div>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/admin-crud.js'] }) %>
