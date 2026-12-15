@@ -14,11 +14,13 @@ function pickFilters(q) {
 async function listPage(req, res) {
   const filters = pickFilters(req.query);
   const paging = getPaging(req.query, 12);
-  const [{ items, meta }, categories] = await Promise.all([
+  const [{ items, meta }, categories, favoriteIds] = await Promise.all([
     req.validationErrors ? { items: [], meta: null } : eventsService.listPublished(filters, paging),
     eventsService.listCategories(),
+    eventsService.favoriteIds(req.session.user),
   ]);
   res.render('pages/events/list', {
+    favoriteIds,
     title: 'Sự kiện',
     events: items,
     meta,
@@ -60,22 +62,64 @@ async function searchPage(req, res) {
 /** GET /events/:slug — chi tiết sự kiện C04 (P3.04). Chưa công bố → 404 (trừ admin, BTC chủ sự kiện xem trước). */
 async function detailPage(req, res) {
   if (req.validationErrors) throw AppError.notFound('Không tìm thấy sự kiện');
-  const detail = await eventsService.getDetail(req.params.slug, req.session.user || null);
-  res.render('pages/events/detail', { title: detail.event.title, ...detail });
+  const [detail, favoriteIds] = await Promise.all([
+    eventsService.getDetail(req.params.slug, req.session.user || null),
+    eventsService.favoriteIds(req.session.user),
+  ]);
+  res.render('pages/events/detail', { title: detail.event.title, ...detail, favoriteIds });
 }
 
 /** GET /speakers/:id — trang diễn giả C05 (P3.05). */
 async function speakerPage(req, res) {
   if (req.validationErrors) throw AppError.notFound('Không tìm thấy diễn giả');
-  const data = await eventsService.getSpeaker(req.params.id, req.session.user || null);
-  res.render('pages/events/speaker', { title: data.speaker.full_name, ...data });
+  const [data, favoriteIds] = await Promise.all([
+    eventsService.getSpeaker(req.params.id, req.session.user || null),
+    eventsService.favoriteIds(req.session.user),
+  ]);
+  res.render('pages/events/speaker', { title: data.speaker.full_name, ...data, favoriteIds });
 }
 
 /** GET /organizers/:slug — trang ban tổ chức C06 (P3.05). */
 async function organizerPage(req, res) {
   if (req.validationErrors) throw AppError.notFound('Không tìm thấy ban tổ chức');
-  const data = await eventsService.getOrganizer(req.params.slug, req.session.user || null);
-  res.render('pages/events/organizer', { title: data.organizer.name, ...data });
+  const [data, favoriteIds] = await Promise.all([
+    eventsService.getOrganizer(req.params.slug, req.session.user || null),
+    eventsService.favoriteIds(req.session.user),
+  ]);
+  res.render('pages/events/organizer', { title: data.organizer.name, ...data, favoriteIds });
 }
 
-module.exports = { listPage, listApi, searchApi, searchPage, detailPage, speakerPage, organizerPage };
+/** GET /me/favorites — sự kiện yêu thích C15 (P3.08). */
+async function favoritesPage(req, res) {
+  const paging = getPaging(req.query, 12);
+  const { items, meta } = await eventsService.listFavorites(req.session.user.id, paging);
+  res.render('pages/events/favorites', {
+    title: 'Sự kiện yêu thích',
+    events: items,
+    meta,
+    favoriteIds: items.map((e) => e.id),
+  });
+}
+
+/** POST /api/favorites/:eventId → { favorited: true } */
+async function addFavoriteApi(req, res) {
+  res.ok(await eventsService.addFavorite(req.session.user.id, req.params.eventId));
+}
+
+/** DELETE /api/favorites/:eventId → { favorited: false } */
+async function removeFavoriteApi(req, res) {
+  res.ok(await eventsService.removeFavorite(req.session.user.id, req.params.eventId));
+}
+
+module.exports = {
+  listPage,
+  listApi,
+  searchApi,
+  searchPage,
+  detailPage,
+  speakerPage,
+  organizerPage,
+  favoritesPage,
+  addFavoriteApi,
+  removeFavoriteApi,
+};

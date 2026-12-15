@@ -1,0 +1,26 @@
+<%# C15 — Sự kiện yêu thích (F11, P3.08). Bỏ tim ở đây thì thẻ biến mất ngay (public/js/favorites.js). %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5" data-favorites-page>
+  <div class="ss-page-head">
+    <span class="ss-eyebrow">Tài khoản</span>
+    <h1>Sự kiện yêu thích</h1>
+    <p class="text-secondary mb-0">Bấm hình trái tim trên thẻ sự kiện để lưu lại đây, bấm lần nữa để bỏ.</p>
+  </div>
+  <% if (events.length === 0) { %>
+    <%- include('../../partials/components/empty-state', { message: 'Bạn chưa thích sự kiện nào.', actionHref: '/events', actionText: 'Khám phá sự kiện', icon: 'bi-heart' }) %>
+  <% } else { %>
+    <p class="small text-secondary mb-3"><%= meta.total %> sự kiện</p>
+    <div class="row g-3">
+      <% events.forEach(function (e) { %>
+        <div class="col-12 col-sm-6 col-lg-4" data-favorite-item>
+          <%- include('../../partials/components/event-card', { event: e }) %>
+          <% if (e.finished) { %><p class="small text-secondary mt-2 mb-0"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Sự kiện đã kết thúc</p><% } %>
+        </div>
+      <% }) %>
+    </div>
+    <%- include('../../partials/components/pagination', { meta, query: {} }) %>
+  <% } %>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>
