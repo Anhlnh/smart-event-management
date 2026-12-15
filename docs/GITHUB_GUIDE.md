@@ -68,11 +68,11 @@ npm run lint && npm run check
 git push
 ```
 
-5. Vào GitHub → **Pull requests** → **New pull request** → base `main`, compare `p3-phuc` → tiêu đề `[P3.04] Chi tiết sự kiện` → điền template → Create. Nhóm trưởng được tự gán duyệt (CODEOWNERS).
+5. Vào GitHub → **Pull requests** → **New pull request** → base `main`, compare `p3-phuc` → tiêu đề `[P3.04] Chi tiết sự kiện` → điền template → Create. Nhóm trưởng được tự gán xem PR (CODEOWNERS) nhưng không bắt buộc duyệt.
 6. Trên sheet: dán link PR vào cột "Link PR / sản phẩm", đổi trạng thái sang **Chờ review**.
 7. Khi CI đỏ (dấu ✗) hoặc nhóm trưởng góp ý: sửa trên máy, commit và `git push` lại — PR tự cập nhật. Luật merge xem mục 5.
-8. **Mỗi lúc chỉ một PR mở.** Trong lúc chờ duyệt chỉ sửa theo góp ý; việc mới thì chờ PR được merge (mọi commit đẩy lên nhánh đều chui vào PR đang mở).
-9. Khi PR được merge: chạy `git pull origin main` trên nhánh của mình rồi mới làm việc tiếp theo. Không xoá nhánh.
+8. **Mỗi lúc chỉ một PR mở.** CI xanh và hết bình luận thì tự bấm **Squash and merge**, đổi trạng thái sheet sang **Hoàn thành**. Việc mới thì làm sau khi PR đã merge (mọi commit đẩy lên nhánh đều chui vào PR đang mở).
+9. Sau khi merge: chạy `git pull origin main` trên nhánh của mình rồi mới làm việc tiếp theo. Không xoá nhánh.
 
 ## 4. Xử lý sự cố thường gặp
 
@@ -89,7 +89,7 @@ git push
 | Luật                                                   | Nghĩa là                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Không push thẳng, không force push, không xoá `main`   | Mọi thay đổi phải đi qua Pull Request. `git push origin main` sẽ bị từ chối.                                                                                                                                                                                                                                 |
-| Cần 1 lượt duyệt của Code Owner (`.github/CODEOWNERS`) | Nhóm trưởng phải bấm Approve thì mới merge được. Có commit mới sau khi duyệt thì phải duyệt lại.                                                                                                                                                                                                             |
+| Không bắt buộc duyệt | CI xanh và hết bình luận là chủ PR tự bấm **Squash and merge**. Nhóm trưởng vẫn được tự gán xem (CODEOWNERS) và có thể để bình luận. |
 | Phải giải quyết hết bình luận review                   | Bấm **Resolve conversation** sau khi sửa xong góp ý.                                                                                                                                                                                                                                                         |
 | CI phải xanh: `lint-and-check` và `pr-format`          | `lint-and-check` chạy `npm run lint` + `npm run check`. `pr-format` kiểm tra tên nhánh (nhánh cá nhân `p3-phuc`…, hoặc `chore/...`, `docs/...` của nhóm trưởng) và tiêu đề PR (`[P3.04] Tên việc`, `[chore] ...`, `[docs] ...`). Sai tiêu đề thì sửa tiêu đề PR trên GitHub. |
 | Nhánh phải cập nhật với `main` trước khi merge         | Bấm nút **Update branch** trên PR, hoặc trên máy chạy `git pull origin main` rồi `git push`.                                                                                                                                                                                     |
@@ -102,7 +102,7 @@ nhận việc thì dùng Google Sheet.
 
 - Mời thành viên: **Settings → Collaborators → Add people**, quyền **Write** (không cấp Admin để luật không bị bỏ qua).
 - Nhãn có sẵn: `bug`, `contract-change`, `P1`…`P7`. Gắn nhãn phần vào Issue để lọc theo người phụ trách.
-- Duyệt PR: đọc theo `docs/REVIEW_CHECKLIST.md`, xem tab **Checks** xanh rồi mới **Squash and merge**. Sau khi merge,
-  đổi trạng thái việc trên sheet sang **Hoàn thành**. **Không bấm Delete branch** – nhánh cá nhân dùng tiếp cho việc sau
+- Xem PR khi có thời gian, đối chiếu `docs/REVIEW_CHECKLIST.md`; thấy lỗi thì để bình luận (PR không merge được đến khi
+  bình luận được resolve). Thành viên tự merge và tự đổi trạng thái sang **Hoàn thành**. **Không bấm Delete branch** – nhánh cá nhân dùng tiếp cho việc sau
   (repo đã tắt *Automatically delete head branches*).
 - Chủ repo vẫn được bỏ qua luật khi khẩn cấp (bypass) — chỉ dùng khi sửa lỗi chặn demo và ghi rõ lý do trong PR.
