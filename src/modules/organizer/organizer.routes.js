@@ -8,6 +8,10 @@ const { requireRole } = require('../../middlewares/auth');
 const router = express.Router();
 const organizerOnly = requireRole('organizer');
 
+// Trang (O01–O14)
+router.get('/organizer', organizerOnly, controller.dashboard);
+
+// API
 router.post(
   '/api/organizer/uploads/video-signature',
   organizerOnly,

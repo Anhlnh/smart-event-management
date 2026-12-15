@@ -7,4 +7,10 @@ async function videoSignature(req, res) {
   res.ok(data);
 }
 
-module.exports = { videoSignature };
+/** GET /organizer — O01 dashboard (P5.01) */
+async function dashboard(req, res) {
+  const data = await organizerService.getDashboard(req.session.user.organizer_id);
+  res.render('pages/organizer/dashboard', { title: 'Tổng quan ban tổ chức', ...data });
+}
+
+module.exports = { videoSignature, dashboard };
