@@ -77,8 +77,49 @@ async function listFeatured(limit = 6) {
   );
 }
 
+const CARD_FROM = `
+  FROM events e
+  JOIN categories c ON c.id = e.category_id
+  JOIN organizer_profiles o ON o.id = e.organizer_id
+  LEFT JOIN venues v ON v.id = e.venue_id`;
+
+/** Sự kiện sắp diễn ra (chưa bắt đầu), bỏ các id đã hiện ở phần nổi bật. Trang chủ F06. */
+async function listUpcoming(limit = 8, excludeIds = []) {
+  const ids = excludeIds.length ? excludeIds : [0];
+  return db.query(
+    `SELECT ${CARD_COLUMNS} ${CARD_FROM}
+     WHERE e.status = 'published' AND e.start_at >= NOW() AND e.id NOT IN (?)
+     ORDER BY e.start_at ASC
+     LIMIT ?`,
+    [ids, limit],
+  );
+}
+
+/** Danh mục đang bật kèm số sự kiện đã công bố chưa kết thúc (trang chủ, mục "Theo danh mục"). */
+async function listCategoryCounts() {
+  return db.query(
+    `SELECT c.id, c.name, c.slug, COUNT(e.id) AS event_count
+     FROM categories c
+     LEFT JOIN events e ON e.category_id = c.id AND e.status = 'published' AND e.end_at >= NOW()
+     WHERE c.is_active = 1
+     GROUP BY c.id, c.name, c.slug, c.sort_order
+     ORDER BY c.sort_order, c.name`,
+  );
+}
+
+/** Vài sự kiện sắp tới của một danh mục (theo id), cho các hàng "theo danh mục" ở trang chủ. */
+async function listByCategory(categoryId, limit = 3) {
+  return db.query(
+    `SELECT ${CARD_COLUMNS} ${CARD_FROM}
+     WHERE e.status = 'published' AND e.end_at >= NOW() AND e.category_id = ?
+     ORDER BY e.start_at ASC
+     LIMIT ?`,
+    [categoryId, limit],
+  );
+}
+
 async function listCategories() {
   return db.query('SELECT id, name, slug FROM categories WHERE is_active = 1 ORDER BY sort_order, name');
 }
 
-module.exports = { listPublished, listFeatured, listCategories };
+module.exports = { listPublished, listFeatured, listUpcoming, listCategoryCounts, listByCategory, listCategories };
