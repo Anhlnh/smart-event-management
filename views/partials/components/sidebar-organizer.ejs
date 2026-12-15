@@ -1,0 +1,19 @@
+<%# Sidebar khu ban tổ chức (O01–O14).
+    Dùng trong trang O: <div class="ss-shell"><%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %><div class="ss-shell-main">…</div></div>
+    active: dashboard | events | new | stats | orders | profile %>
+<%- include('sidebar-base', {
+  id: 'organizerNav',
+  title: 'Khu ban tổ chức',
+  active: typeof active !== 'undefined' ? active : '',
+  items: [
+    { key: 'dashboard', href: '/organizer', label: 'Tổng quan', icon: 'bi-speedometer2' },
+    { heading: 'Sự kiện' },
+    { key: 'events', href: '/organizer/events', label: 'Sự kiện của tôi', icon: 'bi-calendar3' },
+    { key: 'new', href: '/organizer/events/new', label: 'Tạo sự kiện', icon: 'bi-plus-circle' },
+    { heading: 'Kinh doanh' },
+    { key: 'orders', href: '/organizer/orders', label: 'Đơn hàng', icon: 'bi-receipt' },
+    { key: 'stats', href: '/organizer/stats', label: 'Thống kê', icon: 'bi-bar-chart-line' },
+    { heading: 'Tài khoản' },
+    { key: 'profile', href: '/organizer/profile', label: 'Hồ sơ ban tổ chức', icon: 'bi-building' },
+  ],
+}) %>
