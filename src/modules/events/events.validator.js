@@ -4,7 +4,14 @@ const { query } = require('express-validator');
 const listRules = [
   query('category').optional({ values: 'falsy' }).isSlug().withMessage('Danh mục không hợp lệ'),
   query('from').optional({ values: 'falsy' }).isDate({ format: 'YYYY-MM-DD' }).withMessage('Ngày bắt đầu không hợp lệ'),
-  query('to').optional({ values: 'falsy' }).isDate({ format: 'YYYY-MM-DD' }).withMessage('Ngày kết thúc không hợp lệ'),
+  query('to')
+    .optional({ values: 'falsy' })
+    .isDate({ format: 'YYYY-MM-DD' })
+    .withMessage('Ngày kết thúc không hợp lệ')
+    .bail()
+    // Chuỗi YYYY-MM-DD so sánh được trực tiếp; chỉ so khi "from" đúng định dạng.
+    .custom((to, { req }) => !/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '') || to >= req.query.from)
+    .withMessage('"Đến ngày" phải bằng hoặc sau "Từ ngày"'),
   query('mode')
     .optional({ values: 'falsy' })
     .isIn(['offline', 'online', 'hybrid'])
