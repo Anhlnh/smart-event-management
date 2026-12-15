@@ -16,7 +16,7 @@ router.use(require('../modules/auth/auth.routes')); // P4.01, P4.03
 // router.use(require('../modules/agent/agent.routes'));        // P1.05, P1.06
 // router.use(require('../modules/qa/qa.routes'));              // P6.07
 // router.use(require('../modules/support/support.routes'));    // P6.05
-// router.use(require('../modules/organizer/organizer.routes')); // P5.x
+router.use(require('../modules/organizer/organizer.routes')); // P5.x, P6.03
 // router.use(require('../modules/admin/admin.routes'));        // P6.08, P6.09
 
 module.exports = router;
