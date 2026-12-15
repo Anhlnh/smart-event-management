@@ -1,0 +1,22 @@
+<%# Sidebar khu quản trị (A01–A08).
+    Dùng trong trang A: <div class="ss-shell"><%- include('../../partials/components/sidebar-admin', { active: 'events' }) %><div class="ss-shell-main">…</div></div>
+    active: dashboard | events | organizers | users | categories | reports | support | knowledge | ai-logs %>
+<%- include('sidebar-base', {
+  id: 'adminNav',
+  title: 'Quản trị',
+  active: typeof active !== 'undefined' ? active : '',
+  items: [
+    { key: 'dashboard', href: '/admin', label: 'Tổng quan', icon: 'bi-speedometer2' },
+    { heading: 'Kiểm duyệt' },
+    { key: 'events', href: '/admin/events?status=pending', label: 'Duyệt sự kiện', icon: 'bi-calendar-check' },
+    { key: 'organizers', href: '/admin/organizers?status=pending', label: 'Duyệt ban tổ chức', icon: 'bi-person-check' },
+    { key: 'reports', href: '/admin/reports', label: 'Bình luận bị báo cáo', icon: 'bi-flag' },
+    { heading: 'Dữ liệu' },
+    { key: 'users', href: '/admin/users', label: 'Người dùng', icon: 'bi-people' },
+    { key: 'categories', href: '/admin/categories', label: 'Danh mục', icon: 'bi-tags' },
+    { heading: 'Hỗ trợ & AI' },
+    { key: 'support', href: '/admin/support', label: 'Chat hỗ trợ', icon: 'bi-headset' },
+    { key: 'knowledge', href: '/admin/knowledge', label: 'Kho tri thức', icon: 'bi-journal-text' },
+    { key: 'ai-logs', href: '/admin/ai-logs', label: 'Nhật ký AI', icon: 'bi-cpu' },
+  ],
+}) %>

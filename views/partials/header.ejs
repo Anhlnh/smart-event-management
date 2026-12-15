@@ -1,38 +1,100 @@
-<%# Thanh điều hướng chung. P2.02 hoàn thiện (chuông thông báo, menu theo vai trò). %>
-<header class="ss-header border-bottom bg-white sticky-top">
-  <nav class="navbar navbar-expand-lg container">
-    <a class="navbar-brand ss-brand" href="/">SEMS</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Mở menu">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="mainNav">
-      <ul class="navbar-nav me-auto">
-        <li class="nav-item"><a class="nav-link <%= path.startsWith('/events') ? 'active' : '' %>" href="/events">Sự kiện</a></li>
-        <li class="nav-item"><a class="nav-link <%= path.startsWith('/videos') ? 'active' : '' %>" href="/videos">Video</a></li>
-      </ul>
-      <form class="d-flex me-lg-3 my-2 my-lg-0" action="/search" method="get" role="search">
-        <input class="form-control" type="search" name="q" placeholder="Tìm sự kiện, diễn giả, video" aria-label="Tìm kiếm">
-      </form>
+<%# Thanh điều hướng chung (P2.02): menu theo vai trò, ô tìm kiếm, chuông thông báo.
+    Dưới 992 px menu gập thành offcanvas. Chuông đọc số chưa đọc qua GET /api/notifications (P4.11) trong public/js/layout.js. %>
+<%
+  const role = currentUser ? currentUser.role : null;
+  const navLinks = [
+    { href: '/events', label: 'Sự kiện', icon: 'bi-calendar3', match: '/events' },
+    { href: '/videos', label: 'Video xem lại', icon: 'bi-play-btn', match: '/videos' },
+  ];
+  if (currentUser) navLinks.push({ href: '/me/tickets', label: 'Vé của tôi', icon: 'bi-ticket-perforated', match: '/me/tickets' });
+  if (role === 'organizer') navLinks.push({ href: '/organizer', label: 'Khu ban tổ chức', icon: 'bi-easel', match: '/organizer' });
+  if (role === 'admin') navLinks.push({ href: '/admin', label: 'Quản trị', icon: 'bi-shield-check', match: '/admin' });
+  const isActive = function (m) { return path === m || path.startsWith(m + '/'); };
+  const initials = currentUser ? String(currentUser.full_name || '?').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase() : '';
+%>
+<a class="ss-skip-link" href="#main">Bỏ qua, tới nội dung chính</a>
+<header class="ss-header sticky-top">
+  <nav class="navbar navbar-expand-lg" aria-label="Điều hướng chính">
+    <div class="container">
+    <a class="navbar-brand ss-brand d-flex align-items-center gap-2" href="/" aria-label="SEMS, về trang chủ">
+      <span class="ss-brand-mark" aria-hidden="true"><i class="bi bi-calendar2-week"></i></span>
+      <span>SEMS</span>
+    </a>
+
+    <div class="d-flex align-items-center gap-1 order-lg-3 ms-auto ms-lg-0">
       <% if (currentUser) { %>
-        <div class="dropdown">
-          <button class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown" type="button"><%= currentUser.full_name %></button>
+        <a class="btn btn-link ss-btn-icon ss-bell position-relative" href="/me/notifications" aria-label="Thông báo" data-notif-bell>
+          <i class="bi bi-bell fs-5" aria-hidden="true"></i>
+          <span class="ss-bell-dot d-none" data-notif-count aria-live="polite"></span>
+        </a>
+        <div class="dropdown d-none d-lg-block">
+          <button class="btn ss-user-btn dropdown-toggle" data-bs-toggle="dropdown" type="button" aria-expanded="false">
+            <span class="ss-avatar" aria-hidden="true"><%= initials %></span>
+            <span class="ss-user-name"><%= currentUser.full_name %></span>
+          </button>
           <ul class="dropdown-menu dropdown-menu-end">
-            <li><a class="dropdown-item" href="/me/tickets">Vé của tôi</a></li>
-            <% if (currentUser.role === 'organizer') { %><li><a class="dropdown-item" href="/organizer">Khu ban tổ chức</a></li><% } %>
-            <% if (currentUser.role === 'admin') { %><li><a class="dropdown-item" href="/admin">Quản trị</a></li><% } %>
+            <li><a class="dropdown-item" href="/me/profile"><i class="bi bi-person me-2"></i>Hồ sơ</a></li>
+            <li><a class="dropdown-item" href="/me/tickets"><i class="bi bi-ticket-perforated me-2"></i>Vé của tôi</a></li>
+            <li><a class="dropdown-item" href="/me/favorites"><i class="bi bi-heart me-2"></i>Yêu thích</a></li>
+            <li><a class="dropdown-item" href="/me/history"><i class="bi bi-clock-history me-2"></i>Lịch sử xem</a></li>
+            <% if (role === 'attendee') { %><li><a class="dropdown-item" href="/become-organizer"><i class="bi bi-megaphone me-2"></i>Trở thành ban tổ chức</a></li><% } %>
             <li><hr class="dropdown-divider"></li>
             <li>
               <form action="/logout" method="post">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <button class="dropdown-item" type="submit">Đăng xuất</button>
+                <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Đăng xuất</button>
               </form>
             </li>
           </ul>
         </div>
-      <% } else { %>
-        <a class="btn btn-outline-primary me-2" href="/login">Đăng nhập</a>
-        <a class="btn btn-primary" href="/register">Đăng ký</a>
       <% } %>
+      <button class="navbar-toggler ss-btn-icon border-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#mainNav" aria-controls="mainNav" aria-label="Mở menu">
+        <i class="bi bi-list fs-3" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="offcanvas offcanvas-end order-lg-2 flex-lg-grow-1" tabindex="-1" id="mainNav" aria-labelledby="mainNavLabel">
+      <div class="offcanvas-header border-bottom">
+        <span class="offcanvas-title ss-brand fs-5" id="mainNavLabel">SEMS</span>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng menu"></button>
+      </div>
+      <div class="offcanvas-body align-items-lg-center gap-lg-3">
+        <ul class="navbar-nav ss-nav me-lg-auto">
+          <% navLinks.forEach(function (l) { %>
+            <li class="nav-item">
+              <a class="nav-link <%= isActive(l.match) ? 'active' : '' %>" href="<%= l.href %>" <% if (isActive(l.match)) { %>aria-current="page"<% } %>>
+                <i class="bi <%= l.icon %> d-lg-none me-2" aria-hidden="true"></i><%= l.label %>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+
+        <form class="ss-search my-3 my-lg-0" action="/search" method="get" role="search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input class="form-control" type="search" name="q" maxlength="300" placeholder="Tìm sự kiện, diễn giả, video" aria-label="Tìm kiếm">
+        </form>
+
+        <% if (currentUser) { %>
+          <ul class="navbar-nav ss-nav d-lg-none border-top pt-2">
+            <li class="nav-item"><a class="nav-link" href="/me/profile"><i class="bi bi-person me-2"></i>Hồ sơ</a></li>
+            <li class="nav-item"><a class="nav-link" href="/me/favorites"><i class="bi bi-heart me-2"></i>Yêu thích</a></li>
+            <li class="nav-item"><a class="nav-link" href="/me/history"><i class="bi bi-clock-history me-2"></i>Lịch sử xem</a></li>
+            <% if (role === 'attendee') { %><li class="nav-item"><a class="nav-link" href="/become-organizer"><i class="bi bi-megaphone me-2"></i>Trở thành ban tổ chức</a></li><% } %>
+            <li class="nav-item">
+              <form action="/logout" method="post">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="nav-link w-100 text-start" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Đăng xuất</button>
+              </form>
+            </li>
+          </ul>
+        <% } else { %>
+          <div class="d-flex flex-column flex-lg-row gap-2">
+            <a class="btn btn-outline-primary" href="/login">Đăng nhập</a>
+            <a class="btn btn-primary" href="/register">Tạo tài khoản</a>
+          </div>
+        <% } %>
+      </div>
+    </div>
     </div>
   </nav>
 </header>
