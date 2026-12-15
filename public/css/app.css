@@ -2186,3 +2186,38 @@ h6,
   border-radius: 50%;
   border: 1px solid var(--ss-border);
 }
+.ss-checkin-counter {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+.ss-qr-reader {
+  width: 100%;
+  min-height: 12rem;
+  background: var(--ss-bg-deep);
+  border-radius: var(--ss-radius);
+  overflow: hidden;
+}
+.ss-checkin-result {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  border-radius: var(--ss-radius);
+  border: 1px solid var(--ss-border);
+  background: var(--ss-surface);
+}
+.ss-checkin-result > .bi {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+.ss-checkin-result[data-state='ok'] {
+  background: var(--ss-success-soft);
+  border-color: var(--ss-success);
+  color: var(--ss-success);
+}
+.ss-checkin-result[data-state='error'] {
+  background: var(--ss-danger-soft);
+  border-color: var(--ss-danger);
+  color: var(--ss-danger);
+}

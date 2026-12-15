@@ -8,6 +8,7 @@ const {
   createEventRules,
   updateEventRules,
   speakerRules,
+  checkinRules,
 } = require('./organizer.validator');
 const { imageUpload } = require('../../services/upload');
 const validate = require('../../middlewares/validate');
@@ -23,8 +24,10 @@ router.get('/organizer/events/new', organizerOnly, controller.newEventPage);
 router.get('/organizer/events/:id/edit', organizerOnly, idParam, validate, controller.editEventPage);
 router.get('/organizer/events/:id/speakers', organizerOnly, idParam, validate, controller.speakersPage);
 router.get('/organizer/events/:id/attendees', organizerOnly, idParam, validate, controller.attendeesPage);
+router.get('/organizer/events/:id/checkin', organizerOnly, idParam, validate, controller.checkinPage);
 
 // API
+router.post('/api/organizer/checkin', organizerOnly, checkinRules, validate, controller.checkinApi);
 router.get('/api/organizer/speakers', organizerOnly, controller.listSpeakersApi);
 router.post('/api/organizer/speakers', organizerOnly, speakerRules, validate, controller.createSpeakerApi);
 router.put('/api/organizer/speakers/:id', organizerOnly, idParam, speakerRules, validate, controller.updateSpeakerApi);

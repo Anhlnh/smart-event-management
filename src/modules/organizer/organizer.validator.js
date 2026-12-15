@@ -88,7 +88,17 @@ const speakerRules = [
   body('bio').optional({ values: 'falsy' }).trim().isLength({ max: 5000 }).withMessage('Giới thiệu tối đa 5000 ký tự'),
 ];
 
+const checkinRules = [
+  body('event_id').isInt({ min: 1 }).withMessage('Sự kiện không hợp lệ').toInt(),
+  body('qr_token')
+    .trim()
+    .matches(/^[0-9a-fA-F]{8,64}$/)
+    .withMessage('Mã vé không hợp lệ'),
+  body('method').optional().isIn(['qr', 'manual']).withMessage('Cách check-in không hợp lệ'),
+];
+
 module.exports = {
+  checkinRules,
   speakerRules,
   videoSignatureRules,
   idParam,
