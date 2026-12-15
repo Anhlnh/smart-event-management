@@ -1,0 +1,55 @@
+<%# C27 — Hỏi đáp trực tiếp (F30 phía khán giả, P6.07). Khách nhập tên hiển thị; danh sách cập nhật real-time qua Socket.IO.
+    JS: public/js/pages/qa-room.js (qa:join, qa:ask, qa:vote, qa:questions, qa:status). %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5 ss-qa" data-qa-room data-code="<%= qa.code %>" data-logged-in="<%= currentUser ? '1' : '0' %>">
+  <div class="ss-page-head">
+    <span class="ss-eyebrow">Hỏi đáp trực tiếp · Mã <%= qa.code %></span>
+    <h1><%= qa.title %></h1>
+    <p class="text-secondary mb-0">
+      <a href="/events/<%= qa.event_slug %>"><%= qa.event_title %></a><% if (qa.session_title) { %> · <%= qa.session_title %><% } %>
+    </p>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <section class="ss-panel" aria-labelledby="qaAskHead">
+        <h2 id="qaAskHead" class="h5 fw-bold mb-3">Đặt câu hỏi</h2>
+        <div class="alert alert-secondary small" data-qa-closed <%= qa.status === 'open' ? 'hidden' : '' %>>Phiên hỏi đáp đã đóng, bạn vẫn xem được các câu hỏi.</div>
+        <form data-qa-form novalidate <%= qa.status === 'open' ? '' : 'hidden' %>>
+          <% if (!currentUser) { %>
+            <div class="mb-3">
+              <label class="form-label" for="qaName">Tên hiển thị</label>
+              <input class="form-control" id="qaName" name="display_name" maxlength="60" autocomplete="nickname" required>
+              <div class="invalid-feedback" data-error-for="display_name"></div>
+              <div class="form-text">Hoặc <a href="/login?next=/qa/<%= qa.code %>">đăng nhập</a> để dùng tên tài khoản.</div>
+            </div>
+          <% } else { %>
+            <p class="small text-secondary">Hỏi với tên <strong><%= currentUser.full_name %></strong>.</p>
+          <% } %>
+          <div class="mb-2">
+            <label class="form-label" for="qaContent">Câu hỏi</label>
+            <textarea class="form-control" id="qaContent" name="content" rows="3" maxlength="300" required></textarea>
+            <div class="invalid-feedback" data-error-for="content"></div>
+            <div class="form-text"><span data-qa-count>0</span>/300 · tối đa 3 câu trong 5 phút</div>
+          </div>
+          <button class="btn btn-primary w-100" type="submit"><i class="bi bi-send me-1" aria-hidden="true"></i>Gửi câu hỏi</button>
+        </form>
+      </section>
+    </div>
+    <div class="col-lg-7">
+      <section aria-labelledby="qaListHead">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h2 id="qaListHead" class="h5 fw-bold mb-0">Câu hỏi <span class="text-secondary fw-normal" data-qa-total></span></h2>
+          <span class="small text-secondary" data-qa-conn>Đang kết nối…</span>
+        </div>
+        <div data-qa-loading><%- include('../../partials/components/loading', { variant: 'inline', message: 'Đang tải câu hỏi…' }) %></div>
+        <div data-qa-empty hidden><%- include('../../partials/components/empty-state', { message: 'Chưa có câu hỏi nào. Hãy là người đầu tiên!', icon: 'bi-chat-square-text' }) %></div>
+        <div data-qa-error hidden><%- include('../../partials/components/error-state', { message: 'Không kết nối được. Hãy tải lại trang.' }) %></div>
+        <ol class="list-unstyled mb-0" data-qa-list aria-live="polite"></ol>
+      </section>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: (currentUser ? [] : ['/socket.io/socket.io.js']).concat(['/js/pages/qa-room.js']) }) %>

@@ -2281,3 +2281,24 @@ h6,
   border-left: 3px solid var(--ss-border);
   padding-left: 0.75rem;
 }
+
+/* 17. Hỏi đáp trực tiếp (P6.07, P5.10) --------------------------------- */
+.ss-qa-item {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+.ss-qa-item.is-pinned {
+  border-color: var(--ss-warning);
+}
+.ss-qa-item.is-answered {
+  opacity: 0.75;
+}
+.ss-qa-vote {
+  min-width: 3.25rem;
+  line-height: 1.2;
+}
+.ss-qa-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
