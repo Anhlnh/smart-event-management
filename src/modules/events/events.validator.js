@@ -21,4 +21,17 @@ const listRules = [
   query('page').optional().isInt({ min: 1 }).withMessage('Trang không hợp lệ'),
 ];
 
-module.exports = { listRules };
+// GET /api/search (AI01, P1.05). Dùng chung luật ngày/danh mục/giá với listRules.
+const searchRules = [
+  query('q')
+    .trim()
+    .notEmpty()
+    .withMessage('Nhập nội dung cần tìm')
+    .bail()
+    .isLength({ max: 300 })
+    .withMessage('Nội dung tìm kiếm tối đa 300 ký tự'),
+  query('type').optional({ values: 'falsy' }).isIn(['event', 'video']).withMessage('Loại kết quả không hợp lệ'),
+  ...listRules.filter((rule) => ['category', 'from', 'to', 'price'].includes(rule.builder.fields[0])),
+];
+
+module.exports = { listRules, searchRules };

@@ -1,6 +1,7 @@
 // Controller MỎNG: đọc req → gọi service → render hoặc res.ok(). Không viết SQL ở đây.
 // Express 5 tự chuyển lỗi của hàm async sang error middleware: không cần try/catch.
 const eventsService = require('./events.service');
+const eventsSearch = require('./events.search');
 const { getPaging } = require('../../utils/pagination');
 
 function pickFilters(q) {
@@ -32,4 +33,11 @@ async function listApi(req, res) {
   res.ok(items, meta);
 }
 
-module.exports = { listPage, listApi };
+/** GET /api/search — AI01 tìm kiếm ngữ nghĩa, tự chuyển sang FULLTEXT khi ai-service tắt (P1.05) */
+async function searchApi(req, res) {
+  const { q, type, category, price, from, to } = req.query;
+  const result = await eventsSearch.search(q, { type, category, price, from, to }, { userId: req.session.user?.id });
+  res.ok(result);
+}
+
+module.exports = { listPage, listApi, searchApi };
