@@ -2,6 +2,7 @@
 // Service: nghiệp vụ + SQL. Không dùng req/res. Nhận tham số thuần, trả dữ liệu thuần (snake_case như cột DB).
 const db = require('../../config/db');
 const AppError = require('../../utils/AppError');
+const vodService = require('../vod/vod.service');
 const { buildMeta } = require('../../utils/pagination');
 
 // Tên cột sắp xếp đi qua whitelist — KHÔNG đưa giá trị từ query string thẳng vào SQL.
@@ -206,23 +207,13 @@ async function getDetail(slug, user) {
   };
 }
 
-/** Video chưa ẩn của một sự kiện, dạng VideoCard (can_watch chỉ để hiện khoá; quyền thật ở API stream). */
+/** Video chưa ẩn của một sự kiện, dạng VideoCard (kể cả khi đang xem trước sự kiện chưa công bố). */
 async function listEventVideos(eventId, user) {
-  const rows = await db.query(
-    `SELECT vd.id, vd.title, vd.thumbnail_url, vd.duration_seconds, ev.title AS event_title, vd.visibility,
-            CASE
-              WHEN vd.visibility = 'public' OR ? = 1 OR ev.organizer_id = ? THEN 1
-              WHEN vd.visibility = 'attendees' AND EXISTS (
-                SELECT 1 FROM tickets t WHERE t.event_id = vd.event_id AND t.user_id = ? AND t.status = 'valid') THEN 1
-              ELSE 0
-            END AS can_watch
-     FROM videos vd
-     JOIN events ev ON ev.id = vd.event_id
-     WHERE vd.event_id = ? AND vd.is_hidden = 0
-     ORDER BY vd.created_at, vd.id`,
-    [user && user.role === 'admin' ? 1 : 0, (user && user.organizer_id) || null, user ? user.id : null, eventId],
-  );
-  return rows.map((r) => ({ ...r, can_watch: Number(r.can_watch) === 1 }));
+  return vodService.listCardsWhere('vd.event_id = ?', [eventId], user, {
+    limit: 50,
+    order: vodService.SORTS.oldest,
+    includeHiddenEvents: true,
+  });
 }
 
 // ------------------------------------------------------------------ C05, C06: diễn giả và ban tổ chức (P3.05)
@@ -239,24 +230,9 @@ async function listPublicEventsWhere(condition, params, limit = 12) {
   return rows.map((r) => ({ ...r, finished: Boolean(r.finished) }));
 }
 
-/** Video công khai của các sự kiện thoả điều kiện, dạng VideoCard (can_watch chỉ để hiện khoá). */
+/** Video công khai của các sự kiện thoả điều kiện, dạng VideoCard (can_watch theo vod.service). */
 async function listPublicVideosWhere(condition, params, user, limit = 8) {
-  const rows = await db.query(
-    `SELECT vd.id, vd.title, vd.thumbnail_url, vd.duration_seconds, ev.title AS event_title, vd.visibility,
-            CASE
-              WHEN vd.visibility = 'public' OR ? = 1 OR ev.organizer_id = ? THEN 1
-              WHEN vd.visibility = 'attendees' AND EXISTS (
-                SELECT 1 FROM tickets t WHERE t.event_id = vd.event_id AND t.user_id = ? AND t.status = 'valid') THEN 1
-              ELSE 0
-            END AS can_watch
-     FROM videos vd
-     JOIN events ev ON ev.id = vd.event_id
-     WHERE vd.is_hidden = 0 AND ev.status IN ('published', 'ended') AND ${condition}
-     ORDER BY vd.created_at DESC, vd.id DESC
-     LIMIT ?`,
-    [user && user.role === 'admin' ? 1 : 0, (user && user.organizer_id) || null, user ? user.id : null, ...params, limit],
-  );
-  return rows.map((r) => ({ ...r, can_watch: Number(r.can_watch) === 1 }));
+  return vodService.listCardsWhere(condition, params, user, { limit });
 }
 
 /** GET /speakers/:id (F10): giới thiệu diễn giả + sự kiện và video liên quan. Chỉ diễn giả của BTC đã duyệt. */
