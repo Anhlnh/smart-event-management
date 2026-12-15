@@ -1,4 +1,5 @@
-<%# Phân trang giữ nguyên bộ lọc. Dùng: include('../../partials/components/pagination', { meta, query: filters }) %>
+<%# Phân trang giữ nguyên bộ lọc. Dùng: include('../../partials/components/pagination', { meta, query: filters })
+    Nhiều trang thì rút gọn: 1 … 4 5 6 … 20. %>
 <% if (meta && meta.total_pages > 1) {
   const link = function (p) {
     const params = new URLSearchParams();
@@ -6,14 +7,31 @@
     params.set('page', p);
     return '?' + params.toString();
   };
+  const cur = meta.page;
+  const last = meta.total_pages;
+  const pages = [];
+  for (let p = 1; p <= last; p++) {
+    if (p === 1 || p === last || Math.abs(p - cur) <= 1) pages.push(p);
+    else if (pages[pages.length - 1] !== '…') pages.push('…');
+  }
 %>
   <nav aria-label="Phân trang" class="mt-4">
-    <ul class="pagination justify-content-center">
-      <li class="page-item <%= meta.page <= 1 ? 'disabled' : '' %>"><a class="page-link" href="<%= link(meta.page - 1) %>">Trước</a></li>
-      <% for (let p = 1; p <= meta.total_pages; p++) { %>
-        <li class="page-item <%= p === meta.page ? 'active' : '' %>"><a class="page-link" href="<%= link(p) %>"><%= p %></a></li>
-      <% } %>
-      <li class="page-item <%= meta.page >= meta.total_pages ? 'disabled' : '' %>"><a class="page-link" href="<%= link(meta.page + 1) %>">Sau</a></li>
+    <ul class="pagination justify-content-center flex-wrap">
+      <li class="page-item <%= cur <= 1 ? 'disabled' : '' %>">
+        <a class="page-link" href="<%= link(cur - 1) %>" aria-label="Trang trước" <% if (cur <= 1) { %>tabindex="-1" aria-disabled="true"<% } %>><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+      </li>
+      <% pages.forEach(function (p) { %>
+        <% if (p === '…') { %>
+          <li class="page-item disabled d-none d-sm-block"><span class="page-link border-0 bg-transparent">…</span></li>
+        <% } else { %>
+          <li class="page-item <%= p === cur ? 'active' : '' %> <%= Math.abs(p - cur) > 1 ? 'd-none d-sm-block' : '' %>">
+            <a class="page-link" href="<%= link(p) %>" <% if (p === cur) { %>aria-current="page"<% } %>><%= p %></a>
+          </li>
+        <% } %>
+      <% }) %>
+      <li class="page-item <%= cur >= last ? 'disabled' : '' %>">
+        <a class="page-link" href="<%= link(cur + 1) %>" aria-label="Trang sau" <% if (cur >= last) { %>tabindex="-1" aria-disabled="true"<% } %>><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+      </li>
     </ul>
   </nav>
 <% } %>

@@ -1,0 +1,27 @@
+<%# Trạng thái đang tải. Dùng: include('../../partials/components/loading', { variant?, count?, message? })
+    variant 'cards' (mặc định): khung xương thẻ theo lưới 3 cột, count thẻ (mặc định 3).
+    variant 'inline': vòng quay nhỏ kèm chữ, dùng trong khung nhỏ (chat, danh sách phụ).
+    JS ẩn/hiện bằng class d-none; khối có data-state="loading" để tìm. %>
+<% const v = typeof variant !== 'undefined' ? variant : 'cards'; const n = typeof count !== 'undefined' ? count : 3; const msg = typeof message !== 'undefined' ? message : 'Đang tải'; %>
+<% if (v === 'inline') { %>
+  <div class="d-flex align-items-center gap-2 text-secondary py-3" data-state="loading" role="status">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span><%= msg %>…</span>
+  </div>
+<% } else { %>
+  <div class="row g-3" data-state="loading" role="status" aria-label="<%= msg %>">
+    <% for (let i = 0; i < n; i++) { %>
+      <div class="col-12 col-sm-6 col-lg-4">
+        <div class="ss-card h-100" aria-hidden="true">
+          <div class="ss-skeleton ss-skeleton-media"></div>
+          <div class="p-3 d-flex flex-column gap-2">
+            <div class="ss-skeleton ss-skeleton-line w-25"></div>
+            <div class="ss-skeleton ss-skeleton-title w-75"></div>
+            <div class="ss-skeleton ss-skeleton-line w-50"></div>
+            <div class="ss-skeleton ss-skeleton-line w-50"></div>
+          </div>
+        </div>
+      </div>
+    <% } %>
+    <span class="visually-hidden"><%= msg %>…</span>
+  </div>
+<% } %>

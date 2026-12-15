@@ -1,0 +1,10 @@
+<%# Trạng thái lỗi. Dùng: include('../../partials/components/error-state', { message?, retry? })
+    retry = true thì có nút "Thử lại" mang data-action="retry" để JS của trang gắn sự kiện (không dùng onclick). %>
+<div class="ss-state ss-state-error" data-state="error" role="alert">
+  <span class="ss-state-icon" aria-hidden="true"><i class="bi bi-exclamation-triangle"></i></span>
+  <p class="fw-semibold mb-1 ss-text-primary">Chưa tải được dữ liệu</p>
+  <p class="mb-0 text-secondary"><%= typeof message !== 'undefined' && message ? message : 'Kiểm tra kết nối mạng rồi thử lại.' %></p>
+  <% if (typeof retry !== 'undefined' && retry) { %>
+    <button type="button" class="btn btn-outline-primary mt-3" data-action="retry"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Thử lại</button>
+  <% } %>
+</div>

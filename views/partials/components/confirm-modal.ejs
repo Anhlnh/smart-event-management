@@ -1,0 +1,21 @@
+<%# Hộp xác nhận cho thao tác POST không cần JS (huỷ vé, xoá…). Với thao tác gọi API bằng JS thì dùng ui.confirm().
+    Dùng: nút mở <button data-bs-toggle="modal" data-bs-target="#cancelTicket5">Huỷ vé</button>
+          include('../../partials/components/confirm-modal', { id: 'cancelTicket5', title: 'Huỷ vé?', message: '…',
+                  action: '/me/tickets/5/cancel', okText: 'Huỷ vé', danger: true }) %>
+<% const isDanger = typeof danger !== 'undefined' && danger; %>
+<div class="modal fade" id="<%= id %>" tabindex="-1" aria-labelledby="<%= id %>Title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" action="<%= action %>" method="post">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="modal-header border-0 pb-0">
+        <h2 class="modal-title h5" id="<%= id %>Title"><%= title %></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body text-secondary"><%= message %></div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal"><%= typeof cancelText !== 'undefined' ? cancelText : 'Để sau' %></button>
+        <button type="submit" class="btn <%= isDanger ? 'btn-danger' : 'btn-primary' %>"><%= typeof okText !== 'undefined' ? okText : 'Đồng ý' %></button>
+      </div>
+    </form>
+  </div>
+</div>

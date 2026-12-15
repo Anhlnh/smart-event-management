@@ -11,4 +11,58 @@ async function home(req, res) {
   res.render('pages/home', { title: 'Trang chủ', featured });
 }
 
-module.exports = { health, home };
+/** GET /dev/components — trang xem thử các partial dùng chung (P2.03). Chỉ mount khi NODE_ENV=development. */
+async function devComponents(req, res) {
+  const events = await eventsService.listFeatured(3);
+  const sample = {
+    id: 0,
+    slug: 'mau',
+    title: 'Workshop mẫu: Thiết kế giao diện với Bootstrap 5',
+    cover_url: null,
+    category: 'Công nghệ',
+    mode: 'offline',
+    venue: 'Hội trường E',
+    start_at: '2026-12-19 18:00:00',
+    end_at: '2026-12-19 20:00:00',
+    price_from: 0,
+    organizer_name: 'CLB Lập trình',
+  };
+  const videos = [
+    {
+      id: 1,
+      title: 'Tổng kết workshop LLM',
+      thumbnail_url: null,
+      duration_seconds: 1520,
+      event_title: 'Workshop LLM',
+      visibility: 'public',
+      can_watch: true,
+    },
+    {
+      id: 2,
+      title: 'Phiên hỏi đáp với diễn giả',
+      thumbnail_url: null,
+      duration_seconds: 3725,
+      event_title: 'Hội thảo AI',
+      visibility: 'attendees',
+      can_watch: false,
+    },
+    {
+      id: 3,
+      title: 'Giới thiệu câu lạc bộ',
+      thumbnail_url: null,
+      duration_seconds: 245,
+      event_title: 'Ngày hội CLB',
+      visibility: 'paid',
+      can_watch: false,
+    },
+  ];
+  res.render('pages/dev/components', {
+    title: 'Thành phần giao diện',
+    events: events.length ? events : [sample],
+    sample,
+    videos,
+    meta: { page: 6, limit: 12, total: 240, total_pages: 20 },
+  });
+}
+
+module.exports = { health, home, devComponents };
