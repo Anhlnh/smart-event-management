@@ -1312,6 +1312,51 @@ h6,
 .ss-chapter:disabled {
   opacity: 0.6;
 }
+/* Bình luận theo mốc (P3.09) */
+.ss-comments {
+  display: grid;
+}
+.ss-comment {
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--ss-border);
+}
+.ss-comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  margin-bottom: 0.25rem;
+}
+.ss-comment-body {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ss-stamp {
+  padding: 0.125rem 0.5rem;
+  border: 0;
+  border-radius: var(--ss-radius-pill);
+  background: var(--ss-surface-soft);
+  color: var(--ss-secondary);
+  font-size: var(--ss-fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--ss-dur-fast) var(--ss-ease);
+}
+.ss-stamp:hover {
+  background: var(--ss-border);
+}
+.ss-comment-report {
+  margin-top: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ss-text-muted);
+  font-size: var(--ss-fs-xs);
+  text-decoration: underline;
+}
+.ss-comment-report:hover:not(:disabled) {
+  color: var(--ss-danger);
+}
 .ss-chapter-time {
   flex: 0 0 3.5rem;
   font-variant-numeric: tabular-nums;

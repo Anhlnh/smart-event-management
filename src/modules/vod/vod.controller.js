@@ -53,4 +53,30 @@ async function historyPage(req, res) {
   res.render('pages/vod/history', { title: 'Lịch sử xem', videos: items, meta });
 }
 
-module.exports = { listPage, watchPage, streamApi, progressApi, historyPage };
+/** GET /api/videos/:id/comments → [Comment] + meta */
+async function listCommentsApi(req, res) {
+  const { items, meta } = await vodService.listComments(req.params.id, req.session.user || null, getPaging(req.query, 20));
+  res.ok(items, meta);
+}
+
+/** POST /api/videos/:id/comments { content, at_seconds? } → Comment */
+async function addCommentApi(req, res) {
+  const { content, at_seconds } = req.body;
+  res.ok(await vodService.addComment(req.params.id, req.session.user, { content, at_seconds }));
+}
+
+/** POST /api/comments/:id/report { reason? } → { reported: true } */
+async function reportCommentApi(req, res) {
+  res.ok(await vodService.reportComment(req.params.id, req.session.user, req.body.reason));
+}
+
+module.exports = {
+  listPage,
+  watchPage,
+  streamApi,
+  progressApi,
+  historyPage,
+  listCommentsApi,
+  addCommentApi,
+  reportCommentApi,
+};
