@@ -52,7 +52,74 @@ async function unlockUser(req, res) {
   res.ok(await adminService.setLocked(req.session.user.id, req.params.id, false));
 }
 
+// ---- P6.09 ----
+/** GET /admin/categories — A05 */
+async function categoriesPage(req, res) {
+  res.render('pages/admin/categories', { title: 'Danh mục', categories: await adminService.listCategories() });
+}
+async function createCategory(req, res) {
+  res.created(await adminService.createCategory(req.session.user.id, req.body));
+}
+async function updateCategory(req, res) {
+  res.ok(await adminService.updateCategory(req.session.user.id, req.params.id, req.body));
+}
+async function deleteCategory(req, res) {
+  res.ok(await adminService.deleteCategory(req.session.user.id, req.params.id));
+}
+
+/** GET /admin/reports — A06 */
+async function reportsPage(req, res) {
+  const filters = cleanFilters(req, ['status']);
+  filters.status = filters.status || 'open';
+  const { items, meta } = await adminService.listReports(filters, getPaging(req.query, 10));
+  res.render('pages/admin/reports', { title: 'Bình luận bị báo cáo', comments: items, meta, filters });
+}
+async function moderateComment(req, res) {
+  res.ok(await adminService.moderateComment(req.session.user.id, req.params.id, req.body));
+}
+
+/** GET /admin/knowledge — A08 */
+async function knowledgePage(req, res) {
+  const filters = cleanFilters(req, ['q']);
+  const { items, meta } = await adminService.listKb(filters, getPaging(req.query, 10));
+  res.render('pages/admin/knowledge', { title: 'Kho tri thức', docs: items, meta, filters });
+}
+async function createKb(req, res) {
+  res.created(await adminService.createKb(req.session.user.id, req.body));
+}
+async function updateKb(req, res) {
+  res.ok(await adminService.updateKb(req.session.user.id, req.params.id, req.body));
+}
+async function deleteKb(req, res) {
+  res.ok(await adminService.deleteKb(req.session.user.id, req.params.id));
+}
+
+/** GET /admin/ai-logs — A08 */
+async function aiLogsPage(req, res) {
+  const filters = cleanFilters(req, ['feature', 'status']);
+  const { items, meta, today } = await adminService.listAiLogs(filters, getPaging(req.query, 30));
+  res.render('pages/admin/ai-logs', {
+    title: 'Nhật ký AI',
+    logs: items,
+    meta,
+    today,
+    filters,
+    features: adminService.AI_FEATURES,
+  });
+}
+
 module.exports = {
+  categoriesPage,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  reportsPage,
+  moderateComment,
+  knowledgePage,
+  createKb,
+  updateKb,
+  deleteKb,
+  aiLogsPage,
   dashboardPage,
   eventsPage,
   organizersPage,

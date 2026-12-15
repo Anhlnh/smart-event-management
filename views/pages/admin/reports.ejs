@@ -1,0 +1,54 @@
+<%# A06 — Bình luận bị báo cáo (F39, P6.09). Ẩn/giữ qua POST /api/admin/comments/:id/moderate. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<% const tabs = [{ key: 'open', label: 'Chờ xử lý' }, { key: 'hidden', label: 'Đã ẩn' }, { key: 'kept', label: 'Đã giữ' }]; %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-admin', { active: 'reports' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow">Khu quản trị</span>
+        <h1>Bình luận bị báo cáo</h1>
+        <p class="text-secondary mb-0">Bình luận video bị người xem báo cáo. Ẩn thì bình luận không còn hiện trên trang video.</p>
+      </div>
+      <nav class="ss-tabs mb-3" aria-label="Lọc theo trạng thái">
+        <% tabs.forEach(function (t) { %>
+          <a class="ss-tab <%= filters.status === t.key ? 'active' : '' %>" href="?status=<%= t.key %>" <% if (filters.status === t.key) { %>aria-current="page"<% } %>><%= t.label %></a>
+        <% }) %>
+      </nav>
+      <% if (comments.length === 0) { %>
+        <%- include('../../partials/components/empty-state', { message: filters.status === 'open' ? 'Không có báo cáo nào đang chờ xử lý.' : 'Chưa có bình luận nào ở mục này.', icon: 'bi-flag' }) %>
+      <% } else { %>
+        <ul class="list-unstyled mb-3">
+          <% comments.forEach(function (c) { %>
+            <li class="ss-panel ss-org-event" data-comment-id="<%= c.id %>">
+              <div class="ss-upcoming-text">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <span class="ss-badge ss-badge-warning"><%= c.report_count %> báo cáo</span>
+                  <% if (c.is_hidden) { %><span class="ss-badge ss-badge-dark">Đang ẩn</span><% } %>
+                  <span class="small text-secondary"><%= c.user_name %> (<%= c.user_email %>) · <%= fmtDateTime(c.created_at) %></span>
+                </div>
+                <p class="mb-1"><%= c.content %></p>
+                <p class="small text-secondary mb-1">
+                  Video: <a href="/videos/<%= c.video_id %><%= c.at_seconds !== null ? '?t=' + c.at_seconds : '' %>" target="_blank" rel="noopener"><%= c.video_title %></a>
+                </p>
+                <% if (c.reasons) { %><p class="small text-danger mb-0">Lý do: <%= c.reasons %></p><% } %>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <% if (!c.is_hidden || filters.status === 'open') { %>
+                  <button class="btn btn-sm btn-outline-danger" type="button" data-moderate="hide"><i class="bi bi-eye-slash me-1" aria-hidden="true"></i>Ẩn</button>
+                <% } %>
+                <% if (c.is_hidden || filters.status === 'open') { %>
+                  <button class="btn btn-sm btn-outline-success" type="button" data-moderate="keep"><i class="bi bi-check2 me-1" aria-hidden="true"></i><%= c.is_hidden ? 'Hiện lại' : 'Giữ' %></button>
+                <% } %>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+        <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/admin-reports.js'] }) %>
