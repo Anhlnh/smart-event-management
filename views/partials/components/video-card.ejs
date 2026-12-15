@@ -3,7 +3,7 @@
     can_watch = false thì hiện khoá kèm lý do theo visibility (quyền thật kiểm tra ở API stream). %>
 <%
   const lockText = { attendees: 'Dành cho người có vé', paid: 'Video trả phí' };
-  const locked = video.can_watch === false;
+  const locked = video.can_watch === false || video.can_watch === 0;
 %>
 <article class="card ss-card ss-video-card h-100">
   <div class="ss-card-media">
