@@ -18,7 +18,7 @@
           session_id: createForm.elements.session_id.value ? Number(createForm.elements.session_id.value) : null,
           title: createForm.elements.title.value.trim(),
         });
-        window.location.href = `/organizer/qa/${res.data.id}`;
+        window.location.href = `/organizer/qa/${res.id}`;
       } catch (err) {
         ui.setLoading(btn, false);
         (err.details || []).forEach((d) => {
@@ -100,8 +100,7 @@
 
   async function reload() {
     try {
-      const res = await api.get(`/api/organizer/qa-sessions/${qaId}/questions`);
-      questions = res.data;
+      questions = await api.get(`/api/organizer/qa-sessions/${qaId}/questions`);
       render();
     } catch (err) {
       ui.toast(err.message, 'error');

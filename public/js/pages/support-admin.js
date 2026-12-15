@@ -74,8 +74,7 @@
     $list.find(`[data-session-id="${id}"]`).addClass('active');
     log.replaceChildren(el('p', 'small text-secondary', 'Đang tải…'));
     try {
-      const res = await api.get(`/api/support/sessions/${id}`);
-      const s = res.data;
+      const s = await api.get(`/api/support/sessions/${id}`);
       current = s;
       $('[data-chat-title]').text(s.user.full_name);
       log.replaceChildren();

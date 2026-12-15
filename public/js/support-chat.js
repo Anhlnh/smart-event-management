@@ -56,8 +56,8 @@
 
   async function sync() {
     try {
-      const res = await window.api.get('/api/support/current');
-      if (res.data) attach(res.data);
+      const current = await window.api.get('/api/support/current'); // api.get trả thẳng data (null nếu không có phiên)
+      if (current) attach(current);
       else detach(state().support ? 'Phiên hỗ trợ đã kết thúc. Bạn có thể tiếp tục hỏi trợ lý.' : null);
     } catch {
       /* lỗi mạng: giữ nguyên trạng thái */
