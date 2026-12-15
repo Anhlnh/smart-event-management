@@ -2237,3 +2237,47 @@ h6,
   position: relative;
   height: 16rem;
 }
+
+/* 16. Chat hỗ trợ (P6.05) --------------------------------------------- */
+.ss-support {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 992px) {
+  .ss-support {
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+  }
+}
+.ss-support-list {
+  max-height: 32rem;
+  overflow-y: auto;
+}
+.ss-support-item {
+  display: block;
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  background: var(--ss-bg);
+  color: var(--ss-text);
+  text-align: left;
+}
+.ss-support-item + .ss-support-item {
+  margin-top: 0.5rem;
+}
+.ss-support-item.active {
+  border-color: var(--ss-primary);
+  box-shadow: 0 0 0 1px var(--ss-primary);
+}
+.ss-support-log {
+  height: 26rem;
+  overflow-y: auto;
+  padding: 0.75rem;
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface-soft);
+}
+.ss-support-history {
+  border-left: 3px solid var(--ss-border);
+  padding-left: 0.75rem;
+}
