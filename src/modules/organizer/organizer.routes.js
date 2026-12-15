@@ -9,6 +9,8 @@ const {
   updateEventRules,
   speakerRules,
   checkinRules,
+  createVideoRules,
+  updateVideoRules,
 } = require('./organizer.validator');
 const { imageUpload } = require('../../services/upload');
 const validate = require('../../middlewares/validate');
@@ -25,8 +27,11 @@ router.get('/organizer/events/:id/edit', organizerOnly, idParam, validate, contr
 router.get('/organizer/events/:id/speakers', organizerOnly, idParam, validate, controller.speakersPage);
 router.get('/organizer/events/:id/attendees', organizerOnly, idParam, validate, controller.attendeesPage);
 router.get('/organizer/events/:id/checkin', organizerOnly, idParam, validate, controller.checkinPage);
+router.get('/organizer/events/:id/videos', organizerOnly, idParam, validate, controller.videosPage);
 
 // API
+router.post('/api/organizer/events/:id/videos', organizerOnly, createVideoRules, validate, controller.createVideoApi);
+router.put('/api/organizer/videos/:id', organizerOnly, updateVideoRules, validate, controller.updateVideoApi);
 router.post('/api/organizer/checkin', organizerOnly, checkinRules, validate, controller.checkinApi);
 router.get('/api/organizer/speakers', organizerOnly, controller.listSpeakersApi);
 router.post('/api/organizer/speakers', organizerOnly, speakerRules, validate, controller.createSpeakerApi);

@@ -2221,3 +2221,15 @@ h6,
   border-color: var(--ss-danger);
   color: var(--ss-danger);
 }
+.ss-video-thumb {
+  width: 10rem;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  object-fit: cover;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-bg-deep);
+}
+.ss-chapter-time {
+  flex: 0 0 6rem;
+}
