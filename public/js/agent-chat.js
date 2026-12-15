@@ -1,8 +1,10 @@
 /* agent-chat.js — khung chat agent nổi (P2.04). Markup: views/partials/components/agent-chat.ejs.
    - Gửi POST /api/agent/chat { session_id?, message } → AgentReply { session_id, reply, cards[] } (docs/API_CONTRACT.md mục 3).
    - Thẻ sự kiện có nút "Đặt vé" dẫn tới /events/:slug/register (agent không tự đặt vé).
-   - "Gặp nhân viên" gọi POST /api/agent/handoff { session_id } → { support_session_id }, rồi phát sự kiện DOM
-     "ss:support-requested" (detail: { support_session_id }) để P6.05 nối Socket.IO.
+   - "Gặp nhân viên" gọi POST /api/agent/handoff { session_id } → { support_session_id } (agent chưa có thì
+     POST /api/support/request), rồi phát sự kiện DOM "ss:support-requested" (detail: { support_session_id }).
+     public/js/support-chat.js (P6.05) nghe sự kiện đó, nối Socket.IO và gọi window.ssChat.setSupportSender():
+     khi đang có phiên hỗ trợ, tin nhắn gửi cho nhân viên thay vì trợ lý.
    - API agent chưa có (404) thì chạy CHẾ ĐỘ THỬ: trả lời đúng dạng AgentReply, thẻ lấy từ GET /api/events.
    - Lịch sử hội thoại giữ trong sessionStorage để không mất khi chuyển trang.
    - Nút có data-chat-open ở bất kỳ đâu trên trang sẽ mở khung chat.
@@ -27,6 +29,7 @@
 
   let state = load();
   let busy = false;
+  let supportSender = null; // hàm gửi tin cho nhân viên (support-chat.js gắn vào khi có phiên hỗ trợ)
 
   function load() {
     try {
@@ -154,6 +157,17 @@
   async function send(text) {
     const message = text.trim();
     if (!message || busy) return;
+    if (supportSender) {
+      input.value = '';
+      autoSize();
+      try {
+        await supportSender(message); // tin của mình hiện khi server phát lại support:message
+      } catch (err) {
+        input.value = message;
+        push({ role: 'system', text: err.message || 'Chưa gửi được tin nhắn.' });
+      }
+      return;
+    }
     push({ role: 'user', text: message });
     input.value = '';
     autoSize();
@@ -189,7 +203,14 @@
     if (busy) return;
     setBusy(true);
     try {
-      const res = await window.api.post('/api/agent/handoff', { session_id: state.session_id });
+      const body = { session_id: state.session_id || null };
+      let res;
+      try {
+        res = await window.api.post('/api/agent/handoff', body);
+      } catch (err) {
+        if (err.status !== 404) throw err;
+        res = await window.api.post('/api/support/request', body); // agent (P1.05) chưa bật
+      }
       push({ role: 'system', text: 'Đã gửi yêu cầu. Nhân viên sẽ vào cuộc trò chuyện trong ít phút.' });
       document.dispatchEvent(new CustomEvent('ss:support-requested', { detail: res }));
     } catch (err) {
@@ -257,4 +278,19 @@
 
   state.items.forEach(render);
   if (state.open) setOpen(true);
+
+  // Cho support-chat.js (P6.05) dùng chung khung chat.
+  window.ssChat = {
+    push,
+    open: () => setOpen(true),
+    setStatus: (text) => {
+      statusEl.textContent = text;
+    },
+    setSupportSender: (fn) => {
+      supportSender = fn;
+      input.placeholder = fn ? 'Nhắn cho nhân viên hỗ trợ…' : 'Nhập câu hỏi…';
+    },
+    getState: () => state,
+    save,
+  };
 })(window, document);

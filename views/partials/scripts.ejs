@@ -12,6 +12,7 @@
   <%# Chuông real-time (P4.11): thư viện client do chính Socket.IO server phục vụ, cùng origin %>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/notify-socket.js"></script>
+  <script src="/js/support-chat.js"></script>
 <% } %>
 <% (typeof pageScripts !== 'undefined' ? pageScripts : []).forEach(function (src) { %>
   <script src="<%= src %>"></script>

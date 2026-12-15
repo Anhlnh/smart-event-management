@@ -1,0 +1,59 @@
+<%# A07 — Chat hỗ trợ (F40, P6.05). Danh sách phiên bên trái, khung chat bên phải; real-time qua Socket.IO
+    (support:requested, support:accept, support:message, support:close). JS: public/js/pages/support-admin.js. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<% const statusInfo = { waiting: { label: 'Đang chờ', badge: 'ss-badge-warning' }, connected: { label: 'Đang hỗ trợ', badge: 'ss-badge-success' }, closed: { label: 'Đã đóng', badge: 'ss-badge-dark' } }; %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-admin', { active: 'support' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow">Khu quản trị</span>
+        <h1>Chat hỗ trợ</h1>
+        <p class="text-secondary mb-0">Yêu cầu mới hiện ngay tại đây. Bấm nhận để vào cuộc trò chuyện; người dùng sẽ thấy "đã kết nối".</p>
+      </div>
+      <div class="ss-support" data-support-admin data-me="<%= currentUser.id %>">
+        <section class="ss-panel" aria-labelledby="supListHead">
+          <h2 id="supListHead" class="h6 fw-bold mb-3">Phiên hỗ trợ</h2>
+          <p class="small text-secondary" data-support-empty <%= sessions.length ? 'hidden' : '' %>>Chưa có yêu cầu nào trong 24 giờ qua.</p>
+          <div class="ss-support-list" data-support-list>
+            <% sessions.forEach(function (s) { const st = statusInfo[s.status]; %>
+              <button class="ss-support-item" type="button" data-session-id="<%= s.id %>">
+                <span class="d-flex justify-content-between gap-2 mb-1">
+                  <span class="fw-semibold text-truncate"><%= s.user_name %></span>
+                  <span class="ss-badge <%= st.badge %>" data-session-status><%= st.label %></span>
+                </span>
+                <span class="d-block small text-secondary text-truncate" data-session-last><%= s.last_message || '' %></span>
+                <span class="d-block small text-secondary"><%= fmtDateTime(s.updated_at) %><% if (s.staff_name) { %> · <%= s.staff_name %><% } %></span>
+              </button>
+            <% }) %>
+          </div>
+        </section>
+        <section class="ss-panel" aria-labelledby="supChatHead">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div>
+              <h2 id="supChatHead" class="h6 fw-bold mb-0" data-chat-title>Chọn một phiên để xem</h2>
+              <p class="small text-secondary mb-0" data-chat-sub></p>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-sm btn-success" type="button" data-chat-accept hidden><i class="bi bi-headset me-1" aria-hidden="true"></i>Nhận</button>
+              <button class="btn btn-sm btn-outline-danger" type="button" data-chat-close hidden><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Đóng phiên</button>
+            </div>
+          </div>
+          <details class="mb-2" data-chat-history hidden>
+            <summary class="small">Lịch sử chat với trợ lý AI trước khi chuyển</summary>
+            <div class="ss-support-history mt-2" data-chat-history-log></div>
+          </details>
+          <div class="ss-support-log" data-chat-log role="log" aria-live="polite" aria-relevant="additions"></div>
+          <form class="d-flex gap-2 mt-2" data-chat-form hidden>
+            <label class="visually-hidden" for="supInput">Tin nhắn</label>
+            <textarea class="form-control" id="supInput" rows="1" maxlength="1000" placeholder="Nhập tin nhắn…" required></textarea>
+            <button class="btn btn-primary ss-btn-icon" type="submit" aria-label="Gửi"><i class="bi bi-send-fill" aria-hidden="true"></i></button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/support-admin.js'] }) %>
