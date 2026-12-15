@@ -1,0 +1,56 @@
+<%# C16 — Thông báo (F20). Bấm một thông báo: đánh dấu đã đọc rồi mở link (public/js/pages/notifications-list.js). %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const icons = {
+    ticket_issued: 'bi-ticket-perforated',
+    event_changed: 'bi-calendar-event',
+    event_reminder: 'bi-alarm',
+    review_result: 'bi-clipboard-check',
+    support: 'bi-headset',
+    announcement: 'bi-megaphone',
+  };
+%>
+<main class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h4 mb-0">Thông báo</h1>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-read-all <%= meta.unread ? '' : 'disabled' %>>
+          <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Đánh dấu tất cả đã đọc
+        </button>
+      </div>
+      <ul class="nav nav-pills mb-3">
+        <li class="nav-item"><a class="nav-link <%= filter === 'all' ? 'active' : '' %>" href="/me/notifications" <%= filter === 'all' ? 'aria-current=page' : '' %>>Tất cả</a></li>
+        <li class="nav-item"><a class="nav-link <%= filter === 'unread' ? 'active' : '' %>" href="/me/notifications?unread=1">Chưa đọc <span class="badge text-bg-light" data-unread-count><%= meta.unread %></span></a></li>
+      </ul>
+
+      <% if (!items.length) { %>
+        <%- include('../../partials/components/empty-state', {
+          message: filter === 'unread' ? 'Bạn đã đọc hết thông báo.' : 'Chưa có thông báo nào. Vé mới, nhắc lịch và kết quả duyệt sẽ hiện ở đây.',
+          icon: 'bi-bell',
+        }) %>
+      <% } else { %>
+        <div class="list-group" data-notif-list>
+          <% items.forEach(function (n) { %>
+            <a class="list-group-item list-group-item-action d-flex gap-3 py-3 <%= n.is_read ? '' : 'ss-notif-unread' %>"
+               href="<%= n.link && n.link.startsWith('/') ? n.link : '/me/notifications' %>"
+               data-notif-id="<%= n.id %>" data-read="<%= n.is_read ? '1' : '0' %>">
+              <i class="bi <%= icons[n.type] || 'bi-bell' %> fs-5 text-secondary" aria-hidden="true"></i>
+              <span class="flex-grow-1">
+                <span class="d-block <%= n.is_read ? '' : 'fw-semibold' %>"><%= n.title %><% if (!n.is_read) { %><span class="visually-hidden"> (chưa đọc)</span><% } %></span>
+                <% if (n.body) { %><span class="d-block small text-secondary"><%= n.body %></span><% } %>
+                <span class="d-block small text-secondary mt-1"><%= fmtDateTime(n.created_at) %></span>
+              </span>
+            </a>
+          <% }) %>
+        </div>
+        <div class="mt-3">
+          <%- include('../../partials/components/pagination', { meta, query: { unread: filter === 'unread' ? '1' : '' } }) %>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/notifications-list.js'] }) %>

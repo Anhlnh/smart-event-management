@@ -1,0 +1,60 @@
+<%# C17 — Phản hồi sau sự kiện (F19): chỉ người đã check-in, trong 7 ngày, mỗi người một lần. Gửi bằng public/js/pages/users-feedback.js %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const sentimentText = { positive: 'Tích cực', neutral: 'Trung lập', negative: 'Tiêu cực' };
+  const sentimentClass = { positive: 'text-bg-success', neutral: 'text-bg-secondary', negative: 'text-bg-danger' };
+%>
+<main class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-10 col-lg-7">
+      <p class="small mb-1"><a href="/events/<%= event.slug %>"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i><%= event.title %></a></p>
+      <h1 class="h4 mb-1">Phản hồi sau sự kiện</h1>
+      <p class="text-secondary small mb-4"><%= fmtDateTime(event.start_at) %> – <%= fmtDateTime(event.end_at) %></p>
+
+      <div data-feedback-result class="<%= feedback ? '' : 'd-none' %>">
+        <div class="ss-card p-4">
+          <h2 class="h6 mb-2">Cảm ơn bạn đã gửi phản hồi</h2>
+          <p class="mb-2" aria-label="<%= feedback ? feedback.rating : 0 %> trên 5 sao" data-result-stars>
+            <% for (let i = 1; i <= 5; i++) { %><i class="bi <%= feedback && i <= feedback.rating ? 'bi-star-fill text-warning' : 'bi-star text-secondary' %>" aria-hidden="true"></i><% } %>
+          </p>
+          <p class="mb-2 text-break" data-result-comment><%= feedback && feedback.comment ? feedback.comment : '' %></p>
+          <p class="small text-secondary mb-0">
+            Gửi lúc <span data-result-time><%= feedback ? fmtDateTime(feedback.created_at) : '' %></span>
+            <span data-result-sentiment>
+              <% if (feedback && feedback.sentiment) { %>· Cảm xúc: <span class="badge <%= sentimentClass[feedback.sentiment] %>"><%= sentimentText[feedback.sentiment] %></span><% } %>
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <% if (!feedback && !can_submit) { %>
+        <%- include('../../partials/components/empty-state', { message: reason, icon: 'bi-chat-square-text', actionHref: '/me/tickets', actionText: 'Vé của tôi' }) %>
+      <% } %>
+
+      <% if (can_submit) { %>
+        <form class="ss-card p-4" data-feedback-form data-event-id="<%= event.id %>" novalidate>
+          <fieldset class="mb-3">
+            <legend class="form-label fs-6">Bạn chấm sự kiện mấy sao?</legend>
+            <div class="ss-rating">
+              <% for (let i = 5; i >= 1; i--) { %>
+                <input type="radio" name="rating" id="rate-<%= i %>" value="<%= i %>">
+                <label for="rate-<%= i %>" title="<%= i %> sao"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden"><%= i %> sao</span></label>
+              <% } %>
+            </div>
+            <div class="invalid-feedback d-block d-none" data-rating-error>Chọn từ 1 đến 5 sao</div>
+          </fieldset>
+          <div class="mb-3">
+            <label class="form-label" for="f-comment">Nhận xét <span class="text-secondary">(không bắt buộc)</span></label>
+            <textarea class="form-control" id="f-comment" name="comment" rows="5" maxlength="2000"
+                      placeholder="Điều bạn thích, điều nên cải thiện…"></textarea>
+            <div class="form-text">Hạn gửi: <%= fmtDateTime(deadline) %>. Mỗi người gửi một lần.</div>
+          </div>
+          <button class="btn btn-primary" type="submit">Gửi phản hồi</button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/users-feedback.js'] }) %>
