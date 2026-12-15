@@ -1,0 +1,94 @@
+<%# C13 — Trình xem video (F17, P3.07). Trang không chứa link phát: public/js/pages/vod-watch.js gọi
+    GET /api/videos/:id/stream (server kiểm tra quyền) rồi phát bằng thẻ <video> + hls.js (Safari phát HLS gốc).
+    Chương bấm để nhảy; vị trí lưu mỗi 15 giây qua PUT /api/videos/:id/progress khi đã đăng nhập. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<% const visibilityText = { public: 'Công khai', attendees: 'Dành cho người có vé', paid: 'Video trả phí' }; %>
+<main id="main" class="container py-4 pb-5" data-watch data-video-id="<%= video.id %>"
+      data-can-watch="<%= canWatch ? '1' : '0' %>" data-logged-in="<%= currentUser ? '1' : '0' %>">
+  <nav aria-label="Đường dẫn" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+      <li class="breadcrumb-item"><a href="/videos">Video xem lại</a></li>
+      <li class="breadcrumb-item"><a href="/events/<%= video.event_slug %>"><%= video.event_title %></a></li>
+    </ol>
+  </nav>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="ss-player">
+        <% if (canWatch) { %>
+          <video class="ss-player-video" controls playsinline preload="metadata" data-player
+                 poster="<%= video.thumbnail_url || '/img/video-placeholder.svg' %>" aria-label="<%= video.title %>"></video>
+          <div class="ss-player-overlay" data-player-loading>
+            <span class="spinner-border" aria-hidden="true"></span><span class="visually-hidden">Đang tải video</span>
+          </div>
+          <div class="ss-player-overlay ss-player-message" data-player-error hidden role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <p class="mb-2" data-player-error-text>Không phát được video lúc này.</p>
+            <button class="btn btn-light btn-sm" type="button" data-action="retry">Thử lại</button>
+          </div>
+        <% } else { %>
+          <div class="ss-player-overlay ss-player-message ss-player-locked">
+            <i class="bi bi-lock-fill" aria-hidden="true"></i>
+            <p class="fw-semibold mb-1">Bạn chưa xem được video này</p>
+            <p class="mb-3"><%= lockReason %></p>
+            <div class="d-flex flex-wrap gap-2 justify-content-center">
+              <% if (!currentUser) { %><a class="btn btn-light" href="/login">Đăng nhập</a><% } %>
+              <a class="btn btn-outline-light" href="/events/<%= video.event_slug %>">Xem sự kiện</a>
+            </div>
+          </div>
+        <% } %>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mt-3">
+        <div class="ss-person-text">
+          <h1 class="h4 fw-bold mb-1"><%= video.title %></h1>
+          <p class="small text-secondary mb-0">
+            <%= fmtDuration(video.duration_seconds) %> · <%= visibilityText[video.visibility] %>
+            <% if (video.session_title) { %> · Phiên "<%= video.session_title %>"<% } %>
+          </p>
+        </div>
+        <button class="btn btn-primary" type="button" data-resume hidden>
+          <i class="bi bi-play-fill" aria-hidden="true"></i> <span data-resume-text>Xem tiếp</span>
+        </button>
+      </div>
+
+      <% if (video.description) { %><p class="mt-3 mb-0 ss-pre-line"><%= video.description %></p><% } %>
+      <p class="small mt-3 mb-0">
+        Thuộc sự kiện <a href="/events/<%= video.event_slug %>"><%= video.event_title %></a>
+        · <a href="/organizers/<%= video.organizer_slug %>"><%= video.organizer_name %></a>
+      </p>
+    </div>
+
+    <aside class="col-lg-4 d-flex flex-column gap-3">
+      <section class="card ss-card p-3" aria-labelledby="chapterTitle">
+        <h2 class="h6 fw-bold mb-2" id="chapterTitle">Chương</h2>
+        <% if (chapters.length === 0) { %>
+          <p class="small text-secondary mb-0">Video này chưa chia chương.</p>
+        <% } else { %>
+          <ol class="ss-chapters list-unstyled mb-0">
+            <% chapters.forEach(function (c) { %>
+              <li>
+                <button class="ss-chapter" type="button" data-seek="<%= c.start_seconds %>" <%= canWatch ? '' : 'disabled' %>>
+                  <span class="ss-chapter-time"><%= fmtDuration(c.start_seconds) %></span>
+                  <span class="ss-chapter-title"><%= c.title %></span>
+                </button>
+              </li>
+            <% }) %>
+          </ol>
+        <% } %>
+      </section>
+
+      <% if (related.length) { %>
+        <section aria-labelledby="relatedTitle">
+          <h2 class="h6 fw-bold mb-2" id="relatedTitle">Video khác của sự kiện</h2>
+          <div class="d-flex flex-column gap-3">
+            <% related.forEach(function (v) { %><%- include('../../partials/components/video-card', { video: v }) %><% }) %>
+          </div>
+        </section>
+      <% } %>
+    </aside>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: canWatch ? ['https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js', '/js/pages/vod-watch.js'] : ['/js/pages/vod-watch.js'] }) %>
