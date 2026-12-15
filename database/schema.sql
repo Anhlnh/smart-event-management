@@ -3,8 +3,8 @@
 -- Không tự ALTER: cần đổi thì mở Issue "contract-change" (xem AGENTS.md).
 -- Quy ước: snake_case; khoá chính id BIGINT UNSIGNED AUTO_INCREMENT;
 -- thời gian DATETIME theo giờ Việt Nam (+07:00); tiền INT UNSIGNED (VNĐ).
--- Procedure (sp_register_ticket, sp_cancel_ticket, sp_checkin_ticket) thuộc việc P1.02,
--- viết ở database/procedures.sql.
+-- Procedure (sp_register_ticket, sp_cancel_ticket, sp_checkin_ticket) ở database/procedures.sql,
+-- chạy sau schema bằng: npm run db:procedures (kiểm thử: npm run test:race).
 -- =====================================================================
 
 SET NAMES utf8mb4;

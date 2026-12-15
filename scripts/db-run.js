@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Chạy một file .sql vào CSDL trong .env: npm run db:schema / npm run db:seed
 // Dùng kết nối riêng có multipleStatements (KHÔNG bật tuỳ chọn này cho pool của ứng dụng).
-// Lưu ý: file chứa DELIMITER (procedure) thì chạy bằng MySQL Workbench / mysql CLI, không chạy bằng script này.
+// Procedure viết không dùng DELIMITER (database/procedures.sql) nên chạy được bằng script này.
 const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
