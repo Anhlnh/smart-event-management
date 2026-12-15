@@ -11,8 +11,8 @@ router.use(require('../modules/auth/auth.routes')); // P4.01, P4.03
 router.use(require('../modules/tickets/tickets.routes')); // P4.04, P4.07
 // router.use(require('../modules/payments/payments.routes'));  // P4.05
 // router.use(require('../modules/vod/vod.routes'));            // P3.06, P3.07
-// router.use(require('../modules/users/users.routes'));        // P4.08, P4.09
-// router.use(require('../modules/notifications/notifications.routes')); // P4.11, P6.06
+router.use(require('../modules/users/users.routes')); // P4.08, P4.09, P4.10
+router.use(require('../modules/notifications/notifications.routes')); // P4.11
 // router.use(require('../modules/agent/agent.routes'));        // P1.05, P1.06
 // router.use(require('../modules/qa/qa.routes'));              // P6.07
 // router.use(require('../modules/support/support.routes'));    // P6.05
