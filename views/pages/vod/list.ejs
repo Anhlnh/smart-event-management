@@ -1,0 +1,74 @@
+<%# C12 — Thư viện video xem lại (F16, P3.06). Bộ lọc nằm trên URL (GET); thẻ hiện khoá khi chưa có quyền xem,
+    quyền thật kiểm tra ở GET /api/videos/:id/stream (P3.07). %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<% const errorMessages = Object.values(errors); const hasFilter = filters.event || filters.category || filters.access; %>
+<main id="main" class="container pb-5">
+  <div class="ss-page-head">
+    <span class="ss-eyebrow">Thư viện</span>
+    <h1>Video xem lại</h1>
+    <p class="text-secondary mb-0">Xem lại các phiên đã diễn ra. Video có biểu tượng khoá dành cho người có vé của sự kiện.</p>
+  </div>
+
+  <form class="row g-2 mb-3" method="get" action="/videos" novalidate>
+    <div class="col-12 col-md-4">
+      <label class="form-label small" for="vEvent">Sự kiện</label>
+      <select class="form-select <%= errors.event ? 'is-invalid' : '' %>" id="vEvent" name="event">
+        <option value="">Tất cả sự kiện</option>
+        <% events.forEach(function (e) { %>
+          <option value="<%= e.slug %>" <%= filters.event === e.slug ? 'selected' : '' %>><%= e.title %> (<%= e.video_count %>)</option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="vCategory">Danh mục</label>
+      <select class="form-select <%= errors.category ? 'is-invalid' : '' %>" id="vCategory" name="category">
+        <option value="">Tất cả</option>
+        <% categories.forEach(function (c) { %>
+          <option value="<%= c.slug %>" <%= filters.category === c.slug ? 'selected' : '' %>><%= c.name %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small" for="vAccess">Quyền xem</label>
+      <select class="form-select <%= errors.access ? 'is-invalid' : '' %>" id="vAccess" name="access">
+        <option value="">Tất cả</option>
+        <option value="public" <%= filters.access === 'public' ? 'selected' : '' %>>Công khai</option>
+        <option value="attendees" <%= filters.access === 'attendees' ? 'selected' : '' %>>Người có vé</option>
+        <option value="paid" <%= filters.access === 'paid' ? 'selected' : '' %>>Trả phí</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-2">
+      <label class="form-label small" for="vSort">Sắp xếp</label>
+      <select class="form-select <%= errors.sort ? 'is-invalid' : '' %>" id="vSort" name="sort">
+        <option value="newest" <%= filters.sort !== 'oldest' ? 'selected' : '' %>>Mới nhất</option>
+        <option value="oldest" <%= filters.sort === 'oldest' ? 'selected' : '' %>>Cũ nhất</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2 align-self-start ss-filter-actions">
+      <button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Lọc</button>
+      <% if (hasFilter) { %><a class="btn btn-outline-primary" href="/videos" aria-label="Xoá bộ lọc"><i class="bi bi-x-lg" aria-hidden="true"></i></a><% } %>
+    </div>
+  </form>
+
+  <% if (errorMessages.length) { %>
+    <div class="alert alert-danger" role="alert">Bộ lọc chưa hợp lệ: <%= errorMessages.join('; ') %>.</div>
+  <% } else if (meta) { %>
+    <p class="small text-secondary mb-3"><%= meta.total %> video</p>
+  <% } %>
+
+  <% if (videos.length === 0) { %>
+    <%- include('../../partials/components/empty-state', hasFilter
+      ? { message: 'Không có video phù hợp với bộ lọc.', actionHref: '/videos', actionText: 'Xoá bộ lọc', icon: 'bi-camera-video-off' }
+      : { message: 'Chưa có video xem lại nào. Video sẽ có sau khi sự kiện kết thúc.', icon: 'bi-camera-video' }) %>
+  <% } else { %>
+    <div class="row g-3">
+      <% videos.forEach(function (v) { %>
+        <div class="col-12 col-sm-6 col-lg-4"><%- include('../../partials/components/video-card', { video: v }) %></div>
+      <% }) %>
+    </div>
+    <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+  <% } %>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>
