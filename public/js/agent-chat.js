@@ -5,6 +5,7 @@
      "ss:support-requested" (detail: { support_session_id }) để P6.05 nối Socket.IO.
    - API agent chưa có (404) thì chạy CHẾ ĐỘ THỬ: trả lời đúng dạng AgentReply, thẻ lấy từ GET /api/events.
    - Lịch sử hội thoại giữ trong sessionStorage để không mất khi chuyển trang.
+   - Nút có data-chat-open ở bất kỳ đâu trên trang sẽ mở khung chat.
    Mọi chữ từ server/người dùng chèn bằng textContent (không innerHTML). */
 (function (window, document) {
   'use strict';
@@ -227,6 +228,10 @@
 
   root.querySelectorAll('[data-chat-toggle]').forEach((b) => b.addEventListener('click', () => setOpen(panel.hidden)));
   root.querySelector('[data-chat-handoff]').addEventListener('click', handoff);
+  // Nút bất kỳ trên trang có data-chat-open sẽ mở khung chat (vd trang FAQ).
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-chat-open]')) setOpen(true);
+  });
   root.querySelector('[data-chat-reset]').addEventListener('click', () => {
     state = { session_id: null, items: [], open: true };
     save();

@@ -1,0 +1,71 @@
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container py-4">
+  <header class="ss-page-head">
+    <span class="ss-eyebrow">Áp dụng cho mọi sự kiện trên SEMS</span>
+    <h1>Chính sách vé và bảo mật</h1>
+    <p class="text-secondary mb-0">Bản dùng cho đồ án: thanh toán chạy trên môi trường thử VNPay sandbox, không phát sinh tiền thật.</p>
+  </header>
+
+  <%- include('_nav', { active: 'policy' }) %>
+
+  <div class="row g-4">
+    <aside class="col-lg-3 d-none d-lg-block">
+      <nav class="ss-toc" aria-label="Mục lục">
+        <a href="#ve">Đăng ký vé</a>
+        <a href="#thanh-toan">Thanh toán</a>
+        <a href="#huy-ve">Huỷ vé</a>
+        <a href="#check-in">Check-in</a>
+        <a href="#video">Video xem lại</a>
+        <a href="#bao-mat">Bảo mật dữ liệu</a>
+        <a href="#ai">Trợ lý AI</a>
+      </nav>
+    </aside>
+    <article class="col-lg-9 ss-prose">
+      <h2 id="ve">1. Đăng ký vé</h2>
+      <ul>
+        <li>Mỗi lần đăng ký được chọn từ 1 đến 5 vé, không vượt số vé tối đa mỗi người do ban tổ chức đặt cho từng loại vé.</li>
+        <li>Vé miễn phí được phát hành ngay. Mỗi vé có một mã QR riêng, gửi qua email kèm file lịch .ics.</li>
+        <li>Khi loại vé hết chỗ, hệ thống báo "Loại vé đã hết" và không bán vượt số lượng.</li>
+      </ul>
+
+      <h2 id="thanh-toan">2. Thanh toán</h2>
+      <ul>
+        <li>Vé có phí thanh toán qua VNPay. Đơn chưa thanh toán được giữ chỗ 15 phút, quá hạn thì chỗ trả lại cho người khác.</li>
+        <li>SEMS không lưu số thẻ hay thông tin ngân hàng của bạn; việc nhập thẻ diễn ra trên trang của VNPay.</li>
+      </ul>
+
+      <h2 id="huy-ve">3. Huỷ vé</h2>
+      <ul>
+        <li>Bạn tự huỷ vé ở mục <a href="/me/tickets">Vé của tôi</a>, chậm nhất 24 giờ trước giờ bắt đầu sự kiện.</li>
+        <li>Vé có phí sau khi huỷ được đánh dấu "chờ hoàn tiền"; ban tổ chức liên hệ để hoàn tiền.</li>
+        <li>Khi sự kiện đổi giờ hoặc bị huỷ, bạn nhận thông báo trên chuông và qua email.</li>
+      </ul>
+
+      <h2 id="check-in">4. Check-in</h2>
+      <ul>
+        <li>Mỗi mã QR chỉ check-in được một lần. Đừng chia sẻ ảnh vé: người quét trước sẽ dùng mất vé của bạn.</li>
+        <li>Vé đã huỷ hoặc vé của sự kiện khác bị từ chối khi quét.</li>
+        <li>Người đã check-in được gửi phản hồi về sự kiện trong 7 ngày sau đó.</li>
+      </ul>
+
+      <h2 id="video">5. Video xem lại</h2>
+      <p>Mỗi video có một trong ba mức: công khai cho mọi người, chỉ người có vé sự kiện, hoặc trả phí riêng. Quyền xem được máy chủ kiểm tra mỗi lần phát.</p>
+
+      <h2 id="bao-mat">6. Bảo mật dữ liệu</h2>
+      <ul>
+        <li>SEMS lưu họ tên, email, số điện thoại và ảnh đại diện bạn cung cấp, cùng lịch sử vé và lịch sử xem để hiển thị lại cho chính bạn.</li>
+        <li>Mật khẩu được băm bằng bcrypt, không ai đọc được mật khẩu gốc. Phiên đăng nhập lưu bằng cookie chỉ máy chủ đọc được.</li>
+        <li>Ban tổ chức chỉ thấy thông tin người tham gia sự kiện của chính họ. SEMS không bán hay chia sẻ dữ liệu cho bên thứ ba.</li>
+      </ul>
+
+      <h2 id="ai">7. Trợ lý AI</h2>
+      <ul>
+        <li>Tin nhắn với trợ lý được lưu để trợ lý nhớ ngữ cảnh cuộc trò chuyện. Mỗi lần gọi AI được ghi nhật ký để nhóm kiểm tra lỗi.</li>
+        <li>Trợ lý chỉ đọc dữ liệu: không đặt, huỷ vé hay đổi thông tin thay bạn. Câu trả lời của AI có thể sai, hãy kiểm tra lại thông tin vé trước khi đi.</li>
+      </ul>
+    </article>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>
