@@ -1,0 +1,45 @@
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container py-4">
+  <header class="ss-page-head">
+    <span class="ss-eyebrow">Hỗ trợ</span>
+    <h1>Câu hỏi thường gặp</h1>
+    <p class="text-secondary mb-0">Không thấy câu trả lời? Hỏi trợ lý ở góc phải màn hình hoặc chat với nhân viên.</p>
+  </header>
+
+  <%- include('_nav', { active: 'faq' }) %>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <% if (!items.length) { %>
+        <%- include('../../partials/components/empty-state', { message: 'Chưa có câu hỏi nào. Bạn hỏi trợ lý giúp nhé.', icon: 'bi-question-circle' }) %>
+      <% } else { %>
+        <div class="accordion ss-accordion" id="faqList">
+          <% items.forEach(function (q, i) { %>
+            <div class="accordion-item">
+              <h2 class="accordion-header">
+                <button class="accordion-button <%= i === 0 ? '' : 'collapsed' %>" type="button" data-bs-toggle="collapse" data-bs-target="#faq<%= q.id %>" aria-expanded="<%= i === 0 ? 'true' : 'false' %>" aria-controls="faq<%= q.id %>">
+                  <%= q.title %>
+                </button>
+              </h2>
+              <div id="faq<%= q.id %>" class="accordion-collapse collapse <%= i === 0 ? 'show' : '' %>" data-bs-parent="#faqList">
+                <div class="accordion-body text-secondary ss-prose"><%= q.content %></div>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+    <aside class="col-lg-4">
+      <div class="ss-callout">
+        <span class="ss-feature-icon" aria-hidden="true"><i class="bi bi-chat-dots"></i></span>
+        <h2 class="h6 fw-bold mt-3">Cần hỏi thêm?</h2>
+        <p class="small text-secondary">Trợ lý trả lời ngay về lịch, vé và quy định. Việc cần người xử lý thì bấm "Gặp nhân viên" trong khung chat.</p>
+        <button class="btn btn-primary w-100" type="button" data-chat-open>Hỏi trợ lý</button>
+        <a class="ss-link-arrow mt-3" href="/policy">Đọc chính sách vé <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+    </aside>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>

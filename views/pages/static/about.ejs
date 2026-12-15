@@ -1,0 +1,68 @@
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container py-4">
+  <section class="ss-hero ss-hero-dark p-4 p-md-5 mb-4" data-enter>
+    <span class="ss-eyebrow text-reset opacity-75">Về SEMS</span>
+    <h1 class="mb-3">Một nơi cho sự kiện trong trường: tìm, giữ vé, xem lại</h1>
+    <p class="lead mb-4">SEMS gom hội thảo, workshop và hoạt động câu lạc bộ vào một trang. Bạn đăng ký bằng vài bước, nhận vé QR qua email và xem lại các phiên đã lỡ.</p>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-light btn-lg" href="/events">Xem sự kiện sắp tới</a>
+      <a class="btn btn-outline-light btn-lg" href="/become-organizer">Đăng ký làm ban tổ chức</a>
+    </div>
+  </section>
+
+  <%- include('_nav', { active: 'about' }) %>
+
+  <section class="ss-section pt-2" aria-labelledby="aboutAttendee">
+    <div class="ss-section-head">
+      <div>
+        <span class="ss-eyebrow">Người tham gia</span>
+        <h2 class="ss-section-title" id="aboutAttendee">Từ lúc thấy sự kiện tới lúc xem lại</h2>
+      </div>
+    </div>
+    <div class="row g-3">
+      <% [
+        ['bi-search', 'Tìm bằng câu mô tả', 'Gõ như đang hỏi bạn bè, ví dụ "workshop AI miễn phí tối thứ sáu". Kết quả xếp theo độ phù hợp, có lọc ngày, giá, hình thức.'],
+        ['bi-ticket-perforated', 'Vé QR trong một phút', 'Chọn loại vé, vé miễn phí phát hành ngay. Vé có phí thanh toán qua VNPay; email gửi kèm mã QR và file lịch .ics.'],
+        ['bi-play-btn', 'Xem lại các phiên', 'Video chia chương để nhảy tới đoạn cần xem, nhớ vị trí đang xem và cho bình luận theo mốc thời gian.'],
+        ['bi-stars', 'Trợ lý hỏi đáp', 'Hỏi lịch, vé của bạn hoặc nội dung tài liệu sự kiện. Trợ lý chỉ đọc dữ liệu, không tự đặt hay huỷ vé thay bạn.'],
+      ].forEach(function (f) { %>
+        <div class="col-12 col-md-6 col-lg-3">
+          <div class="ss-feature h-100">
+            <span class="ss-feature-icon" aria-hidden="true"><i class="bi <%= f[0] %>"></i></span>
+            <h3 class="h6 fw-bold mt-3 mb-2"><%= f[1] %></h3>
+            <p class="small text-secondary mb-0"><%= f[2] %></p>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="ss-section ss-section-alt rounded-4 px-3 px-md-5" aria-labelledby="aboutOrganizer">
+    <div class="row g-4 align-items-center">
+      <div class="col-lg-5">
+        <span class="ss-eyebrow">Ban tổ chức</span>
+        <h2 class="ss-section-title mb-3" id="aboutOrganizer">Tổ chức gọn, số liệu rõ</h2>
+        <p class="text-secondary mb-4">Câu lạc bộ và khoa tạo sự kiện, đặt loại vé, mời diễn giả, rồi gửi quản trị viên duyệt trước khi công bố.</p>
+        <a class="ss-link-arrow" href="/become-organizer">Gửi yêu cầu làm ban tổ chức <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      <div class="col-lg-7">
+        <ul class="ss-checklist">
+          <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Check-in bằng camera điện thoại, báo xanh đỏ ngay khi quét</li>
+          <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Danh sách người tham gia, xuất CSV</li>
+          <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Hỏi đáp trực tiếp trong buổi, khán giả bình chọn câu hỏi</li>
+          <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Thống kê vé, doanh thu và cảm xúc trong phản hồi sau sự kiện</li>
+          <li><i class="bi bi-check2-circle" aria-hidden="true"></i>Gợi ý poster bằng mô hình sinh ảnh, ban tổ chức chọn bản ưng ý</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ss-section" aria-labelledby="aboutTeam">
+    <span class="ss-eyebrow">Dự án</span>
+    <h2 class="ss-section-title mb-3" id="aboutTeam">Đồ án môn SE347</h2>
+    <p class="text-secondary ss-prose mb-0">SEMS là đồ án của nhóm sinh viên Trường Đại học Công nghệ Thông tin, ĐHQG-HCM. Dữ liệu sự kiện trên trang hiện là dữ liệu mẫu phục vụ demo.</p>
+  </section>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>
