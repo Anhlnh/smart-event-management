@@ -8,7 +8,7 @@ const router = express.Router();
 router.use(require('../modules/pages/pages.routes'));
 router.use(require('../modules/events/events.routes'));
 router.use(require('../modules/auth/auth.routes')); // P4.01, P4.03
-// router.use(require('../modules/tickets/tickets.routes'));    // P4.04, P4.07
+router.use(require('../modules/tickets/tickets.routes')); // P4.04, P4.07
 // router.use(require('../modules/payments/payments.routes'));  // P4.05
 // router.use(require('../modules/vod/vod.routes'));            // P3.06, P3.07
 // router.use(require('../modules/users/users.routes'));        // P4.08, P4.09
