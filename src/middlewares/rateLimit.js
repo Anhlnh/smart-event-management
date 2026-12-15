@@ -17,10 +17,22 @@ const aiLimiter = rateLimit({
 });
 
 /** Gắn vào POST /login: 5 lần mỗi 15 phút mỗi IP. */
+const LOGIN_LIMIT_MESSAGE = 'Bạn đã thử quá nhiều lần, vui lòng thử lại sau 15 phút';
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
-  message: tooMany('Bạn đã thử đăng nhập quá nhiều lần, vui lòng thử lại sau 15 phút'),
+  // Form trang (POST /login, /forgot-password) render lại form kèm thông báo; API trả JSON RATE_LIMITED.
+  handler: (req, res) => {
+    if (req.originalUrl.startsWith('/api/')) return res.status(429).json(tooMany(LOGIN_LIMIT_MESSAGE));
+    const view = req.path === '/forgot-password' ? 'forgot-password' : 'login';
+    return res.status(429).render(`pages/auth/${view}`, {
+      title: view === 'login' ? 'Đăng nhập' : 'Quên mật khẩu',
+      errors: {},
+      old: { email: req.body?.email },
+      formError: LOGIN_LIMIT_MESSAGE,
+      sent: false,
+    });
+  },
   standardHeaders: 'draft-7',
   legacyHeaders: false,
 });
