@@ -6,4 +6,11 @@ $(function () {
   $form.find('select').on('change', function () {
     $form.trigger('submit');
   });
+
+  // "Đến ngày" không được chọn sớm hơn "Từ ngày" (server vẫn kiểm tra lại).
+  const $to = $('#fTo');
+  $('#fFrom').on('change', function () {
+    $to.attr('min', this.value);
+    if (this.value && $to.val() && $to.val() < this.value) $to.val(this.value);
+  });
 });
