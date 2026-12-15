@@ -1,4 +1,5 @@
 const eventsService = require('../events/events.service');
+const pagesService = require('./pages.service');
 
 /** GET /healthz — kiểm tra server sống (dùng khi deploy). */
 function health(req, res) {
@@ -9,6 +10,22 @@ function health(req, res) {
 async function home(req, res) {
   const featured = await eventsService.listFeatured(6);
   res.render('pages/home', { title: 'Trang chủ', featured });
+}
+
+/** GET /about — giới thiệu (C26). */
+function about(req, res) {
+  res.render('pages/static/about', { title: 'Giới thiệu' });
+}
+
+/** GET /faq — câu hỏi thường gặp lấy từ kho tri thức kb_documents (C26). */
+async function faq(req, res) {
+  const items = await pagesService.listFaq();
+  res.render('pages/static/faq', { title: 'Câu hỏi thường gặp', items });
+}
+
+/** GET /policy — chính sách vé và bảo mật (C26). */
+function policy(req, res) {
+  res.render('pages/static/policy', { title: 'Chính sách vé và bảo mật' });
 }
 
 /** GET /dev/components — trang xem thử các partial dùng chung (P2.03). Chỉ mount khi NODE_ENV=development. */
@@ -65,4 +82,4 @@ async function devComponents(req, res) {
   });
 }
 
-module.exports = { health, home, devComponents };
+module.exports = { health, home, about, faq, policy, devComponents };

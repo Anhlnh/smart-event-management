@@ -233,6 +233,7 @@ h6,
 }
 .ss-prose h2 {
   font-size: var(--ss-fs-xl);
+  font-weight: 700;
   margin-top: 2rem;
   margin-bottom: 0.75rem;
 }
@@ -607,6 +608,163 @@ h6,
   background: var(--ss-danger);
 }
 
+/* 8b. Trang tĩnh, trang lỗi (P2.05) ------------------------------------ */
+.ss-tabs {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ss-border);
+  scrollbar-width: none;
+}
+.ss-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ss-tap);
+  padding-inline: 0.875rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--ss-text-muted);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    color var(--ss-dur-fast) var(--ss-ease),
+    border-color var(--ss-dur-fast) var(--ss-ease);
+}
+.ss-tab:hover {
+  color: var(--ss-primary);
+}
+.ss-tab.active {
+  color: var(--ss-primary);
+  border-bottom-color: var(--ss-primary);
+}
+.ss-feature {
+  padding: 1.5rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface);
+}
+.ss-feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-surface-soft);
+  color: var(--ss-primary);
+  font-size: 1.25rem;
+}
+.ss-checklist {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ss-checklist li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.875rem 1rem;
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface);
+}
+.ss-checklist .bi {
+  color: var(--ss-success);
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+.ss-callout {
+  position: sticky;
+  top: calc(var(--ss-header-h) + 1rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.5rem;
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-surface-soft);
+}
+.ss-accordion {
+  --bs-accordion-border-color: var(--ss-border);
+  --bs-accordion-border-radius: var(--ss-radius);
+  --bs-accordion-inner-border-radius: var(--ss-radius);
+  --bs-accordion-btn-focus-box-shadow: var(--ss-focus-ring);
+  --bs-accordion-active-bg: var(--ss-surface-soft);
+  --bs-accordion-active-color: var(--ss-primary);
+  --bs-accordion-btn-color: var(--ss-primary);
+}
+.ss-accordion .accordion-button {
+  min-height: 56px;
+  font-weight: 600;
+}
+.ss-toc {
+  position: sticky;
+  top: calc(var(--ss-header-h) + 1rem);
+  display: flex;
+  flex-direction: column;
+  border-left: 2px solid var(--ss-border);
+}
+.ss-toc a {
+  padding: 0.375rem 0 0.375rem 1rem;
+  margin-left: -2px;
+  border-left: 2px solid transparent;
+  color: var(--ss-text-muted);
+  font-size: var(--ss-fs-sm);
+  text-decoration: none;
+}
+.ss-toc a:hover {
+  color: var(--ss-primary);
+  border-left-color: var(--ss-primary);
+}
+.ss-prose ul {
+  padding-left: 1.25rem;
+}
+.ss-prose li + li {
+  margin-top: 0.375rem;
+}
+.ss-error-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - var(--ss-header-h) - 12rem);
+  padding-block: 3rem;
+}
+.ss-error-box {
+  max-width: 560px;
+  text-align: center;
+}
+.ss-error-box .ss-search {
+  max-width: 420px;
+}
+.ss-error-code {
+  margin-bottom: 0.5rem;
+  font-size: clamp(4.5rem, 3rem + 8vw, 8rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--ss-accent-soft);
+}
+.ss-error-icon {
+  width: 72px;
+  height: 72px;
+  font-size: 2rem;
+  background: var(--ss-warning-soft);
+  color: var(--ss-warning);
+}
+.ss-stack {
+  width: 100%;
+  max-height: 360px;
+  margin-top: 2rem;
+  padding: 1rem;
+  overflow: auto;
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface);
+  font-size: var(--ss-fs-xs);
+  text-align: left;
+}
+
 /* 9. Header ------------------------------------------------------------ */
 /* Nền mờ đặt ở ::before: backdrop-filter trên chính header sẽ "nhốt" offcanvas (position: fixed) vào trong header. */
 .ss-header {
@@ -907,6 +1065,7 @@ h6,
   gap: 0.5rem;
   min-height: 52px;
   padding-inline: 1.125rem;
+  border: 2px solid var(--ss-surface);
   border-radius: var(--ss-radius-pill);
   box-shadow: var(--ss-shadow-float);
 }

@@ -1,9 +1,19 @@
 <%- include('../partials/head', { title }) %>
 <%- include('../partials/header') %>
-<main id="main" class="container py-5 text-center">
-  <p class="display-4 fw-bold ss-text-primary">404</p>
-  <h1 class="h4"><%= message %></h1>
-  <a class="btn btn-primary mt-3" href="/">Về trang chủ</a>
+<main id="main" class="container ss-error-page">
+  <div class="ss-error-box" data-enter>
+    <p class="ss-error-code" aria-hidden="true">404</p>
+    <h1 class="h3 fw-bold"><%= message %></h1>
+    <p class="text-secondary mb-4">Đường dẫn có thể đã đổi, hoặc sự kiện chưa được công bố. Thử tìm lại bằng ô bên dưới.</p>
+    <form class="ss-search mx-auto mb-4" action="/search" method="get" role="search">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input class="form-control" type="search" name="q" maxlength="300" placeholder="Tìm sự kiện, diễn giả, video" aria-label="Tìm kiếm">
+    </form>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      <a class="btn btn-primary" href="/">Về trang chủ</a>
+      <a class="btn btn-outline-primary" href="/events">Xem sự kiện</a>
+    </div>
+  </div>
 </main>
 <%- include('../partials/footer') %>
 <%- include('../partials/scripts') %>
