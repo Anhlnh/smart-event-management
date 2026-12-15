@@ -15,7 +15,9 @@
     "format": "prettier --write \"{src,public,scripts,database}/**/*.{js,css,json}\" \"*.{js,json}\"",
     "check": "node scripts/check.js",
     "db:schema": "node scripts/db-run.js database/schema.sql",
-    "db:seed": "node scripts/db-run.js database/seed.sql"
+    "db:procedures": "node scripts/db-run.js database/procedures.sql",
+    "db:seed": "node scripts/db-run.js database/seed.sql",
+    "test:race": "node database/tests/race.js"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

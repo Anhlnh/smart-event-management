@@ -26,6 +26,7 @@ npm install
 cp .env.example .env            # Windows: copy .env.example .env  — rồi điền DB_*, SESSION_SECRET
 # Tạo database rỗng tên sems (MySQL Workbench hoặc: CREATE DATABASE sems CHARACTER SET utf8mb4;)
 npm run db:schema               # tạo 33 bảng
+npm run db:procedures           # 3 procedure vé (đăng ký, huỷ, check-in)
 npm run db:seed                 # dữ liệu demo tối thiểu
 npm run dev                     # http://localhost:3000
 ```
@@ -94,6 +95,8 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 | `npm run check`                         | Kiểm tra luật dự án                                       |
 | `npm run format`                        | Prettier cho file JS/CSS/JSON                             |
 | `npm run db:schema` / `npm run db:seed` | Tạo bảng / nạp seed vào DB trong `.env` (xoá dữ liệu cũ!) |
+| `npm run db:procedures`                 | Nạp lại procedure vé (chạy sau mỗi lần `db:schema`)       |
+| `npm run test:race`                     | Kiểm thử procedure vé: 100 người tranh 50 chỗ, huỷ, check-in |
 
 ## 6. Ghi chú
 
