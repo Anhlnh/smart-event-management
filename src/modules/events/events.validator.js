@@ -34,4 +34,10 @@ const searchRules = [
   ...listRules.filter((rule) => ['category', 'from', 'to', 'price'].includes(rule.builder.fields[0])),
 ];
 
-module.exports = { listRules, searchRules };
+// GET /search (trang C03, P3.03): ô tìm được để trống (hiện gợi ý), còn lại dùng chung luật với /api/search.
+const searchPageRules = [
+  query('q').optional().trim().isLength({ max: 300 }).withMessage('Nội dung tìm kiếm tối đa 300 ký tự'),
+  ...searchRules.slice(1),
+];
+
+module.exports = { listRules, searchRules, searchPageRules };

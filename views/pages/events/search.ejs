@@ -1,0 +1,127 @@
+<%# C03 — Tìm kiếm ngữ nghĩa (F08, AI01). Trang chỉ render khung; public/js/pages/events-search.js gọi GET /api/search,
+    hiện đang tải / lỗi / rỗng và vẽ thẻ từ hai <template> bên dưới (chữ chèn bằng textContent). %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<% const errorMessages = Object.values(errors); %>
+<main id="main" class="container py-4" data-search-page>
+  <div class="ss-page-head pt-2 pb-3">
+    <span class="ss-eyebrow">Tìm kiếm thông minh</span>
+    <h1>Mô tả sự kiện bạn muốn tìm</h1>
+    <p class="text-secondary mb-0">Gõ như khi hỏi bạn bè, ví dụ "workshop AI miễn phí cuối tuần" hay "buổi nói chuyện về khởi nghiệp".</p>
+  </div>
+
+  <form class="ss-search-form" method="get" action="/search" data-search-form novalidate>
+    <div class="ss-search ss-search-lg mb-3">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input class="form-control <%= errors.q ? 'is-invalid' : '' %>" type="search" name="q" value="<%= q %>" maxlength="300"
+             placeholder="Ví dụ: workshop AI miễn phí cuối tuần" aria-label="Mô tả sự kiện bạn muốn tìm" autocomplete="off">
+      <button class="btn btn-primary" type="submit">Tìm</button>
+    </div>
+    <input type="hidden" name="type" value="<%= filters.type %>" data-type-input>
+    <div class="row g-2">
+      <div class="col-6 col-md-3">
+        <label class="form-label small" for="sCategory">Danh mục</label>
+        <select class="form-select <%= errors.category ? 'is-invalid' : '' %>" id="sCategory" name="category">
+          <option value="">Tất cả</option>
+          <% categories.forEach(function (c) { %>
+            <option value="<%= c.slug %>" <%= filters.category === c.slug ? 'selected' : '' %>><%= c.name %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small" for="sPrice">Giá</label>
+        <select class="form-select <%= errors.price ? 'is-invalid' : '' %>" id="sPrice" name="price">
+          <option value="">Tất cả</option>
+          <option value="free" <%= filters.price === 'free' ? 'selected' : '' %>>Miễn phí</option>
+          <option value="paid" <%= filters.price === 'paid' ? 'selected' : '' %>>Có phí</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small" for="sFrom">Từ ngày</label>
+        <input class="form-control <%= errors.from ? 'is-invalid' : '' %>" type="date" id="sFrom" name="from" value="<%= filters.from || '' %>">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small" for="sTo">Đến ngày</label>
+        <input class="form-control <%= errors.to ? 'is-invalid' : '' %>" type="date" id="sTo" name="to" value="<%= filters.to || '' %>" min="<%= filters.from || '' %>">
+      </div>
+    </div>
+  </form>
+
+  <% if (errorMessages.length) { %>
+    <div class="alert alert-danger mt-3" role="alert">Chưa tìm được: <%= errorMessages.join('; ') %>.</div>
+  <% } %>
+
+  <nav class="ss-tabs mt-4" aria-label="Loại kết quả">
+    <a class="ss-tab <%= filters.type === 'event' ? 'active' : '' %>" href="#" data-tab="event" <%= filters.type === 'event' ? 'aria-current=page' : '' %>>
+      Sự kiện<span class="ss-tab-count" data-count="event"></span>
+    </a>
+    <a class="ss-tab <%= filters.type === 'video' ? 'active' : '' %>" href="#" data-tab="video" <%= filters.type === 'video' ? 'aria-current=page' : '' %>>
+      Video<span class="ss-tab-count" data-count="video"></span>
+    </a>
+  </nav>
+
+  <div class="ss-search-status mt-3" data-engine-note hidden>
+    <div class="alert alert-info d-flex gap-2 align-items-start mb-0" role="status">
+      <i class="bi bi-info-circle mt-1" aria-hidden="true"></i>
+      <span>Trợ lý tìm kiếm AI đang tạm nghỉ, kết quả dưới đây tìm theo từ khoá nên có thể chưa sát ý bạn.</span>
+    </div>
+  </div>
+
+  <section class="mt-3" aria-live="polite" data-results>
+    <div data-state-idle <%= q && !errorMessages.length ? 'hidden' : '' %>>
+      <%- include('../../partials/components/empty-state', { message: 'Nhập mô tả rồi bấm Tìm để xem sự kiện và video phù hợp.', icon: 'bi-search' }) %>
+    </div>
+    <div data-state-loading hidden><%- include('../../partials/components/loading', { count: 3, message: 'Đang tìm' }) %></div>
+    <div data-state-error hidden><%- include('../../partials/components/error-state', { message: 'Không tìm được lúc này. Thử lại sau ít phút nhé.', retry: true }) %></div>
+    <div class="ss-state" data-state-empty hidden role="status">
+      <span class="ss-state-icon" aria-hidden="true"><i class="bi bi-chat-square-text"></i></span>
+      <p class="fw-semibold mb-1 ss-text-primary">Chưa thấy kết quả phù hợp</p>
+      <p class="mb-0 text-secondary">Thử mô tả khác, bỏ bớt bộ lọc, hoặc hỏi trợ lý để được gợi ý.</p>
+      <button class="btn btn-primary mt-3" type="button" data-chat-open><i class="bi bi-stars me-1" aria-hidden="true"></i>Hỏi trợ lý</button>
+    </div>
+    <div class="row g-3" data-list="event" hidden></div>
+    <div class="row g-3" data-list="video" hidden></div>
+  </section>
+
+  <template data-tpl="event">
+    <div class="col-12 col-sm-6 col-lg-4">
+      <article class="card ss-card ss-event-card h-100">
+        <div class="ss-card-media">
+          <img src="/img/event-placeholder.svg" alt="" loading="lazy" width="640" height="360" data-f="cover">
+          <span class="ss-date-chip" aria-hidden="true"><span class="ss-date-chip-day" data-f="day"></span><span class="ss-date-chip-month" data-f="month"></span></span>
+        </div>
+        <div class="card-body d-flex flex-column gap-2">
+          <span class="ss-badge" data-f="category"></span>
+          <h3 class="ss-card-title mb-0"><a class="stretched-link text-reset text-decoration-none" href="#" data-f="link"></a></h3>
+          <div class="ss-card-meta"><i class="bi bi-calendar-event" aria-hidden="true"></i><span data-f="start"></span></div>
+          <div class="ss-card-meta"><i class="bi bi-geo-alt" aria-hidden="true"></i><span data-f="venue"></span></div>
+          <div class="ss-match" data-f="match"><span class="ss-match-bar"><span data-f="bar"></span></span><span data-f="matchText"></span></div>
+          <div class="ss-card-foot">
+            <span class="small text-secondary text-truncate" data-f="organizer"></span>
+            <span class="ss-price text-nowrap" data-f="price"></span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </template>
+
+  <template data-tpl="video">
+    <div class="col-12 col-sm-6 col-lg-4">
+      <article class="card ss-card ss-video-card h-100">
+        <div class="ss-card-media">
+          <img src="/img/video-placeholder.svg" alt="" loading="lazy" width="640" height="360" data-f="thumb">
+          <span class="ss-play" aria-hidden="true"><i class="bi bi-play-fill" data-f="playIcon"></i></span>
+          <span class="ss-card-overlay" data-f="duration"></span>
+        </div>
+        <div class="card-body d-flex flex-column gap-2">
+          <h3 class="ss-card-title mb-0"><a class="stretched-link text-reset text-decoration-none" href="#" data-f="link"></a></h3>
+          <div class="ss-card-meta"><i class="bi bi-calendar3" aria-hidden="true"></i><span class="text-truncate" data-f="event"></span></div>
+          <div class="ss-match" data-f="match"><span class="ss-match-bar"><span data-f="bar"></span></span><span data-f="matchText"></span></div>
+          <div class="mt-auto pt-1"><span class="ss-badge" data-f="access"></span></div>
+        </div>
+      </article>
+    </div>
+  </template>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/events-search.js'] }) %>
