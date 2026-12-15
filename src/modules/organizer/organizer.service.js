@@ -8,6 +8,7 @@ const notify = require('../../services/notify');
 const { slugify } = require('../users/users.service');
 const { scheduleReindex } = require('../events/events.search');
 const indexer = require('../../ai/rag/indexer');
+const mailer = require('../../services/mailer');
 
 /** Sự kiện thuộc ban tổ chức này, hoặc NOT_FOUND (không tiết lộ sự kiện của BTC khác). */
 async function getOwnEvent(organizerId, eventId) {
@@ -856,7 +857,172 @@ async function listFeedback(organizerId, eventId, sentiment, paging) {
   };
 }
 
+// ---- P5.13: email thông báo (F27, O07), đơn hàng (F32, O13), hồ sơ BTC (F33, O14) ----
+
+const MAIL_BATCH = 20;
+const MAIL_PAUSE_MS = 1000;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function getAnnouncementInfo(organizerId, eventId) {
+  const event = await getOwnEvent(organizerId, eventId);
+  const [ticketTypes, counts] = await Promise.all([
+    db.query(
+      `SELECT tt.id, tt.name, COUNT(DISTINCT t.user_id) AS recipients
+         FROM ticket_types tt LEFT JOIN tickets t ON t.ticket_type_id = tt.id AND t.status = 'valid'
+        WHERE tt.event_id = ? GROUP BY tt.id, tt.name ORDER BY tt.price, tt.id`,
+      [eventId],
+    ),
+    db.one(
+      `SELECT COUNT(DISTINCT t.user_id) AS all_n,
+              COUNT(DISTINCT CASE WHEN c.id IS NULL THEN t.user_id END) AS not_checked
+         FROM tickets t LEFT JOIN checkins c ON c.ticket_id = t.id
+        WHERE t.event_id = ? AND t.status = 'valid'`,
+      [eventId],
+    ),
+  ]);
+  return {
+    event,
+    ticketTypes: ticketTypes.map((t) => ({ ...t, recipients: Number(t.recipients) })),
+    counts: { all: Number(counts.all_n), not_checked_in: Number(counts.not_checked) },
+  };
+}
+
+/** Người nhận theo nhóm: all | not_checked_in | ticket_type (mỗi người một thư dù có nhiều vé). */
+async function announcementRecipients(eventId, { audience, ticket_type_id }) {
+  return db.query(
+    `SELECT DISTINCT u.id, u.full_name, u.email
+       FROM tickets t
+       JOIN users u ON u.id = t.user_id
+       LEFT JOIN checkins c ON c.ticket_id = t.id
+      WHERE t.event_id = ? AND t.status = 'valid' AND u.is_locked = 0
+        AND (? <> 'not_checked_in' OR c.id IS NULL)
+        AND (? <> 'ticket_type' OR t.ticket_type_id = ?)`,
+    [eventId, audience, audience, ticket_type_id || 0],
+  );
+}
+
+/** POST /api/organizer/events/:id/announcements → { queued }. Gửi theo lô 20 thư/giây chạy nền + thông báo trong web. */
+async function sendAnnouncement(organizerId, eventId, data) {
+  const event = await getOwnEvent(organizerId, eventId);
+  if (data.audience === 'ticket_type') {
+    const tt = await db.one('SELECT id FROM ticket_types WHERE id = ? AND event_id = ?', [
+      data.ticket_type_id,
+      eventId,
+    ]);
+    if (!tt) throw fieldErr([{ field: 'ticket_type_id', message: 'Loại vé không thuộc sự kiện' }]);
+  }
+  const [recipients, ev, org] = await Promise.all([
+    announcementRecipients(eventId, data),
+    db.one('SELECT slug FROM events WHERE id = ?', [eventId]),
+    db.one('SELECT name FROM organizer_profiles WHERE id = ?', [organizerId]),
+  ]);
+  if (!recipients.length) throw new AppError('CONFLICT', 'Không có người nhận nào trong nhóm đã chọn', 409);
+
+  const lines = data.body
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  await notify.sendMany(
+    recipients.map((r) => r.id),
+    { type: 'announcement', title: data.subject, body: lines.join(' ').slice(0, 500), link: `/events/${ev.slug}` },
+  );
+  setImmediate(async () => {
+    for (let i = 0; i < recipients.length; i += MAIL_BATCH) {
+      const batch = recipients.slice(i, i + MAIL_BATCH);
+      await Promise.all(
+        batch.map((r) =>
+          mailer
+            .sendMail({
+              to: r.email,
+              subject: data.subject,
+              template: 'announcement',
+              data: { name: r.full_name, organizerName: org.name, eventTitle: event.title, eventSlug: ev.slug, lines },
+            })
+            .catch((err) => console.error(`[announcement] gửi ${r.email} lỗi:`, err.message)),
+        ),
+      );
+      if (i + MAIL_BATCH < recipients.length) await wait(MAIL_PAUSE_MS);
+    }
+  });
+  return { queued: recipients.length };
+}
+
+/** O13: đơn hàng các sự kiện của BTC, lọc sự kiện + trạng thái; tổng doanh thu (đơn paid) theo sự kiện. */
+async function listOrders(organizerId, { event_id, status }, paging) {
+  const ev = event_id || 0;
+  const st = status || '';
+  const where = `e.organizer_id = ? AND (? = 0 OR o.event_id = ?) AND (? = '' OR o.status = ?)`;
+  const params = [organizerId, ev, ev, st, st];
+  const [items, totalRow, revenue, events] = await Promise.all([
+    db.query(
+      'SELECT o.id, o.order_code, o.total_amount, o.status, o.source, o.created_at, o.paid_at, ' +
+        'e.title AS event_title, u.full_name, u.email, ' +
+        '(SELECT SUM(oi.quantity) FROM order_items oi WHERE oi.order_id = o.id) AS quantity ' +
+        'FROM orders o JOIN events e ON e.id = o.event_id JOIN users u ON u.id = o.user_id WHERE ' +
+        where +
+        ' ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?',
+      [...params, paging.limit, paging.offset],
+    ),
+    db.one('SELECT COUNT(*) AS n FROM orders o JOIN events e ON e.id = o.event_id WHERE ' + where, params),
+    db.query(
+      `SELECT e.id, e.title, COUNT(o.id) AS paid_orders, COALESCE(SUM(o.total_amount), 0) AS revenue
+         FROM events e LEFT JOIN orders o ON o.event_id = e.id AND o.status = 'paid'
+        WHERE e.organizer_id = ? AND e.status <> 'draft'
+        GROUP BY e.id, e.title HAVING revenue > 0 OR paid_orders > 0
+        ORDER BY revenue DESC, e.id DESC`,
+      [organizerId],
+    ),
+    db.query('SELECT id, title FROM events WHERE organizer_id = ? ORDER BY start_at DESC', [organizerId]),
+  ]);
+  return {
+    items: items.map((o) => ({ ...o, quantity: Number(o.quantity || 0) })),
+    revenue: revenue.map((r) => ({ ...r, paid_orders: Number(r.paid_orders), revenue: Number(r.revenue) })),
+    revenueTotal: revenue.reduce((a, r) => a + Number(r.revenue), 0),
+    events,
+    meta: buildMeta(paging, Number(totalRow.n)),
+  };
+}
+
+async function getProfile(organizerId) {
+  return db.one(
+    `SELECT id, name, slug, description, logo_url, contact_name, contact_email, contact_phone
+       FROM organizer_profiles WHERE id = ?`,
+    [organizerId],
+  );
+}
+
+/** O14: sửa hồ sơ đã duyệt (không đổi slug để link công khai giữ nguyên, không phải duyệt lại). */
+async function updateProfile(organizerId, input) {
+  await db.query(
+    `UPDATE organizer_profiles SET name = ?, description = ?, contact_name = ?, contact_email = ?, contact_phone = ?
+      WHERE id = ?`,
+    [
+      input.name.trim(),
+      input.description ? input.description.trim() : null,
+      input.contact_name.trim(),
+      input.contact_email.trim().toLowerCase(),
+      input.contact_phone ? input.contact_phone.trim() : null,
+      organizerId,
+    ],
+  );
+  scheduleReindex();
+  return getProfile(organizerId);
+}
+
+async function updateLogo(organizerId, file) {
+  if (!file) throw fieldErr([{ field: 'logo', message: 'Chọn một ảnh để tải lên' }]);
+  const { url } = await upload.uploadImage(file.buffer, { folder: 'organizers' });
+  await db.query('UPDATE organizer_profiles SET logo_url = ? WHERE id = ?', [url, organizerId]);
+  return { logo_url: url };
+}
+
 module.exports = {
+  getAnnouncementInfo,
+  sendAnnouncement,
+  listOrders,
+  getProfile,
+  updateProfile,
+  updateLogo,
   listFeedback,
   getStats,
   listDocuments,

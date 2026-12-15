@@ -1,0 +1,64 @@
+<%# O14 — Hồ sơ ban tổ chức (F33, P5.13). Form POST /organizer/profile (render lại khi lỗi); logo qua POST /api/organizer/profile/logo.
+    Hiện trên trang công khai /organizers/:slug (F10); slug giữ nguyên khi đổi tên. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const err = function (f) { return errors[f] ? 'is-invalid' : ''; };
+%>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'profile' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <div>
+          <span class="ss-eyebrow">Khu ban tổ chức</span>
+          <h1>Hồ sơ ban tổ chức</h1>
+        </div>
+        <a class="btn btn-outline-secondary" href="/organizers/<%= profile.slug %>"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Xem trang công khai</a>
+      </div>
+      <div class="ss-panel mb-3 ss-cover-edit">
+        <img class="ss-speaker-avatar" id="logoPreview" src="<%= profile.logo_url || '/img/event-placeholder.svg' %>" alt="Logo <%= profile.name %>" width="64" height="64">
+        <div>
+          <label class="btn btn-outline-primary btn-sm" for="logoInput"><i class="bi bi-image me-1" aria-hidden="true"></i>Đổi logo</label>
+          <input class="visually-hidden" id="logoInput" type="file" accept="image/jpeg,image/png,image/webp" data-logo-upload>
+          <p class="small text-secondary mb-0 mt-1">JPG, PNG hoặc WebP, ≤ 2 MB.</p>
+        </div>
+      </div>
+      <form class="ss-panel" method="post" action="/organizer/profile" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="pName">Tên ban tổ chức</label>
+            <input class="form-control <%= err('name') %>" id="pName" name="name" maxlength="150" required value="<%= old.name %>">
+            <div class="invalid-feedback"><%= errors.name %></div>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="pDesc">Giới thiệu</label>
+            <textarea class="form-control <%= err('description') %>" id="pDesc" name="description" rows="5" maxlength="5000"><%= old.description || '' %></textarea>
+            <div class="invalid-feedback"><%= errors.description %></div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="pCn">Người liên hệ</label>
+            <input class="form-control <%= err('contact_name') %>" id="pCn" name="contact_name" maxlength="100" required value="<%= old.contact_name %>">
+            <div class="invalid-feedback"><%= errors.contact_name %></div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="pCe">Email liên hệ</label>
+            <input class="form-control <%= err('contact_email') %>" id="pCe" name="contact_email" type="email" maxlength="191" required value="<%= old.contact_email %>">
+            <div class="invalid-feedback"><%= errors.contact_email %></div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="pCp">Điện thoại</label>
+            <input class="form-control <%= err('contact_phone') %>" id="pCp" name="contact_phone" maxlength="20" value="<%= old.contact_phone || '' %>">
+            <div class="invalid-feedback"><%= errors.contact_phone %></div>
+          </div>
+        </div>
+        <div class="d-flex justify-content-end mt-3">
+          <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1" aria-hidden="true"></i>Lưu hồ sơ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-profile.js'] }) %>

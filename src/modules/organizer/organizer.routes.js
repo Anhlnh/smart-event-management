@@ -12,6 +12,8 @@ const {
   createVideoRules,
   updateVideoRules,
   feedbackRules,
+  announcementRules,
+  profileRules,
 } = require('./organizer.validator');
 const { imageUpload, documentUpload } = require('../../services/upload');
 const validate = require('../../middlewares/validate');
@@ -24,6 +26,9 @@ const organizerOnly = requireRole('organizer');
 router.get('/organizer', organizerOnly, controller.dashboard);
 router.get('/organizer/events', organizerOnly, listEventsRules, validate, controller.myEvents);
 router.get('/organizer/stats', organizerOnly, controller.statsPage);
+router.get('/organizer/orders', organizerOnly, controller.ordersPage);
+router.get('/organizer/profile', organizerOnly, controller.profilePage);
+router.post('/organizer/profile', organizerOnly, profileRules, validate, controller.profileSubmit);
 router.get('/organizer/events/new', organizerOnly, controller.newEventPage);
 router.get('/organizer/events/:id/edit', organizerOnly, idParam, validate, controller.editEventPage);
 router.get('/organizer/events/:id/speakers', organizerOnly, idParam, validate, controller.speakersPage);
@@ -32,8 +37,17 @@ router.get('/organizer/events/:id/checkin', organizerOnly, idParam, validate, co
 router.get('/organizer/events/:id/videos', organizerOnly, idParam, validate, controller.videosPage);
 router.get('/organizer/events/:id/documents', organizerOnly, idParam, validate, controller.documentsPage);
 router.get('/organizer/events/:id/feedback', organizerOnly, idParam, validate, controller.feedbackPage);
+router.get('/organizer/events/:id/announcements', organizerOnly, idParam, validate, controller.announcementsPage);
 
 // API
+router.post(
+  '/api/organizer/events/:id/announcements',
+  organizerOnly,
+  announcementRules,
+  validate,
+  controller.announcementApi,
+);
+router.post('/api/organizer/profile/logo', organizerOnly, imageUpload('logo'), controller.logoApi);
 router.get('/api/organizer/events/:id/feedback', organizerOnly, feedbackRules, validate, controller.feedbackApi);
 router.get('/api/organizer/events/:id/documents', organizerOnly, idParam, validate, controller.listDocumentsApi);
 router.post(
