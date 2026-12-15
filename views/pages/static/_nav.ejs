@@ -1,0 +1,6 @@
+<%# Thanh chuyển giữa ba trang tĩnh C26. Tham số: active = about | faq | policy %>
+<nav class="ss-tabs mb-4" aria-label="Trang thông tin">
+  <a class="ss-tab <%= active === 'about' ? 'active' : '' %>" href="/about" <% if (active === 'about') { %>aria-current="page"<% } %>>Giới thiệu</a>
+  <a class="ss-tab <%= active === 'faq' ? 'active' : '' %>" href="/faq" <% if (active === 'faq') { %>aria-current="page"<% } %>>Câu hỏi thường gặp</a>
+  <a class="ss-tab <%= active === 'policy' ? 'active' : '' %>" href="/policy" <% if (active === 'policy') { %>aria-current="page"<% } %>>Chính sách</a>
+</nav>
