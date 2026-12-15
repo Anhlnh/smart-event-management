@@ -1,6 +1,24 @@
 // Controller khu ban tổ chức: organizer_id luôn lấy từ session.
 const organizerService = require('./organizer.service');
+const dayjs = require('dayjs');
 const { getPaging } = require('../../utils/pagination');
+
+/** Giờ dạng ô datetime-local (YYYY-MM-DDTHH:mm, giờ Việt Nam như DB). */
+const dtl = (v) => (v ? dayjs(v).format('YYYY-MM-DDTHH:mm') : '');
+
+/** Dữ liệu form: đổi DATETIME sang chuỗi datetime-local để view và JS dùng thẳng. */
+function toForm(editor) {
+  return {
+    event: { ...editor.event, start_at: dtl(editor.event.start_at), end_at: dtl(editor.event.end_at) },
+    sessions: editor.sessions.map((s) => ({ ...s, start_at: dtl(s.start_at), end_at: dtl(s.end_at) })),
+    tickets: editor.tickets.map((t) => ({
+      ...t,
+      sale_start_at: dtl(t.sale_start_at),
+      sale_end_at: dtl(t.sale_end_at),
+    })),
+    speakers: editor.speakers,
+  };
+}
 
 /** POST /api/organizer/uploads/video-signature */
 async function videoSignature(req, res) {
@@ -33,4 +51,45 @@ async function submitEvent(req, res) {
   res.ok(await organizerService.submitEvent(req.session.user.organizer_id, req.params.id));
 }
 
-module.exports = { videoSignature, dashboard, myEvents, submitEvent };
+/** GET /organizer/events/new — O03 bước 1 (P5.03) */
+async function newEventPage(req, res) {
+  const options = await organizerService.getFormOptions();
+  res.render('pages/organizer/event-form', { title: 'Tạo sự kiện', editor: null, step: 'info', ...options });
+}
+
+/** GET /organizer/events/:id/edit?step= — O03 form 4 bước (P5.03) */
+async function editEventPage(req, res) {
+  const [options, editor] = await Promise.all([
+    organizerService.getFormOptions(),
+    organizerService.getEditor(req.session.user.organizer_id, req.params.id).then(toForm),
+  ]);
+  const step = ['info', 'sessions', 'speakers', 'tickets'].includes(req.query.step) ? req.query.step : 'info';
+  res.render('pages/organizer/event-form', { title: `Sửa: ${editor.event.title}`, editor, step, ...options });
+}
+
+/** POST /api/organizer/events — tạo nháp (bước 1) */
+async function createEvent(req, res) {
+  res.created(toForm(await organizerService.createEvent(req.session.user.organizer_id, req.body)));
+}
+
+/** PUT /api/organizer/events/:id — lưu một bước */
+async function updateEvent(req, res) {
+  res.ok(toForm(await organizerService.updateEvent(req.session.user.organizer_id, req.params.id, req.body)));
+}
+
+/** POST /api/organizer/events/:id/cover (multipart "cover") */
+async function updateCover(req, res) {
+  res.ok(await organizerService.updateCover(req.session.user.organizer_id, req.params.id, req.file));
+}
+
+module.exports = {
+  videoSignature,
+  dashboard,
+  myEvents,
+  submitEvent,
+  newEventPage,
+  editEventPage,
+  createEvent,
+  updateEvent,
+  updateCover,
+};

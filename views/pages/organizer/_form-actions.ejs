@@ -1,0 +1,6 @@
+<%# Nút cuối mỗi bước của form sự kiện (P5.03). %>
+<div class="d-flex flex-wrap gap-2 justify-content-end border-top pt-3 mt-4">
+  <% if (editor) { %><a class="btn btn-outline-secondary me-auto" href="/organizer/events">Về danh sách</a><% } %>
+  <button class="btn btn-outline-primary" type="submit" data-then="stay"><i class="bi bi-save me-1" aria-hidden="true"></i><%= editor ? 'Lưu nháp' : 'Tạo bản nháp' %></button>
+  <% if (nextStep) { %><button class="btn btn-primary" type="submit" data-then="next">Lưu và sang bước tiếp<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button><% } %>
+</div>
