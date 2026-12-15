@@ -64,4 +64,18 @@ async function detailPage(req, res) {
   res.render('pages/events/detail', { title: detail.event.title, ...detail });
 }
 
-module.exports = { listPage, listApi, searchApi, searchPage, detailPage };
+/** GET /speakers/:id — trang diễn giả C05 (P3.05). */
+async function speakerPage(req, res) {
+  if (req.validationErrors) throw AppError.notFound('Không tìm thấy diễn giả');
+  const data = await eventsService.getSpeaker(req.params.id, req.session.user || null);
+  res.render('pages/events/speaker', { title: data.speaker.full_name, ...data });
+}
+
+/** GET /organizers/:slug — trang ban tổ chức C06 (P3.05). */
+async function organizerPage(req, res) {
+  if (req.validationErrors) throw AppError.notFound('Không tìm thấy ban tổ chức');
+  const data = await eventsService.getOrganizer(req.params.slug, req.session.user || null);
+  res.render('pages/events/organizer', { title: data.organizer.name, ...data });
+}
+
+module.exports = { listPage, listApi, searchApi, searchPage, detailPage, speakerPage, organizerPage };

@@ -43,4 +43,7 @@ const searchPageRules = [
 // GET /events/:slug (C04, P3.04). Slug sai định dạng → trang 404.
 const slugRules = [param('slug').isSlug().withMessage('Đường dẫn sự kiện không hợp lệ')];
 
-module.exports = { listRules, searchRules, searchPageRules, slugRules };
+// GET /speakers/:id, GET /organizers/:slug (C05, C06, P3.05). Sai định dạng → trang 404.
+const speakerIdRules = [param('id').isInt({ min: 1 }).withMessage('Mã diễn giả không hợp lệ').toInt()];
+
+module.exports = { listRules, searchRules, searchPageRules, slugRules, speakerIdRules };
