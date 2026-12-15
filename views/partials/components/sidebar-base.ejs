@@ -1,0 +1,26 @@
+<%# Khung sidebar dùng chung cho khu ban tổ chức và quản trị. Không include trực tiếp: dùng sidebar-organizer / sidebar-admin.
+    Tham số: id, title, items [{ key, href, label, icon } | { heading }], active (key đang mở).
+    Từ 992 px là cột trái cố định 240 px; dưới 992 px ẩn thành offcanvas, mở bằng nút "Menu" phía trên nội dung. %>
+<button class="btn btn-outline-secondary d-lg-none mb-3" type="button" data-bs-toggle="offcanvas" data-bs-target="#<%= id %>" aria-controls="<%= id %>">
+  <i class="bi bi-layout-sidebar me-2" aria-hidden="true"></i>Menu <%= title.toLowerCase() %>
+</button>
+<aside class="ss-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="<%= id %>" aria-labelledby="<%= id %>Label">
+  <div class="offcanvas-header border-bottom">
+    <span class="offcanvas-title fw-semibold" id="<%= id %>Label"><%= title %></span>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#<%= id %>" aria-label="Đóng menu"></button>
+  </div>
+  <div class="offcanvas-body">
+    <nav class="ss-sidebar-nav w-100" aria-label="<%= title %>">
+      <span class="ss-sidebar-title d-none d-lg-block"><%= title %></span>
+      <% items.forEach(function (it) { %>
+        <% if (it.heading) { %>
+          <span class="ss-sidebar-heading"><%= it.heading %></span>
+        <% } else { %>
+          <a class="ss-sidebar-link <%= it.key === active ? 'active' : '' %>" href="<%= it.href %>" <% if (it.key === active) { %>aria-current="page"<% } %>>
+            <i class="bi <%= it.icon %>" aria-hidden="true"></i><span><%= it.label %></span>
+          </a>
+        <% } %>
+      <% }) %>
+    </nav>
+  </div>
+</aside>
