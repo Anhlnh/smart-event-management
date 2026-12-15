@@ -19,7 +19,11 @@
     "db:seed": "node scripts/db-run.js database/seed.sql",
     "test:race": "node database/tests/race.js",
     "test:rag": "node database/tests/rag-indexer.js",
-    "ai:sentiment": "node scripts/label-sentiment.js"
+    "ai:sentiment": "node scripts/label-sentiment.js",
+    "test:auth": "node database/tests/auth-flow.js",
+    "test:upload": "node database/tests/upload.js",
+    "test:sockets": "node database/tests/sockets.js",
+    "test": "npm run test:race && npm run test:auth && npm run test:upload && npm run test:sockets && npm run test:rag"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
