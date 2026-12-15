@@ -1,0 +1,54 @@
+<%# O12 — Phản hồi và cảm xúc (F31, AI05, P5.12). Lọc theo nhãn cảm xúc trên URL; số đếm từng nhãn; badge cảm xúc + độ tin cậy. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const lab = { positive: { label: 'Tích cực', badge: 'ss-badge-success', icon: 'bi-emoji-smile' }, neutral: { label: 'Trung lập', badge: '', icon: 'bi-emoji-neutral' }, negative: { label: 'Tiêu cực', badge: 'ss-badge-danger', icon: 'bi-emoji-frown' } };
+  const all = meta.counts.positive + meta.counts.neutral + meta.counts.negative;
+  const tabs = [{ key: '', label: 'Tất cả', n: null }].concat(['positive', 'neutral', 'negative'].map(function (k) { return { key: k, label: lab[k].label, n: meta.counts[k] }; }));
+%>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'stats' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow"><a class="text-reset" href="/organizer/stats?event_id=<%= event.id %>"><%= event.title %></a></span>
+        <h1>Phản hồi</h1>
+        <p class="text-secondary mb-0">Nhãn cảm xúc do mô hình AI05 gán; khi dịch vụ AI tắt, nhãn được suy ra từ số sao.</p>
+      </div>
+
+      <nav class="ss-tabs mb-3" aria-label="Lọc theo cảm xúc">
+        <% tabs.forEach(function (t) { %>
+          <a class="ss-tab <%= sentiment === t.key ? 'active' : '' %>" href="?<%= t.key ? 'sentiment=' + t.key : '' %>" <% if (sentiment === t.key) { %>aria-current="page"<% } %>>
+            <%= t.label %> <span class="text-secondary">(<%= t.n === null ? all : t.n %>)</span>
+          </a>
+        <% }) %>
+      </nav>
+
+      <% if (items.length === 0) { %>
+        <%- include('../../partials/components/empty-state', { message: sentiment ? 'Không có phản hồi nào với nhãn này.' : 'Sự kiện chưa có phản hồi nào.', icon: 'bi-chat-left-text' }) %>
+      <% } else { %>
+        <ul class="list-unstyled mb-3">
+          <% items.forEach(function (f) { const l = f.sentiment ? lab[f.sentiment] : null; %>
+            <li class="ss-panel mb-2">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="fw-semibold"><%= f.user_name %></span>
+                <span class="text-warning" aria-label="<%= f.rating %> trên 5 sao"><% for (let i = 1; i <= 5; i++) { %><i class="bi <%= i <= f.rating ? 'bi-star-fill' : 'bi-star' %>" aria-hidden="true"></i><% } %></span>
+                <% if (l) { %>
+                  <span class="ss-badge <%= l.badge %>"><i class="bi <%= l.icon %>" aria-hidden="true"></i><%= l.label %><% if (f.sentiment_score !== null && f.sentiment_model !== 'rating') { %> · <%= Math.round(f.sentiment_score * 100) %>%<% } %></span>
+                  <% if (f.sentiment_model === 'rating') { %><span class="small text-secondary">(theo số sao)</span><% } %>
+                <% } else { %>
+                  <span class="ss-badge ss-badge-dark">Chưa phân tích</span>
+                <% } %>
+                <span class="small text-secondary ms-auto"><%= fmtDateTime(f.created_at) %></span>
+              </div>
+              <p class="mb-0"><%= f.comment || '(Không có nhận xét)' %></p>
+            </li>
+          <% }) %>
+        </ul>
+        <%- include('../../partials/components/pagination', { meta, query: { sentiment } }) %>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>

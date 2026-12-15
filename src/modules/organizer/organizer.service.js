@@ -824,7 +824,40 @@ async function getStats(organizerId, eventId) {
   };
 }
 
+// ---- P5.12 (F31, O12, AI05): phản hồi lọc theo cảm xúc ----
+
+/** Danh sách phản hồi + số đếm từng nhãn (counts tính trên cả sự kiện, không theo bộ lọc). */
+async function listFeedback(organizerId, eventId, sentiment, paging) {
+  const event = await getOwnEvent(organizerId, eventId);
+  const s = sentiment || '';
+  const [items, totalRow, countRows] = await Promise.all([
+    db.query(
+      `SELECT f.id, f.event_id, f.rating, f.comment, f.sentiment, f.sentiment_score, f.sentiment_model, f.created_at,
+              u.full_name AS user_name
+         FROM feedbacks f JOIN users u ON u.id = f.user_id
+        WHERE f.event_id = ? AND (? = '' OR f.sentiment = ?)
+        ORDER BY f.created_at DESC, f.id DESC LIMIT ? OFFSET ?`,
+      [eventId, s, s, paging.limit, paging.offset],
+    ),
+    db.one("SELECT COUNT(*) AS n FROM feedbacks WHERE event_id = ? AND (? = '' OR sentiment = ?)", [eventId, s, s]),
+    db.query(
+      'SELECT sentiment, COUNT(*) AS n FROM feedbacks WHERE event_id = ? AND sentiment IS NOT NULL GROUP BY sentiment',
+      [eventId],
+    ),
+  ]);
+  const counts = { positive: 0, neutral: 0, negative: 0 };
+  countRows.forEach((r) => {
+    counts[r.sentiment] = Number(r.n);
+  });
+  return {
+    event,
+    items: items.map((f) => ({ ...f, sentiment_score: f.sentiment_score === null ? null : Number(f.sentiment_score) })),
+    meta: { ...buildMeta(paging, Number(totalRow.n)), counts },
+  };
+}
+
 module.exports = {
+  listFeedback,
   getStats,
   listDocuments,
   uploadDocument,
