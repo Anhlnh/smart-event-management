@@ -40,4 +40,20 @@ async function searchApi(req, res) {
   res.ok(result);
 }
 
-module.exports = { listPage, listApi, searchApi };
+/**
+ * GET /search — trang C03 (P3.03). Chỉ render khung + bộ lọc; JS trang gọi /api/search để có trạng thái đang tải,
+ * vì tìm kiếm ngữ nghĩa có thể mất ~1–2 giây.
+ */
+async function searchPage(req, res) {
+  const { q = '', type, category, price, from, to } = req.query;
+  const categories = await eventsService.listCategories();
+  res.render('pages/events/search', {
+    title: q ? `Tìm: ${q}` : 'Tìm kiếm',
+    q,
+    filters: { type: type === 'video' ? 'video' : 'event', category, price, from, to },
+    categories,
+    errors: req.validationErrors || {},
+  });
+}
+
+module.exports = { listPage, listApi, searchApi, searchPage };
