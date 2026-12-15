@@ -100,6 +100,8 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 | `npm run test:race`                     | Kiểm thử procedure vé: 100 người tranh 50 chỗ, huỷ, check-in |
 | `npm run test:rag`                      | Kiểm thử lập chỉ mục tài liệu AI03 (PDF/DOCX mẫu)            |
 | `npm run test:auth`                     | Kiểm thử đăng ký, đăng nhập, khoá tạm, quên mật khẩu         |
+| `npm run test:upload`, `test:sockets`   | Kiểm thử upload/chữ ký Cloudinary, Socket.IO + thông báo + job |
+| `npm test`                              | Chạy tất cả kiểm thử (cần MySQL đã nạp schema, procedure, seed) |
 
 ## 6. Ghi chú
 
