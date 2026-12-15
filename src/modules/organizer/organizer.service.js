@@ -3,6 +3,7 @@ const db = require('../../config/db');
 const AppError = require('../../utils/AppError');
 const dayjs = require('dayjs');
 const upload = require('../../services/upload');
+const { buildMeta } = require('../../utils/pagination');
 
 /** Sự kiện thuộc ban tổ chức này, hoặc NOT_FOUND (không tiết lộ sự kiện của BTC khác). */
 async function getOwnEvent(organizerId, eventId) {
@@ -77,4 +78,64 @@ async function getDashboard(organizerId) {
   };
 }
 
-module.exports = { getOwnEvent, videoUploadSignature, getDashboard };
+/** P5.02 (O02): sự kiện của BTC, lọc trạng thái + tìm theo tên, mới nhất trước. */
+async function listMyEvents(organizerId, { status, q }, paging) {
+  // SQL cố định: bộ lọc rỗng thì điều kiện tự bỏ qua (không ghép chuỗi vào SQL)
+  const params = [organizerId, status || '', status || '', q || '', `%${q || ''}%`];
+  const [rows, totalRow] = await Promise.all([
+    db.query(
+      `SELECT e.id, e.title, e.slug, e.status, e.reject_reason, e.start_at, e.end_at, e.cover_url, e.updated_at,
+              (SELECT COUNT(*) FROM ticket_types tt WHERE tt.event_id = e.id) AS ticket_type_count,
+              (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status = 'valid') AS tickets_valid
+         FROM events e
+        WHERE e.organizer_id = ? AND (? = '' OR e.status = ?) AND (? = '' OR e.title LIKE ?)
+        ORDER BY e.updated_at DESC, e.id DESC
+        LIMIT ? OFFSET ?`,
+      [...params, paging.limit, paging.offset],
+    ),
+    db.one(
+      `SELECT COUNT(*) AS n FROM events e
+        WHERE e.organizer_id = ? AND (? = '' OR e.status = ?) AND (? = '' OR e.title LIKE ?)`,
+      params,
+    ),
+  ]);
+  const items = rows.map((e) => ({
+    ...e,
+    ticket_type_count: Number(e.ticket_type_count),
+    tickets_valid: Number(e.tickets_valid),
+    can_submit: ['draft', 'rejected'].includes(e.status),
+  }));
+  return { items, meta: buildMeta(paging, Number(totalRow.n)) };
+}
+
+/** P5.02: gửi duyệt draft/rejected → pending. Kiểm tra đủ thông tin tối thiểu trước khi gửi. */
+async function submitEvent(organizerId, eventId) {
+  const ev = await db.one(
+    `SELECT e.id, e.status, e.start_at, e.end_at, e.description,
+            (SELECT COUNT(*) FROM ticket_types tt WHERE tt.event_id = e.id) AS ticket_type_count
+       FROM events e WHERE e.id = ? AND e.organizer_id = ?`,
+    [eventId, organizerId],
+  );
+  if (!ev) throw AppError.notFound('Không tìm thấy sự kiện');
+  if (!['draft', 'rejected'].includes(ev.status)) {
+    throw new AppError('CONFLICT', 'Chỉ gửi duyệt được sự kiện nháp hoặc bị từ chối', 409);
+  }
+  const details = [];
+  if (!ev.description || !ev.description.trim()) details.push({ field: 'description', message: 'Chưa có mô tả' });
+  if (dayjs(ev.start_at).isBefore(dayjs())) details.push({ field: 'start_at', message: 'Thời gian bắt đầu đã qua' });
+  if (!dayjs(ev.end_at).isAfter(dayjs(ev.start_at))) {
+    details.push({ field: 'end_at', message: 'Thời gian kết thúc phải sau thời gian bắt đầu' });
+  }
+  if (Number(ev.ticket_type_count) === 0) details.push({ field: 'tickets', message: 'Chưa có loại vé nào' });
+  if (details.length) throw new AppError('VALIDATION_ERROR', 'Sự kiện chưa đủ thông tin để gửi duyệt', 400, details);
+
+  const result = await db.query(
+    `UPDATE events SET status = 'pending', reject_reason = NULL
+      WHERE id = ? AND organizer_id = ? AND status IN ('draft', 'rejected')`,
+    [eventId, organizerId],
+  );
+  if (!result.affectedRows) throw new AppError('CONFLICT', 'Trạng thái sự kiện vừa thay đổi, hãy tải lại trang', 409);
+  return { status: 'pending' };
+}
+
+module.exports = { getOwnEvent, videoUploadSignature, getDashboard, listMyEvents, submitEvent, STATUS_KEYS };
