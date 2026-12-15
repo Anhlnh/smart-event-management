@@ -138,7 +138,23 @@ const createVideoApi = async (req, res) =>
 const updateVideoApi = async (req, res) =>
   res.ok(await organizerService.updateVideo(orgId(req), req.params.id, req.body));
 
+/** GET /organizer/events/:id/documents — O09 (P5.09) */
+async function documentsPage(req, res) {
+  const data = await organizerService.listDocuments(orgId(req), req.params.id);
+  res.render('pages/organizer/documents', { title: `Tài liệu: ${data.event.title}`, ...data });
+}
+/** GET /api/organizer/events/:id/documents — trạng thái để trang tự làm mới */
+const listDocumentsApi = async (req, res) =>
+  res.ok((await organizerService.listDocuments(orgId(req), req.params.id)).documents);
+const uploadDocumentApi = async (req, res) =>
+  res.created(await organizerService.uploadDocument(orgId(req), req.session.user.id, req.params.id, req.file));
+const deleteDocumentApi = async (req, res) => res.ok(await organizerService.deleteDocument(orgId(req), req.params.id));
+
 module.exports = {
+  documentsPage,
+  listDocumentsApi,
+  uploadDocumentApi,
+  deleteDocumentApi,
   videosPage,
   createVideoApi,
   updateVideoApi,
