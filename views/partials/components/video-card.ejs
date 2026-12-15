@@ -2,7 +2,7 @@
     video là VideoCard trong docs/API_CONTRACT.md mục 7: { id, title, thumbnail_url, duration_seconds, event_title, visibility, can_watch }.
     can_watch = false thì hiện khoá kèm lý do theo visibility (quyền thật kiểm tra ở API stream). %>
 <%
-  const lockText = { attendees: 'Dành cho người có vé', registered: 'Cần đăng nhập', private: 'Riêng tư' };
+  const lockText = { attendees: 'Dành cho người có vé', paid: 'Video trả phí' };
   const locked = video.can_watch === false;
 %>
 <article class="card ss-card ss-video-card h-100">

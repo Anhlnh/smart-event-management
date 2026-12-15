@@ -52,7 +52,7 @@ async function devComponents(req, res) {
       thumbnail_url: null,
       duration_seconds: 245,
       event_title: 'Ngày hội CLB',
-      visibility: 'registered',
+      visibility: 'paid',
       can_watch: false,
     },
   ];
