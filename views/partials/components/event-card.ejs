@@ -1,14 +1,33 @@
 <%# Thẻ sự kiện dùng chung. Dùng: include('../../partials/components/event-card', { event: e })
-    event là EventCard trong docs/API_CONTRACT.md mục 7. %>
-<article class="card ss-card h-100">
-  <a href="/events/<%= event.slug %>" class="ss-card-media">
-    <img src="<%= event.cover_url || '/img/event-placeholder.svg' %>" class="card-img-top" alt="<%= event.title %>" loading="lazy">
-  </a>
-  <div class="card-body d-flex flex-column gap-1">
-    <span class="ss-badge"><%= event.category %></span>
-    <h3 class="h6 mb-1"><a class="stretched-link text-reset text-decoration-none" href="/events/<%= event.slug %>"><%= event.title %></a></h3>
-    <div class="small text-secondary"><i class="bi bi-calendar-event"></i> <%= fmtDateTime(event.start_at) %></div>
-    <div class="small text-secondary"><i class="bi bi-geo-alt"></i> <%= event.mode === 'online' ? 'Trực tuyến' : (event.venue || 'Đang cập nhật') %></div>
-    <div class="mt-auto pt-2 fw-semibold ss-price"><%= event.price_from === null ? 'Chưa mở bán' : fmtMoney(event.price_from) %></div>
+    event là EventCard trong docs/API_CONTRACT.md mục 7. Cả thẻ bấm được (stretched-link), ảnh 16:9. %>
+<%
+  const start = event.start_at ? new Date(event.start_at) : null;
+  const months = ['Th1', 'Th2', 'Th3', 'Th4', 'Th5', 'Th6', 'Th7', 'Th8', 'Th9', 'Th10', 'Th11', 'Th12'];
+  const isFree = event.price_from !== null && event.price_from !== undefined && Number(event.price_from) === 0;
+%>
+<article class="card ss-card ss-event-card h-100">
+  <div class="ss-card-media">
+    <img src="<%= event.cover_url || '/img/event-placeholder.svg' %>" alt="<%= event.title %>" loading="lazy" width="640" height="360">
+    <% if (start && !isNaN(start)) { %>
+      <span class="ss-date-chip" aria-hidden="true">
+        <span class="ss-date-chip-day"><%= String(start.getDate()).padStart(2, '0') %></span>
+        <span class="ss-date-chip-month"><%= months[start.getMonth()] %></span>
+      </span>
+    <% } %>
+    <% if (event.mode === 'online') { %><span class="ss-card-overlay"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>Trực tuyến</span><% } %>
+  </div>
+  <div class="card-body d-flex flex-column gap-2">
+    <% if (event.category) { %><span class="ss-badge"><%= event.category %></span><% } %>
+    <h3 class="ss-card-title mb-0">
+      <a class="stretched-link text-reset text-decoration-none" href="/events/<%= event.slug %>"><%= event.title %></a>
+    </h3>
+    <div class="ss-card-meta"><i class="bi bi-calendar-event" aria-hidden="true"></i><span><%= fmtDateTime(event.start_at) %></span></div>
+    <div class="ss-card-meta"><i class="bi bi-geo-alt" aria-hidden="true"></i><span><%= event.mode === 'online' ? 'Trực tuyến' : (event.venue || 'Đang cập nhật địa điểm') %></span></div>
+    <div class="ss-card-foot">
+      <span class="small text-secondary text-truncate"><%= event.organizer_name || '' %></span>
+      <span class="ss-price text-nowrap <%= isFree ? 'ss-price-free' : '' %>">
+        <%= event.price_from === null || event.price_from === undefined ? 'Chưa mở bán' : (isFree ? 'Miễn phí' : 'Từ ' + fmtMoney(event.price_from)) %>
+      </span>
+    </div>
   </div>
 </article>

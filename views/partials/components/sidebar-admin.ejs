@@ -1,5 +1,5 @@
 <%# Sidebar khu quản trị (A01–A08).
-    Dùng trong trang A: <div class="ss-shell"><%- include('../../partials/components/sidebar-admin', { active: 'events' }) %><div class="ss-shell-main">…</div></div>
+    Dùng trong trang A: bọc bằng div.ss-shell, include partial này với { active: 'events' }, rồi nội dung trong div.ss-shell-main.
     active: dashboard | events | organizers | users | categories | reports | support | knowledge | ai-logs %>
 <%- include('sidebar-base', {
   id: 'adminNav',

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Ảnh video">
+  <rect width="640" height="360" fill="#1b2a4a"/>
+  <rect x="0" y="0" width="640" height="360" fill="#3d5a80" opacity="0.25"/>
+  <rect x="210" y="110" width="220" height="140" rx="16" fill="none" stroke="#a9c1de" stroke-width="6" opacity="0.6"/>
+  <path d="M232 250h176" stroke="#a9c1de" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+</svg>

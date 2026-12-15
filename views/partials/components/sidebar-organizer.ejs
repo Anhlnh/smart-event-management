@@ -1,5 +1,5 @@
 <%# Sidebar khu ban tổ chức (O01–O14).
-    Dùng trong trang O: <div class="ss-shell"><%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %><div class="ss-shell-main">…</div></div>
+    Dùng trong trang O: bọc bằng div.ss-shell, include partial này với { active: 'events' }, rồi nội dung trong div.ss-shell-main.
     active: dashboard | events | new | stats | orders | profile %>
 <%- include('sidebar-base', {
   id: 'organizerNav',
