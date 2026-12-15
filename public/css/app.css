@@ -1993,3 +1993,109 @@ h6,
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* 15. Khu ban tổ chức (P5.x) ------------------------------------------- */
+.ss-panel {
+  padding: 1.25rem;
+  background: var(--ss-surface);
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  box-shadow: var(--ss-shadow);
+}
+.ss-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+@media (min-width: 768px) {
+  .ss-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1200px) {
+  .ss-stat-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.ss-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.875rem 1rem;
+  color: var(--ss-text);
+  text-decoration: none;
+  background: var(--ss-surface);
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.ss-stat:hover,
+.ss-stat:focus-visible {
+  border-color: var(--ss-border-strong);
+  box-shadow: var(--ss-shadow-hover);
+}
+.ss-stat .bi {
+  color: var(--ss-text-muted);
+}
+.ss-stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--ss-primary);
+}
+.ss-stat-label {
+  font-size: 0.875rem;
+  color: var(--ss-text-muted);
+}
+.ss-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
+  align-items: end;
+}
+.ss-bars-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+}
+.ss-bars-track {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 2.5rem;
+  height: 8rem;
+  background: var(--ss-bg-deep);
+  border-radius: var(--ss-radius-sm);
+  overflow: hidden;
+}
+.ss-bars-fill {
+  display: block;
+  width: 100%;
+  height: 0;
+  background: var(--ss-primary);
+}
+.ss-bars-value {
+  font-weight: 600;
+}
+.ss-bars-label {
+  color: var(--ss-text-muted);
+}
+.ss-upcoming-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--ss-border);
+}
+.ss-upcoming-item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.ss-upcoming-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}

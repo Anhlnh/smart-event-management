@@ -1,0 +1,85 @@
+<%# O01 — Dashboard ban tổ chức (F21, P5.01). Khung khu BTC: div.ss-shell + sidebar-organizer + div.ss-shell-main. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const statusLabels = [
+    { key: 'draft', label: 'Nháp', icon: 'bi-pencil' },
+    { key: 'pending', label: 'Chờ duyệt', icon: 'bi-hourglass-split' },
+    { key: 'published', label: 'Đã công bố', icon: 'bi-broadcast' },
+    { key: 'rejected', label: 'Bị từ chối', icon: 'bi-x-octagon' },
+    { key: 'ended', label: 'Đã kết thúc', icon: 'bi-flag' },
+    { key: 'cancelled', label: 'Đã huỷ', icon: 'bi-slash-circle' },
+  ];
+%>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'dashboard' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <div>
+          <span class="ss-eyebrow">Khu ban tổ chức</span>
+          <h1>Tổng quan</h1>
+          <p class="text-secondary mb-0">Tình hình sự kiện và vé của bạn.</p>
+        </div>
+        <a class="btn btn-primary" href="/organizer/events/new"><i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Tạo sự kiện</a>
+      </div>
+
+      <section aria-labelledby="statusHead" class="mb-4">
+        <h2 id="statusHead" class="h5 fw-bold mb-3">Sự kiện theo trạng thái <span class="text-secondary fw-normal">(<%= total %>)</span></h2>
+        <div class="ss-stat-grid">
+          <% statusLabels.forEach(function (s) { %>
+            <a class="ss-stat" href="/organizer/events?status=<%= s.key %>">
+              <i class="bi <%= s.icon %>" aria-hidden="true"></i>
+              <span class="ss-stat-value"><%= counts[s.key] %></span>
+              <span class="ss-stat-label"><%= s.label %></span>
+            </a>
+          <% }) %>
+        </div>
+      </section>
+
+      <section aria-labelledby="weekHead" class="ss-panel mb-4">
+        <h2 id="weekHead" class="h5 fw-bold mb-1">Vé phát hành 7 ngày qua</h2>
+        <p class="small text-secondary mb-3">Tổng <%= ticketsWeekTotal %> vé hợp lệ (không tính vé đã huỷ).</p>
+        <ol class="ss-bars list-unstyled mb-0">
+          <% ticketsWeek.forEach(function (d) { %>
+            <li class="ss-bars-item">
+              <span class="ss-bars-value"><%= d.count %></span>
+              <span class="ss-bars-track"><span class="ss-bars-fill" data-pct="<%= d.pct %>"></span></span>
+              <span class="ss-bars-label"><%= d.date %></span>
+            </li>
+          <% }) %>
+        </ol>
+      </section>
+
+      <section aria-labelledby="upHead" class="ss-panel">
+        <h2 id="upHead" class="h5 fw-bold mb-3">Sự kiện sắp tới</h2>
+        <% if (upcoming.length === 0) { %>
+          <%- include('../../partials/components/empty-state', { message: 'Chưa có sự kiện nào đã công bố sắp diễn ra.', actionHref: '/organizer/events', actionText: 'Xem sự kiện của tôi', icon: 'bi-calendar3' }) %>
+        <% } else { %>
+          <ul class="list-unstyled mb-0 ss-upcoming">
+            <% upcoming.forEach(function (e) { %>
+              <li class="ss-upcoming-item">
+                <div class="ss-upcoming-text">
+                  <h3 class="h6 fw-bold mb-1"><a class="text-reset" href="/events/<%= e.slug %>"><%= e.title %></a></h3>
+                  <p class="small text-secondary mb-0">
+                    <i class="bi bi-clock me-1" aria-hidden="true"></i><%= fmtDateTime(e.start_at) %>
+                    · <%= e.tickets_valid %> vé · <%= e.checked_in %> đã check-in
+                  </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <a class="btn btn-sm btn-primary" href="/organizer/events/<%= e.id %>/checkin"><i class="bi bi-qr-code-scan me-1" aria-hidden="true"></i>Check-in</a>
+                  <% if (e.qa_open_id) { %>
+                    <a class="btn btn-sm btn-outline-primary" href="/organizer/qa/<%= e.qa_open_id %>"><i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>Q&amp;A đang mở</a>
+                  <% } %>
+                  <a class="btn btn-sm btn-outline-secondary" href="/organizer/events/<%= e.id %>/attendees"><i class="bi bi-people me-1" aria-hidden="true"></i>Người đăng ký</a>
+                </div>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-dashboard.js'] }) %>
