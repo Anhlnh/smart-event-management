@@ -22,6 +22,7 @@ const organizerOnly = requireRole('organizer');
 // Trang (O01–O14)
 router.get('/organizer', organizerOnly, controller.dashboard);
 router.get('/organizer/events', organizerOnly, listEventsRules, validate, controller.myEvents);
+router.get('/organizer/stats', organizerOnly, controller.statsPage);
 router.get('/organizer/events/new', organizerOnly, controller.newEventPage);
 router.get('/organizer/events/:id/edit', organizerOnly, idParam, validate, controller.editEventPage);
 router.get('/organizer/events/:id/speakers', organizerOnly, idParam, validate, controller.speakersPage);
