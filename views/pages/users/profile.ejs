@@ -1,0 +1,56 @@
+<%# C23 — Hồ sơ của tôi (F04): tên, SĐT, avatar ≤ 2 MB. Avatar tải bằng public/js/pages/users-profile.js %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+      <h1 class="h4 mb-3">Hồ sơ của tôi</h1>
+      <div class="ss-card p-4 mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-3">
+          <% if (profile.avatar_url) { %>
+            <img class="rounded-circle object-fit-cover" src="<%= profile.avatar_url %>" alt="Ảnh đại diện của <%= profile.full_name %>"
+                 width="88" height="88" data-avatar-img>
+          <% } else { %>
+            <span class="ss-avatar ss-avatar-lg" aria-hidden="true" data-avatar-initials><%= profile.full_name.trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase() %></span>
+            <img class="rounded-circle object-fit-cover d-none" src="" alt="Ảnh đại diện của <%= profile.full_name %>" width="88" height="88" data-avatar-img>
+          <% } %>
+          <div>
+            <p class="fw-semibold mb-1"><%= profile.full_name %></p>
+            <p class="small text-secondary mb-2"><%= profile.email %> · tham gia từ <%= fmtDate(profile.created_at) %></p>
+            <label class="btn btn-sm btn-outline-primary mb-0" for="avatarInput">
+              <i class="bi bi-camera me-1" aria-hidden="true"></i>Đổi ảnh đại diện
+            </label>
+            <input class="visually-hidden" type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp" data-avatar-input>
+            <div class="form-text">JPG, PNG hoặc WebP, tối đa 2 MB.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ss-card p-4">
+        <h2 class="h6 mb-3">Thông tin cá nhân</h2>
+        <% if (formError) { %><div class="alert alert-danger" role="alert"><%= formError %></div><% } %>
+        <form method="post" action="/me/profile" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <%- include('../auth/_field', { name: 'full_name', label: 'Họ và tên', value: old.full_name, error: errors.full_name, autocomplete: 'name' }) %>
+          <div class="mb-3">
+            <label class="form-label" for="f-email">Email</label>
+            <input class="form-control" id="f-email" type="email" value="<%= profile.email %>" disabled>
+            <div class="form-text">Email dùng để đăng nhập, không đổi được.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="f-phone">Số điện thoại <span class="text-secondary">(không bắt buộc)</span></label>
+            <input class="form-control <%= errors.phone ? 'is-invalid' : '' %>" id="f-phone" name="phone" type="tel"
+                   value="<%= old.phone || '' %>" autocomplete="tel" <% if (errors.phone) { %>aria-describedby="e-phone"<% } %>>
+            <% if (errors.phone) { %><div class="invalid-feedback" id="e-phone"><%= errors.phone %></div><% } %>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit">Lưu thay đổi</button>
+            <a class="btn btn-outline-secondary" href="/me/password">Đổi mật khẩu</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/users-profile.js'] }) %>
