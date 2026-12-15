@@ -120,4 +120,5 @@ def generate_poster(body: PosterIn) -> dict:
 
 @app.post("/sentiment", dependencies=[Depends(require_token)])
 def sentiment(body: SentimentIn) -> dict:
-    return {"model": config.SENTIMENT_MODEL, "results": models.sentiment(body.texts)}
+    model = "keyword (giả lập)" if config.SENTIMENT_BACKEND == "keyword" else config.SENTIMENT_MODEL
+    return {"model": model, "results": models.sentiment(body.texts)}
