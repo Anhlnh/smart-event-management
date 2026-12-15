@@ -1,0 +1,199 @@
+<%# O02/O03 — Form tạo/sửa sự kiện 4 bước (F22, F24, P5.03).
+    Mỗi bước lưu riêng: POST /api/organizer/events (tạo nháp) rồi PUT /api/organizer/events/:id { step, … }.
+    JS: public/js/pages/organizer-event-form.js (danh sách phiên/loại vé dựng từ data-* và thẻ <template>). %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const ev = editor ? editor.event : { title: '', category_id: '', summary: '', description: '', mode: 'offline', venue_id: '', online_url: '', start_at: '', end_at: '', status: 'draft' };
+  const steps = [
+    { key: 'info', label: 'Thông tin chung', icon: 'bi-info-circle' },
+    { key: 'sessions', label: 'Lịch trình', icon: 'bi-list-ol' },
+    { key: 'speakers', label: 'Diễn giả', icon: 'bi-person-video3' },
+    { key: 'tickets', label: 'Loại vé', icon: 'bi-ticket-perforated' },
+  ];
+  const stepIndex = steps.findIndex(function (s) { return s.key === step; });
+  const nextStep = steps[stepIndex + 1];
+%>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: editor ? 'events' : 'new' }) %>
+    <div class="ss-shell-main" id="eventForm"
+         data-event-id="<%= editor ? ev.id : '' %>"
+         data-step="<%= step %>"
+         data-next-step="<%= nextStep ? nextStep.key : '' %>"
+         data-sessions="<%= editor ? JSON.stringify(editor.sessions) : '[]' %>"
+         data-tickets="<%= editor ? JSON.stringify(editor.tickets) : '[]' %>"
+         data-speakers="<%= editor ? JSON.stringify(editor.speakers) : '[]' %>">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow">Khu ban tổ chức</span>
+        <h1><%= editor ? 'Sửa sự kiện' : 'Tạo sự kiện' %></h1>
+        <p class="text-secondary mb-0">
+          <% if (editor) { %><%= ev.title %> · trạng thái hiện tại được giữ nguyên khi lưu.<% } else { %>Lưu bước 1 để tạo bản nháp, sau đó điền lịch trình, diễn giả và loại vé.<% } %>
+        </p>
+      </div>
+
+      <ol class="ss-steps list-unstyled" aria-label="Các bước">
+        <% steps.forEach(function (s, i) { %>
+          <li>
+            <% if (editor) { %>
+              <a class="ss-step <%= s.key === step ? 'active' : '' %>" href="/organizer/events/<%= ev.id %>/edit?step=<%= s.key %>" <% if (s.key === step) { %>aria-current="step"<% } %>>
+                <span class="ss-step-num"><%= i + 1 %></span><span><%= s.label %></span>
+              </a>
+            <% } else { %>
+              <span class="ss-step <%= s.key === step ? 'active' : 'disabled' %>"><span class="ss-step-num"><%= i + 1 %></span><span><%= s.label %></span></span>
+            <% } %>
+          </li>
+        <% }) %>
+      </ol>
+
+      <% if (step === 'info') { %>
+        <form class="ss-panel" id="infoForm" novalidate>
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label" for="f-title">Tên sự kiện <span class="text-danger">*</span></label>
+              <input class="form-control" id="f-title" name="title" maxlength="200" required value="<%= ev.title %>">
+              <div class="invalid-feedback" data-error-for="title"></div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="f-category">Danh mục <span class="text-danger">*</span></label>
+              <select class="form-select" id="f-category" name="category_id" required>
+                <option value="">Chọn danh mục</option>
+                <% categories.forEach(function (c) { %><option value="<%= c.id %>" <%= String(c.id) === String(ev.category_id) ? 'selected' : '' %>><%= c.name %></option><% }) %>
+              </select>
+              <div class="invalid-feedback" data-error-for="category_id"></div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="f-mode">Hình thức</label>
+              <select class="form-select" id="f-mode" name="mode">
+                <option value="offline" <%= ev.mode === 'offline' ? 'selected' : '' %>>Trực tiếp</option>
+                <option value="online" <%= ev.mode === 'online' ? 'selected' : '' %>>Trực tuyến</option>
+                <option value="hybrid" <%= ev.mode === 'hybrid' ? 'selected' : '' %>>Kết hợp</option>
+              </select>
+            </div>
+            <div class="col-md-6" data-mode-show="offline hybrid">
+              <label class="form-label" for="f-venue">Địa điểm</label>
+              <select class="form-select" id="f-venue" name="venue_id">
+                <option value="">Chọn địa điểm</option>
+                <% venues.forEach(function (v) { %><option value="<%= v.id %>" <%= String(v.id) === String(ev.venue_id) ? 'selected' : '' %>><%= v.name %> — <%= v.address %></option><% }) %>
+              </select>
+              <div class="invalid-feedback" data-error-for="venue_id"></div>
+            </div>
+            <div class="col-md-6" data-mode-show="online hybrid">
+              <label class="form-label" for="f-online">Link trực tuyến</label>
+              <input class="form-control" id="f-online" name="online_url" type="url" maxlength="500" placeholder="https://" value="<%= ev.online_url || '' %>">
+              <div class="invalid-feedback" data-error-for="online_url"></div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="f-start">Bắt đầu <span class="text-danger">*</span></label>
+              <input class="form-control" id="f-start" name="start_at" type="datetime-local" required value="<%= ev.start_at %>">
+              <div class="invalid-feedback" data-error-for="start_at"></div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="f-end">Kết thúc <span class="text-danger">*</span></label>
+              <input class="form-control" id="f-end" name="end_at" type="datetime-local" required value="<%= ev.end_at %>">
+              <div class="invalid-feedback" data-error-for="end_at"></div>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="f-summary">Tóm tắt</label>
+              <input class="form-control" id="f-summary" name="summary" maxlength="300" value="<%= ev.summary || '' %>">
+              <div class="invalid-feedback" data-error-for="summary"></div>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="f-desc">Mô tả</label>
+              <textarea class="form-control" id="f-desc" name="description" rows="8" maxlength="20000"><%= ev.description || '' %></textarea>
+              <div class="invalid-feedback" data-error-for="description"></div>
+            </div>
+            <% if (editor) { %>
+              <div class="col-12">
+                <span class="form-label d-block">Ảnh bìa</span>
+                <div class="ss-cover-edit">
+                  <img id="coverPreview" src="<%= ev.cover_url || '/img/event-placeholder.svg' %>" alt="Ảnh bìa sự kiện" width="320" height="180">
+                  <div>
+                    <label class="btn btn-outline-primary btn-sm" for="coverInput"><i class="bi bi-image me-1" aria-hidden="true"></i>Chọn ảnh bìa</label>
+                    <input class="visually-hidden" id="coverInput" type="file" accept="image/jpeg,image/png,image/webp">
+                    <p class="small text-secondary mb-0 mt-2">JPG, PNG hoặc WebP, tỉ lệ 16:9.</p>
+                  </div>
+                </div>
+              </div>
+            <% } %>
+          </div>
+          <%- include('./_form-actions', { editor, nextStep }) %>
+        </form>
+      <% } else if (step === 'sessions') { %>
+        <form class="ss-panel" id="sessionsForm" novalidate>
+          <p class="small text-secondary">Các phiên phải nằm trong thời gian sự kiện (<%= ev.start_at.replace('T', ' ') %> → <%= ev.end_at.replace('T', ' ') %>).</p>
+          <div id="sessionRows" class="vstack gap-3"></div>
+          <div class="ss-state small d-none" id="sessionEmpty">Chưa có phiên nào.</div>
+          <button class="btn btn-outline-primary btn-sm mt-3" type="button" id="addSession"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Thêm phiên</button>
+          <%- include('./_form-actions', { editor, nextStep }) %>
+        </form>
+      <% } else if (step === 'speakers') { %>
+        <form class="ss-panel" id="speakersForm" novalidate>
+          <% if (editor.sessions.length === 0) { %>
+            <%- include('../../partials/components/empty-state', { message: 'Thêm phiên ở bước Lịch trình trước khi gắn diễn giả.', actionHref: '/organizer/events/' + ev.id + '/edit?step=sessions', actionText: 'Sang bước Lịch trình', icon: 'bi-list-ol' }) %>
+          <% } else if (editor.speakers.length === 0) { %>
+            <%- include('../../partials/components/empty-state', { message: 'Bạn chưa có diễn giả nào.', actionHref: '/organizer/speakers', actionText: 'Quản lý diễn giả', icon: 'bi-person-video3' }) %>
+          <% } else { %>
+            <p class="small text-secondary">Chọn diễn giả cho từng phiên. Thêm diễn giả mới ở <a href="/organizer/speakers">Quản lý diễn giả</a>.</p>
+            <div class="vstack gap-3">
+              <% editor.sessions.forEach(function (se) { %>
+                <fieldset class="ss-session-speakers" data-session-id="<%= se.id %>">
+                  <legend class="h6 fw-bold mb-2"><%= se.title %> <span class="small text-secondary fw-normal"><%= se.start_at.replace('T', ' ') %></span></legend>
+                  <div class="d-flex flex-wrap gap-3">
+                    <% editor.speakers.forEach(function (sp) { %>
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="sp-<%= se.id %>-<%= sp.id %>" value="<%= sp.id %>" <%= se.speaker_ids.includes(sp.id) ? 'checked' : '' %>>
+                        <label class="form-check-label" for="sp-<%= se.id %>-<%= sp.id %>"><%= sp.full_name %><% if (sp.title) { %> <span class="text-secondary small">· <%= sp.title %></span><% } %></label>
+                      </div>
+                    <% }) %>
+                  </div>
+                </fieldset>
+              <% }) %>
+            </div>
+          <% } %>
+          <%- include('./_form-actions', { editor, nextStep }) %>
+        </form>
+      <% } else { %>
+        <form class="ss-panel" id="ticketsForm" novalidate>
+          <p class="small text-secondary">Giá 0 là vé miễn phí. Loại vé đã bán không đổi giá, không xoá được và không giảm số lượng dưới số đã bán.</p>
+          <div id="ticketRows" class="vstack gap-3"></div>
+          <button class="btn btn-outline-primary btn-sm mt-3" type="button" id="addTicket"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Thêm loại vé</button>
+          <%- include('./_form-actions', { editor, nextStep }) %>
+        </form>
+      <% } %>
+    </div>
+  </div>
+</main>
+
+<template id="sessionTpl">
+  <div class="ss-row-card" data-row>
+    <input type="hidden" data-f="id">
+    <div class="row g-2">
+      <div class="col-md-6"><label class="form-label small">Tên phiên</label><input class="form-control form-control-sm" data-f="title" maxlength="200"></div>
+      <div class="col-md-6"><label class="form-label small">Phòng</label><input class="form-control form-control-sm" data-f="room" maxlength="100"></div>
+      <div class="col-sm-6"><label class="form-label small">Bắt đầu</label><input class="form-control form-control-sm" type="datetime-local" data-f="start_at"></div>
+      <div class="col-sm-6"><label class="form-label small">Kết thúc</label><input class="form-control form-control-sm" type="datetime-local" data-f="end_at"></div>
+      <div class="col-12"><label class="form-label small">Mô tả</label><textarea class="form-control form-control-sm" rows="2" data-f="description" maxlength="2000"></textarea></div>
+    </div>
+    <div class="small text-danger mt-1" data-row-error></div>
+    <button class="btn btn-link btn-sm text-danger px-0" type="button" data-remove-row><i class="bi bi-trash me-1" aria-hidden="true"></i>Xoá phiên</button>
+  </div>
+</template>
+<template id="ticketTpl">
+  <div class="ss-row-card" data-row>
+    <input type="hidden" data-f="id">
+    <div class="row g-2">
+      <div class="col-md-4"><label class="form-label small">Tên loại vé</label><input class="form-control form-control-sm" data-f="name" maxlength="100"></div>
+      <div class="col-6 col-md-3"><label class="form-label small">Giá (₫)</label><input class="form-control form-control-sm" type="number" min="0" step="1000" data-f="price"></div>
+      <div class="col-6 col-md-3"><label class="form-label small">Số lượng</label><input class="form-control form-control-sm" type="number" min="1" data-f="quantity"></div>
+      <div class="col-6 col-md-2"><label class="form-label small">Mỗi người</label><input class="form-control form-control-sm" type="number" min="1" max="5" data-f="max_per_user"></div>
+      <div class="col-sm-6"><label class="form-label small">Mở bán</label><input class="form-control form-control-sm" type="datetime-local" data-f="sale_start_at"></div>
+      <div class="col-sm-6"><label class="form-label small">Hạn mở bán</label><input class="form-control form-control-sm" type="datetime-local" data-f="sale_end_at"></div>
+    </div>
+    <div class="small text-secondary mt-1" data-sold></div>
+    <div class="small text-danger mt-1" data-row-error></div>
+    <button class="btn btn-link btn-sm text-danger px-0" type="button" data-remove-row><i class="bi bi-trash me-1" aria-hidden="true"></i>Xoá loại vé</button>
+  </div>
+</template>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-event-form.js'] }) %>

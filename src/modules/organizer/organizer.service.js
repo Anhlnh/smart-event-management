@@ -4,6 +4,9 @@ const AppError = require('../../utils/AppError');
 const dayjs = require('dayjs');
 const upload = require('../../services/upload');
 const { buildMeta } = require('../../utils/pagination');
+const notify = require('../../services/notify');
+const { slugify } = require('../users/users.service');
+const { scheduleReindex } = require('../events/events.search');
 
 /** Sự kiện thuộc ban tổ chức này, hoặc NOT_FOUND (không tiết lộ sự kiện của BTC khác). */
 async function getOwnEvent(organizerId, eventId) {
@@ -138,4 +141,278 @@ async function submitEvent(organizerId, eventId) {
   return { status: 'pending' };
 }
 
-module.exports = { getOwnEvent, videoUploadSignature, getDashboard, listMyEvents, submitEvent, STATUS_KEYS };
+// ---- P5.03 (F22, F24, O02/O03): form tạo/sửa sự kiện 4 bước ----
+
+const EDITABLE = ['draft', 'pending', 'rejected', 'published'];
+const toDb = (v) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm:ss') : null);
+const fieldErr = (details) => new AppError('VALIDATION_ERROR', 'Dữ liệu chưa hợp lệ', 400, details);
+
+/** Sự kiện của BTC còn sửa được (không phải ended/cancelled). */
+async function getEditableEvent(organizerId, eventId) {
+  const ev = await db.one('SELECT * FROM events WHERE id = ? AND organizer_id = ?', [eventId, organizerId]);
+  if (!ev) throw AppError.notFound('Không tìm thấy sự kiện');
+  if (!EDITABLE.includes(ev.status))
+    throw new AppError('CONFLICT', 'Sự kiện đã kết thúc hoặc đã huỷ, không sửa được', 409);
+  return ev;
+}
+
+/** Danh mục, địa điểm cho bước 1. */
+async function getFormOptions() {
+  const [categories, venues] = await Promise.all([
+    db.query('SELECT id, name FROM categories WHERE is_active = 1 ORDER BY sort_order, name'),
+    db.query('SELECT id, name, address FROM venues ORDER BY name'),
+  ]);
+  return { categories, venues };
+}
+
+/** Toàn bộ dữ liệu form sửa: sự kiện, phiên (kèm speaker_ids), loại vé, diễn giả của BTC. */
+async function getEditor(organizerId, eventId) {
+  const event = await getEditableEvent(organizerId, eventId);
+  const [sessions, links, tickets, speakers] = await Promise.all([
+    db.query(
+      'SELECT id, title, description, start_at, end_at, room FROM event_sessions WHERE event_id = ? ORDER BY start_at, sort_order, id',
+      [eventId],
+    ),
+    db.query(
+      `SELECT ss.session_id, ss.speaker_id FROM session_speakers ss
+         JOIN event_sessions es ON es.id = ss.session_id WHERE es.event_id = ?`,
+      [eventId],
+    ),
+    db.query(
+      `SELECT id, name, price, quantity, sold, max_per_user, sale_start_at, sale_end_at
+         FROM ticket_types WHERE event_id = ? ORDER BY price, id`,
+      [eventId],
+    ),
+    db.query('SELECT id, full_name, title FROM speakers WHERE organizer_id = ? ORDER BY full_name', [organizerId]),
+  ]);
+  sessions.forEach((se) => {
+    se.speaker_ids = links.filter((l) => l.session_id === se.id).map((l) => l.speaker_id);
+  });
+  return { event, sessions, tickets, speakers };
+}
+
+async function checkInfoRefs(data) {
+  const details = [];
+  const cat = await db.one('SELECT id FROM categories WHERE id = ? AND is_active = 1', [data.category_id]);
+  if (!cat) details.push({ field: 'category_id', message: 'Danh mục không tồn tại' });
+  if (data.venue_id) {
+    const v = await db.one('SELECT id FROM venues WHERE id = ?', [data.venue_id]);
+    if (!v) details.push({ field: 'venue_id', message: 'Địa điểm không tồn tại' });
+  }
+  if (details.length) throw fieldErr(details);
+}
+
+function infoValues(data) {
+  return [
+    data.category_id,
+    data.mode === 'online' ? null : data.venue_id || null,
+    data.title,
+    data.summary || null,
+    data.description || null,
+    data.mode,
+    data.mode === 'offline' ? null : data.online_url || null,
+    toDb(data.start_at),
+    toDb(data.end_at),
+  ];
+}
+
+async function uniqueSlug(title) {
+  const base = slugify(title).slice(0, 200) || 'su-kien';
+  for (let i = 0; i < 20; i += 1) {
+    const slug = i === 0 ? base : `${base}-${i + 1}`;
+    if (!(await db.one('SELECT id FROM events WHERE slug = ?', [slug]))) return slug;
+  }
+  return `${base}-${Date.now().toString(36)}`;
+}
+
+/** POST /api/organizer/events — bước 1 tạo sự kiện nháp. */
+async function createEvent(organizerId, data) {
+  await checkInfoRefs(data);
+  const slug = await uniqueSlug(data.title);
+  const r = await db.query(
+    `INSERT INTO events (category_id, venue_id, title, summary, description, mode, online_url, start_at, end_at,
+                         organizer_id, slug, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')`,
+    [...infoValues(data), organizerId, slug],
+  );
+  return getEditor(organizerId, r.insertId);
+}
+
+/** Bước 1 khi sửa. Sự kiện đã công bố đổi giờ → báo người có vé (F22). */
+async function saveInfo(organizerId, ev, data) {
+  await checkInfoRefs(data);
+  await db.query(
+    `UPDATE events SET category_id = ?, venue_id = ?, title = ?, summary = ?, description = ?, mode = ?,
+            online_url = ?, start_at = ?, end_at = ?
+      WHERE id = ? AND organizer_id = ?`,
+    [...infoValues(data), ev.id, organizerId],
+  );
+  if (ev.status !== 'published') return;
+  const timeChanged =
+    !dayjs(ev.start_at).isSame(dayjs(data.start_at), 'minute') ||
+    !dayjs(ev.end_at).isSame(dayjs(data.end_at), 'minute');
+  if (timeChanged) {
+    const holders = await db.query("SELECT DISTINCT user_id FROM tickets WHERE event_id = ? AND status = 'valid'", [
+      ev.id,
+    ]);
+    await notify.sendMany(
+      holders.map((h) => h.user_id),
+      {
+        type: 'event_changed',
+        title: `Đổi giờ: ${data.title}`,
+        body: `Sự kiện chuyển sang ${dayjs(data.start_at).format('HH:mm DD/MM/YYYY')}.`,
+        link: `/events/${ev.slug}`,
+      },
+    );
+  }
+  scheduleReindex();
+}
+
+/** Bước 2: thay toàn bộ lịch trình (phiên có id thì sửa, không id thì thêm, thiếu thì xoá). */
+async function saveSessions(ev, sessions) {
+  const evStart = dayjs(ev.start_at);
+  const evEnd = dayjs(ev.end_at);
+  const details = [];
+  sessions.forEach((se, i) => {
+    const st = dayjs(se.start_at);
+    const en = dayjs(se.end_at);
+    if (!en.isAfter(st)) details.push({ field: `sessions[${i}].end_at`, message: 'Giờ kết thúc phải sau giờ bắt đầu' });
+    if (st.isBefore(evStart) || en.isAfter(evEnd)) {
+      details.push({ field: `sessions[${i}].start_at`, message: 'Phiên phải nằm trong thời gian sự kiện' });
+    }
+  });
+  if (details.length) throw fieldErr(details);
+
+  await db.tx(async (conn) => {
+    const [existing] = await conn.query('SELECT id FROM event_sessions WHERE event_id = ?', [ev.id]);
+    const ids = new Set(existing.map((r) => r.id));
+    const keep = new Set();
+    for (const [i, se] of sessions.entries()) {
+      const vals = [se.title, se.description || null, toDb(se.start_at), toDb(se.end_at), se.room || null, i];
+      if (se.id && ids.has(se.id)) {
+        keep.add(se.id);
+        await conn.query(
+          'UPDATE event_sessions SET title = ?, description = ?, start_at = ?, end_at = ?, room = ?, sort_order = ? WHERE id = ?',
+          [...vals, se.id],
+        );
+      } else {
+        await conn.query(
+          'INSERT INTO event_sessions (title, description, start_at, end_at, room, sort_order, event_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [...vals, ev.id],
+        );
+      }
+    }
+    const remove = [...ids].filter((id) => !keep.has(id));
+    if (remove.length) await conn.query('DELETE FROM event_sessions WHERE event_id = ? AND id IN (?)', [ev.id, remove]);
+  });
+}
+
+/** Bước 3: gắn diễn giả (của chính BTC) vào phiên của sự kiện. */
+async function saveSpeakers(organizerId, ev, assignments) {
+  const sessionRows = await db.query('SELECT id FROM event_sessions WHERE event_id = ?', [ev.id]);
+  const speakerRows = await db.query('SELECT id FROM speakers WHERE organizer_id = ?', [organizerId]);
+  const sessionIds = new Set(sessionRows.map((r) => r.id));
+  const speakerIds = new Set(speakerRows.map((r) => r.id));
+  const details = [];
+  assignments.forEach((a, i) => {
+    if (!sessionIds.has(a.session_id))
+      details.push({ field: `assignments[${i}].session_id`, message: 'Phiên không thuộc sự kiện' });
+    if ((a.speaker_ids || []).some((id) => !speakerIds.has(id))) {
+      details.push({ field: `assignments[${i}].speaker_ids`, message: 'Diễn giả không thuộc ban tổ chức' });
+    }
+  });
+  if (details.length) throw fieldErr(details);
+
+  await db.tx(async (conn) => {
+    if (sessionIds.size) await conn.query('DELETE FROM session_speakers WHERE session_id IN (?)', [[...sessionIds]]);
+    const pairs = [];
+    assignments.forEach((a) => [...new Set(a.speaker_ids || [])].forEach((sp) => pairs.push([a.session_id, sp])));
+    if (pairs.length) await conn.query('INSERT INTO session_speakers (session_id, speaker_id) VALUES ?', [pairs]);
+  });
+}
+
+/** Bước 4 (F24): loại vé. Không giảm số lượng dưới số đã bán; loại đã bán không xoá, không đổi giá. */
+async function saveTickets(ev, tickets) {
+  await db.tx(async (conn) => {
+    const [existing] = await conn.query(
+      `SELECT tt.id, tt.name, tt.price, tt.sold,
+              EXISTS (SELECT 1 FROM order_items oi WHERE oi.ticket_type_id = tt.id) AS has_orders
+         FROM ticket_types tt WHERE tt.event_id = ? FOR UPDATE`,
+      [ev.id],
+    );
+    const byId = new Map(existing.map((r) => [r.id, r]));
+    const details = [];
+    const keep = new Set();
+    tickets.forEach((t, i) => {
+      if (t.sale_start_at && t.sale_end_at && !dayjs(t.sale_end_at).isAfter(dayjs(t.sale_start_at))) {
+        details.push({ field: `tickets[${i}].sale_end_at`, message: 'Hạn mở bán phải sau thời điểm mở bán' });
+      }
+      const old = t.id ? byId.get(t.id) : null;
+      if (!old) return;
+      keep.add(old.id);
+      if (t.quantity < old.sold) {
+        details.push({ field: `tickets[${i}].quantity`, message: `Không được nhỏ hơn số đã bán (${old.sold})` });
+      }
+      if (old.sold > 0 && t.price !== old.price) {
+        details.push({ field: `tickets[${i}].price`, message: 'Loại vé đã bán, không đổi giá được' });
+      }
+    });
+    existing
+      .filter((r) => !keep.has(r.id) && (r.sold > 0 || r.has_orders))
+      .forEach((r) =>
+        details.push({ field: 'tickets', message: `Loại vé "${r.name}" đã có người mua, không xoá được` }),
+      );
+    if (details.length) throw fieldErr(details);
+
+    for (const t of tickets) {
+      const vals = [t.name, t.price, t.quantity, t.max_per_user, toDb(t.sale_start_at), toDb(t.sale_end_at)];
+      if (t.id && byId.has(t.id)) {
+        await conn.query(
+          'UPDATE ticket_types SET name = ?, price = ?, quantity = ?, max_per_user = ?, sale_start_at = ?, sale_end_at = ? WHERE id = ?',
+          [...vals, t.id],
+        );
+      } else {
+        await conn.query(
+          'INSERT INTO ticket_types (name, price, quantity, max_per_user, sale_start_at, sale_end_at, event_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [...vals, ev.id],
+        );
+      }
+    }
+    const remove = existing.filter((r) => !keep.has(r.id)).map((r) => r.id);
+    if (remove.length) await conn.query('DELETE FROM ticket_types WHERE event_id = ? AND id IN (?)', [ev.id, remove]);
+  });
+}
+
+/** PUT /api/organizer/events/:id — lưu một bước, trả lại dữ liệu form. */
+async function updateEvent(organizerId, eventId, body) {
+  const ev = await getEditableEvent(organizerId, eventId);
+  if (body.step === 'info') await saveInfo(organizerId, ev, body);
+  else if (body.step === 'sessions') await saveSessions(ev, body.sessions || []);
+  else if (body.step === 'speakers') await saveSpeakers(organizerId, ev, body.assignments || []);
+  else if (body.step === 'tickets') await saveTickets(ev, body.tickets || []);
+  if (ev.status === 'published' && body.step !== 'info') scheduleReindex();
+  return getEditor(organizerId, eventId);
+}
+
+/** Ảnh bìa (bước 1): tải lên Cloudinary rồi gán cover_url. */
+async function updateCover(organizerId, eventId, file) {
+  await getEditableEvent(organizerId, eventId);
+  if (!file) throw fieldErr([{ field: 'cover', message: 'Chọn một ảnh để tải lên' }]);
+  const { url } = await upload.uploadImage(file.buffer, { folder: 'covers' });
+  await db.query('UPDATE events SET cover_url = ? WHERE id = ? AND organizer_id = ?', [url, eventId, organizerId]);
+  return { cover_url: url };
+}
+
+module.exports = {
+  getOwnEvent,
+  videoUploadSignature,
+  getDashboard,
+  listMyEvents,
+  submitEvent,
+  STATUS_KEYS,
+  getFormOptions,
+  getEditor,
+  createEvent,
+  updateEvent,
+  updateCover,
+};
