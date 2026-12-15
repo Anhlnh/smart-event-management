@@ -20,9 +20,10 @@
   async function loadUnread() {
     if (!bellEl || !window.api) return;
     try {
-      const res = await window.api.get('/api/notifications', { limit: 50 });
-      const list = Array.isArray(res) ? res : res.data || [];
-      setUnread(list.filter((n) => !n.is_read).length);
+      const res = await window.api.get('/api/notifications', { limit: 1 });
+      if (res && res.meta && typeof res.meta.unread === 'number') return setUnread(res.meta.unread);
+      const list = Array.isArray(res) ? res : (res && res.data) || [];
+      return setUnread(list.filter((n) => !n.is_read).length);
     } catch {
       setUnread(0); // API chưa sẵn sàng: giữ chuông trơn
     }
