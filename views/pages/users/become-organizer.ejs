@@ -1,0 +1,81 @@
+<%# C25 — Đăng ký làm ban tổ chức (F05). Chưa gửi hoặc bị từ chối → hiện form; đang chờ/đã duyệt → hiện trạng thái. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const showForm = !request || request.status === 'rejected';
+  const v = function (k) { return old && old[k] ? old[k] : ''; };
+%>
+<main class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+      <h1 class="h4 mb-1">Đăng ký làm ban tổ chức</h1>
+      <p class="text-secondary mb-4">Ban tổ chức được tạo sự kiện, bán vé, check-in, đăng video và xem thống kê. Quản trị viên xét duyệt từng yêu cầu.</p>
+
+      <% if (formError && !showForm) { %><div class="alert alert-warning" role="alert"><%= formError %></div><% } %>
+      <% if (request && request.status === 'pending') { %>
+        <div class="ss-card p-4">
+          <span class="badge text-bg-warning mb-2">Đang chờ duyệt</span>
+          <h2 class="h6 mb-1"><%= request.name %></h2>
+          <p class="small text-secondary mb-3">Gửi lúc <%= fmtDateTime(request.created_at) %>. Kết quả sẽ có trong mục Thông báo.</p>
+          <dl class="row small mb-0">
+            <dt class="col-sm-4 fw-normal text-secondary">Người liên hệ</dt><dd class="col-sm-8"><%= request.contact_name %></dd>
+            <dt class="col-sm-4 fw-normal text-secondary">Email</dt><dd class="col-sm-8"><%= request.contact_email %></dd>
+            <% if (request.contact_phone) { %><dt class="col-sm-4 fw-normal text-secondary">Điện thoại</dt><dd class="col-sm-8"><%= request.contact_phone %></dd><% } %>
+            <% if (request.proof_url) { %><dt class="col-sm-4 fw-normal text-secondary">Minh chứng</dt><dd class="col-sm-8 text-break"><a href="<%= request.proof_url %>" rel="noopener noreferrer" target="_blank"><%= request.proof_url %></a></dd><% } %>
+          </dl>
+        </div>
+      <% } else if (request && request.status === 'approved') { %>
+        <div class="ss-card p-4">
+          <span class="badge text-bg-success mb-2">Đã duyệt</span>
+          <p class="mb-3">Hồ sơ <strong><%= request.name %></strong> đã được duyệt. Đăng xuất rồi đăng nhập lại nếu bạn chưa thấy khu ban tổ chức.</p>
+          <a class="btn btn-primary" href="/organizer">Vào khu ban tổ chức</a>
+        </div>
+      <% } %>
+
+      <% if (showForm) { %>
+        <% if (request && request.status === 'rejected') { %>
+          <div class="alert alert-danger" role="alert">
+            <strong>Yêu cầu trước đã bị từ chối</strong><% if (request.reviewed_at) { %> (<%= fmtDate(request.reviewed_at) %>)<% } %>.
+            <% if (request.reject_reason) { %><div class="mt-1">Lý do: <%= request.reject_reason %></div><% } %>
+            <div class="mt-1">Bạn có thể sửa thông tin bên dưới và gửi lại.</div>
+          </div>
+        <% } %>
+        <div class="ss-card p-4">
+          <% if (formError) { %><div class="alert alert-danger" role="alert"><%= formError %></div><% } %>
+          <form method="post" action="/become-organizer" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <%- include('../auth/_field', { name: 'name', label: 'Tên tổ chức (CLB, đội, khoa…)', value: v('name'), error: errors.name, autocomplete: 'organization' }) %>
+            <div class="mb-3">
+              <label class="form-label" for="f-description">Giới thiệu ngắn <span class="text-secondary">(không bắt buộc)</span></label>
+              <textarea class="form-control <%= errors.description ? 'is-invalid' : '' %>" id="f-description" name="description" rows="4" maxlength="2000"
+                        <% if (errors.description) { %>aria-describedby="e-description"<% } %>><%= v('description') %></textarea>
+              <% if (errors.description) { %><div class="invalid-feedback" id="e-description"><%= errors.description %></div><% } %>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <%- include('../auth/_field', { name: 'contact_name', label: 'Người liên hệ', value: v('contact_name'), error: errors.contact_name, autocomplete: 'name' }) %>
+              </div>
+              <div class="col-md-6">
+                <%- include('../auth/_field', { name: 'contact_email', label: 'Email liên hệ', type: 'email', value: v('contact_email'), error: errors.contact_email, autocomplete: 'email' }) %>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="f-contact_phone">Điện thoại liên hệ <span class="text-secondary">(không bắt buộc)</span></label>
+              <input class="form-control <%= errors.contact_phone ? 'is-invalid' : '' %>" id="f-contact_phone" name="contact_phone" type="tel" value="<%= v('contact_phone') %>" autocomplete="tel">
+              <% if (errors.contact_phone) { %><div class="invalid-feedback"><%= errors.contact_phone %></div><% } %>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="f-proof_url">Link minh chứng <span class="text-secondary">(không bắt buộc)</span></label>
+              <input class="form-control <%= errors.proof_url ? 'is-invalid' : '' %>" id="f-proof_url" name="proof_url" type="url" value="<%= v('proof_url') %>" placeholder="https://facebook.com/clb-cua-ban">
+              <% if (errors.proof_url) { %><div class="invalid-feedback"><%= errors.proof_url %></div>
+              <% } else { %><div class="form-text">Trang fanpage, quyết định thành lập hoặc giấy giới thiệu giúp duyệt nhanh hơn.</div><% } %>
+            </div>
+            <button class="btn btn-primary" type="submit"><%= request ? 'Gửi lại yêu cầu' : 'Gửi yêu cầu' %></button>
+          </form>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>
