@@ -42,7 +42,7 @@
     lastAt = now;
     try {
       const res = await api.post('/api/organizer/checkin', { event_id: eventId, qr_token: token, method });
-      const d = res.data;
+      const d = res;
       show(
         'ok',
         `Hợp lệ: ${d.attendee_name}`,

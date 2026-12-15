@@ -8,7 +8,7 @@
     fd.append('logo', file);
     try {
       const res = await api.upload('/api/organizer/profile/logo', fd);
-      $('#logoPreview').attr('src', res.data.logo_url);
+      $('#logoPreview').attr('src', res.logo_url);
       ui.toast('Đã cập nhật logo.', 'success');
     } catch (err) {
       ui.toast(err.message, 'error');

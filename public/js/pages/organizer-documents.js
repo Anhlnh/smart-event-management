@@ -45,7 +45,7 @@
     if (!document.querySelector('[data-status="processing"]')) return;
     try {
       const res = await api.get(`/api/organizer/events/${eventId}/documents`);
-      const changed = res.data.some((d) => {
+      const changed = res.some((d) => {
         const el = document.querySelector(`[data-doc-id="${d.id}"]`);
         return el && el.dataset.status !== d.status;
       });

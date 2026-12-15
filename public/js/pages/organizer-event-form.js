@@ -52,7 +52,7 @@
     try {
       if (!eventId) {
         const res = await api.post('/api/organizer/events', payload);
-        window.location.href = editUrl(res.data.event.id, 'sessions');
+        window.location.href = editUrl(res.event.id, 'sessions');
         return;
       }
       await api.put(`/api/organizer/events/${eventId}`, { step, ...payload });
@@ -94,7 +94,7 @@
       form.append('cover', file);
       try {
         const res = await api.upload(`/api/organizer/events/${eventId}/cover`, form);
-        $('#coverPreview').attr('src', res.data.cover_url);
+        $('#coverPreview').attr('src', res.cover_url);
         ui.toast('Đã cập nhật ảnh bìa.', 'success');
       } catch (err) {
         ui.toast(err.message, 'error');

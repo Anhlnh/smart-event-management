@@ -54,7 +54,7 @@
     if (!data.title.trim()) data.title = file.name.replace(/\.[^.]+$/, '').slice(0, 200);
     ui.setLoading(btn, true);
     try {
-      const sig = (await api.post('/api/organizer/uploads/video-signature', { event_id: Number(eventId) })).data;
+      const sig = await api.post('/api/organizer/uploads/video-signature', { event_id: Number(eventId) });
       setProgress(0);
       const up = await uploadToCloudinary(file, sig);
       await api.post(`/api/organizer/events/${eventId}/videos`, {
