@@ -1,5 +1,5 @@
 // Luật validate cho module vod (P3.06–P3.09).
-const { query } = require('express-validator');
+const { query, param, body } = require('express-validator');
 
 // GET /videos (C12, P3.06): lọc theo sự kiện, danh mục, quyền xem; sắp xếp; phân trang.
 const listRules = [
@@ -13,4 +13,16 @@ const listRules = [
   query('page').optional().isInt({ min: 1 }).withMessage('Trang không hợp lệ'),
 ];
 
-module.exports = { listRules };
+// /videos/:id, /api/videos/:id/... (P3.07–P3.09).
+const idRules = [param('id').isInt({ min: 1 }).withMessage('Mã video không hợp lệ').toInt()];
+
+// PUT /api/videos/:id/progress { position_seconds } (P3.07).
+const progressRules = [
+  ...idRules,
+  body('position_seconds')
+    .isInt({ min: 0, max: 86400 })
+    .withMessage('Vị trí xem không hợp lệ')
+    .toInt(),
+];
+
+module.exports = { listRules, idRules, progressRules };

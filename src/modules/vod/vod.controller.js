@@ -1,6 +1,7 @@
 // Controller MỎNG của module vod: đọc req → gọi service → render / res.ok().
 const vodService = require('./vod.service');
 const eventsService = require('../events/events.service');
+const AppError = require('../../utils/AppError');
 const { getPaging } = require('../../utils/pagination');
 
 function pickFilters(q) {
@@ -29,4 +30,21 @@ async function listPage(req, res) {
   });
 }
 
-module.exports = { listPage };
+/** GET /videos/:id — trình xem video C13 (P3.07). Link phát lấy qua API stream sau khi kiểm tra quyền. */
+async function watchPage(req, res) {
+  if (req.validationErrors) throw AppError.notFound('Không tìm thấy video');
+  const data = await vodService.getWatchPage(req.params.id, req.session.user || null);
+  res.render('pages/vod/watch', { title: data.video.title, ...data });
+}
+
+/** GET /api/videos/:id/stream → { hls_url, chapters, resume_seconds } */
+async function streamApi(req, res) {
+  res.ok(await vodService.getStream(req.params.id, req.session.user || null));
+}
+
+/** PUT /api/videos/:id/progress { position_seconds } → { saved: true } */
+async function progressApi(req, res) {
+  res.ok(await vodService.saveProgress(req.params.id, req.session.user, req.body.position_seconds));
+}
+
+module.exports = { listPage, watchPage, streamApi, progressApi };

@@ -1,6 +1,8 @@
 // Thư viện video xem lại (VOD): P3.06 thư viện + quyền xem, P3.07 trình xem, P3.08 lịch sử, P3.09 bình luận.
 // Không dùng req/res. user là req.session.user ({ id, role, organizer_id }) hoặc null.
 const db = require('../../config/db');
+const AppError = require('../../utils/AppError');
+const upload = require('../../services/upload');
 const { buildMeta } = require('../../utils/pagination');
 
 // ------------------------------------------------------------------ quyền xem (một nguồn duy nhất)
@@ -130,7 +132,101 @@ async function listEventsWithVideos() {
   );
 }
 
+// ------------------------------------------------------------------ C13: trình xem video (P3.07)
+
+/** Video chưa ẩn của sự kiện công khai, kèm thông tin sự kiện. Không có → NOT_FOUND. */
+async function findVisibleVideo(id) {
+  const video = await db.one(
+    `SELECT vd.id, vd.event_id, vd.session_id, vd.title, vd.description, vd.cloudinary_public_id, vd.thumbnail_url,
+            vd.duration_seconds, vd.visibility, vd.price, vd.created_at,
+            ev.organizer_id, ev.title AS event_title, ev.slug AS event_slug, ev.start_at AS event_start_at,
+            es.title AS session_title, o.name AS organizer_name, o.slug AS organizer_slug
+     FROM videos vd
+     JOIN events ev ON ev.id = vd.event_id
+     JOIN organizer_profiles o ON o.id = ev.organizer_id
+     LEFT JOIN event_sessions es ON es.id = vd.session_id
+     WHERE vd.id = ? AND ${VISIBLE}`,
+    [id],
+  );
+  if (!video) throw AppError.notFound('Không tìm thấy video');
+  return video;
+}
+
+async function listChapters(videoId) {
+  return db.query('SELECT start_seconds, title FROM video_chapters WHERE video_id = ? ORDER BY start_seconds', [
+    videoId,
+  ]);
+}
+
+async function getResume(userId, videoId) {
+  if (!userId) return 0;
+  const row = await db.one('SELECT position_seconds FROM video_views WHERE user_id = ? AND video_id = ?', [
+    userId,
+    videoId,
+  ]);
+  return row ? row.position_seconds : 0;
+}
+
+/** Dữ liệu trang xem video C13 (không có link phát: link chỉ trả qua API stream sau khi kiểm tra quyền). */
+async function getWatchPage(id, user) {
+  const video = await findVisibleVideo(id);
+  const [canWatch, chapters, related] = await Promise.all([
+    canWatchVideo(user, video),
+    listChapters(video.id),
+    listCardsWhere('vd.event_id = ? AND vd.id <> ?', [video.event_id, video.id], user, {
+      limit: 6,
+      order: SORTS.oldest,
+    }),
+  ]);
+  const publicVideo = { ...video };
+  delete publicVideo.cloudinary_public_id; // link phát chỉ trả qua API stream
+  return {
+    video: publicVideo,
+    canWatch,
+    lockReason: canWatch ? null : lockReason(user, video),
+    chapters,
+    related,
+  };
+}
+
+/**
+ * GET /api/videos/:id/stream (F17): kiểm tra quyền TRƯỚC khi trả link HLS.
+ * Trả { hls_url, chapters: [{ start_seconds, title }], resume_seconds }.
+ */
+async function getStream(id, user) {
+  const video = await findVisibleVideo(id);
+  if (!(await canWatchVideo(user, video))) {
+    if (!user) throw AppError.unauthorized('Đăng nhập để xem video này');
+    throw AppError.forbidden(lockReason(user, video));
+  }
+  if (!upload.configured()) throw new AppError('INTERNAL', 'Video chưa sẵn sàng để phát', 500);
+  const [chapters, resume] = await Promise.all([listChapters(video.id), getResume(user && user.id, video.id)]);
+  // Gần hết video thì xem lại từ đầu thay vì nhảy tới cuối.
+  const nearEnd = video.duration_seconds && resume >= video.duration_seconds - 10;
+  return { hls_url: upload.hlsUrl(video.cloudinary_public_id), chapters, resume_seconds: nearEnd ? 0 : resume };
+}
+
+/**
+ * PUT /api/videos/:id/progress (F17): lưu vị trí đang xem (gọi mỗi 15 giây và khi dừng). Cũng là dữ liệu lịch sử xem (P3.08).
+ * watched_seconds giữ vị trí xa nhất đã xem tới.
+ */
+async function saveProgress(id, user, positionSeconds) {
+  const video = await findVisibleVideo(id);
+  if (!(await canWatchVideo(user, video))) throw AppError.forbidden(lockReason(user, video));
+  const pos = Math.max(0, Math.min(Math.floor(positionSeconds), video.duration_seconds || Math.floor(positionSeconds)));
+  await db.query(
+    `INSERT INTO video_views (user_id, video_id, position_seconds, watched_seconds) VALUES (?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE position_seconds = VALUES(position_seconds),
+                             watched_seconds = GREATEST(watched_seconds, VALUES(watched_seconds))`,
+    [user.id, video.id, pos, pos],
+  );
+  return { saved: true };
+}
+
 module.exports = {
+  getWatchPage,
+  getStream,
+  saveProgress,
   canWatchSql,
   canWatchVideo,
   lockReason,
