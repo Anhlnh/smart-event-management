@@ -1,0 +1,26 @@
+<%# C20 — Đăng nhập (F02) %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-12 col-sm-10 col-md-7 col-lg-5">
+      <div class="ss-card p-4 p-md-5">
+        <h1 class="h4 mb-1">Đăng nhập</h1>
+        <p class="text-secondary mb-4">Đăng nhập để đăng ký vé và xem lại video sự kiện.</p>
+        <% if (formError) { %><div class="alert alert-danger" role="alert"><%= formError %></div><% } %>
+        <form method="post" action="/login" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <%- include('_field', { name: 'email', label: 'Email', type: 'email', value: old.email, error: errors.email, autocomplete: 'email' }) %>
+          <%- include('_field', { name: 'password', label: 'Mật khẩu', type: 'password', value: '', error: errors.password, autocomplete: 'current-password' }) %>
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <a href="/forgot-password" class="small">Quên mật khẩu?</a>
+          </div>
+          <button class="btn btn-primary w-100" type="submit">Đăng nhập</button>
+        </form>
+        <p class="text-center small mt-4 mb-0">Chưa có tài khoản? <a href="/register">Đăng ký</a></p>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>
