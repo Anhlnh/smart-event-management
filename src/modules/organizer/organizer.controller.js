@@ -116,7 +116,21 @@ async function attendeesPage(req, res) {
   return res.render('pages/organizer/attendees', { title: `Người đăng ký: ${data.event.title}`, filters, ...data });
 }
 
+/** GET /organizer/events/:id/checkin — O06 (P5.07) */
+async function checkinPage(req, res) {
+  const data = await organizerService.getCheckinInfo(orgId(req), req.params.id);
+  res.render('pages/organizer/checkin', { title: `Check-in: ${data.event.title}`, ...data });
+}
+
+/** POST /api/organizer/checkin */
+async function checkinApi(req, res) {
+  const body = { ...req.body, method: req.body.method || 'qr' };
+  res.ok(await organizerService.checkin(req.session.user.id, orgId(req), body));
+}
+
 module.exports = {
+  checkinPage,
+  checkinApi,
   attendeesPage,
   speakersPage,
   listSpeakersApi,

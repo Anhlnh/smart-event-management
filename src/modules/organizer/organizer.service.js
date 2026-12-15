@@ -540,7 +540,53 @@ async function exportAttendeesCsv(organizerId, eventId, filters) {
   return { filename: `nguoi-dang-ky-${event.id}-${dayjs().format('YYYYMMDD-HHmm')}.csv`, csv };
 }
 
+// ---- P5.07 (F26, O06): check-in ----
+
+/** Số liệu cho màn hình check-in. */
+async function getCheckinInfo(organizerId, eventId) {
+  const event = await getOwnEvent(organizerId, eventId);
+  const c = await db.one(
+    `SELECT (SELECT COUNT(*) FROM checkins WHERE event_id = ?) AS checked_in_count,
+            (SELECT COUNT(*) FROM tickets WHERE event_id = ? AND status = 'valid') AS total`,
+    [eventId, eventId],
+  );
+  return { event, checked_in_count: Number(c.checked_in_count), total: Number(c.total) };
+}
+
+/**
+ * POST /api/organizer/checkin. Quét QR gửi đủ 64 ký tự; nhập tay gửi mã ngắn (16 ký tự đầu, hiện trên trang vé)
+ * → tìm vé theo tiền tố rồi gọi sp_checkin_ticket với token đầy đủ. Lỗi kèm tên người tham gia nếu tìm được vé.
+ */
+async function checkin(staffUserId, organizerId, { event_id, qr_token, method }) {
+  await getOwnEvent(organizerId, event_id);
+  let token = qr_token.toLowerCase();
+  if (token.length < 64) {
+    const rows = await db.query(
+      `SELECT qr_token FROM tickets WHERE qr_token LIKE ? ORDER BY (event_id = ?) DESC, id LIMIT 2`,
+      [`${token}%`, event_id],
+    );
+    if (rows.length === 0) throw AppError.notFound('Mã vé không hợp lệ');
+    token = rows[0].qr_token;
+  }
+  try {
+    const [rows] = await db.callProc('sp_checkin_ticket', [event_id, token, staffUserId, method]);
+    const r = rows[0];
+    return { ...r, checked_in_count: Number(r.checked_in_count), total: Number(r.total) };
+  } catch (err) {
+    if (err instanceof AppError && err.code === 'CONFLICT') {
+      const who = await db.one(
+        'SELECT u.full_name FROM tickets t JOIN users u ON u.id = t.user_id WHERE t.qr_token = ?',
+        [token],
+      );
+      if (who) err.message = `${err.message} — ${who.full_name}`;
+    }
+    throw err;
+  }
+}
+
 module.exports = {
+  getCheckinInfo,
+  checkin,
   listAttendees,
   exportAttendeesCsv,
   listSpeakers,

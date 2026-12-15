@@ -1,0 +1,57 @@
+<%# O06 — Check-in (F26, P5.07). Quét QR bằng camera (html5-qrcode qua CDN, theo SPEC F26) hoặc nhập mã tay (16 ký tự đầu
+    hiện ở trang vé). Gọi POST /api/organizer/checkin; kết quả xanh/đỏ kèm tên + lý do; bộ đếm đã check-in / tổng vé. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %>
+    <div class="ss-shell-main" id="checkinPage" data-event-id="<%= event.id %>">
+      <div class="ss-page-head d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <div>
+          <span class="ss-eyebrow"><a class="text-reset" href="/organizer/events/<%= event.id %>/attendees"><%= event.title %></a></span>
+          <h1>Check-in</h1>
+        </div>
+        <div class="ss-checkin-counter" aria-live="polite">
+          <span class="ss-stat-value" id="ciCount"><%= checked_in_count %></span><span class="text-secondary"> / <span id="ciTotal"><%= total %></span> đã check-in</span>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-lg-6">
+          <section class="ss-panel h-100" aria-labelledby="scanHead">
+            <h2 id="scanHead" class="h6 fw-bold">Quét mã QR</h2>
+            <div id="qrReader" class="ss-qr-reader mb-3"></div>
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-primary" type="button" id="scanStart"><i class="bi bi-camera me-1" aria-hidden="true"></i>Bật camera</button>
+              <button class="btn btn-outline-secondary d-none" type="button" id="scanStop"><i class="bi bi-stop-circle me-1" aria-hidden="true"></i>Tắt camera</button>
+            </div>
+            <p class="small text-secondary mt-2 mb-0">Trình duyệt cần quyền camera (HTTPS hoặc localhost).</p>
+          </section>
+        </div>
+        <div class="col-lg-6 vstack gap-3">
+          <form class="ss-panel" id="manualForm" novalidate>
+            <h2 class="h6 fw-bold">Nhập mã tay</h2>
+            <label class="form-label small" for="manualCode">Mã vé (16 ký tự đầu trên trang vé)</label>
+            <div class="input-group">
+              <input class="form-control font-monospace" id="manualCode" name="qr_token" maxlength="64" autocomplete="off" spellcheck="false" placeholder="vd 3f9a1c0be27d4e56">
+              <button class="btn btn-primary" type="submit">Check-in</button>
+            </div>
+          </form>
+          <section class="ss-checkin-result" id="ciResult" aria-live="assertive" data-state="idle">
+            <i class="bi bi-qr-code" aria-hidden="true"></i>
+            <div>
+              <p class="fw-bold mb-0" id="ciTitle">Sẵn sàng</p>
+              <p class="small mb-0" id="ciDetail">Quét QR hoặc nhập mã để check-in.</p>
+            </div>
+          </section>
+          <section class="ss-panel" aria-labelledby="logHead">
+            <h2 id="logHead" class="h6 fw-bold">Vừa xử lý</h2>
+            <ul class="list-unstyled small mb-0" id="ciLog"><li class="text-secondary" data-empty>Chưa có lượt nào.</li></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js', '/js/pages/organizer-checkin.js'] }) %>
