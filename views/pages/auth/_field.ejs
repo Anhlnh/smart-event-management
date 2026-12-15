@@ -1,0 +1,11 @@
+<%# Ô nhập có nhãn và lỗi. Dùng: include('_field', { name, label, type, value, error, autocomplete, hint }) %>
+<div class="mb-3">
+  <label class="form-label" for="f-<%= name %>"><%= label %></label>
+  <input class="form-control <%= error ? 'is-invalid' : '' %>" id="f-<%= name %>" name="<%= name %>"
+         type="<%= typeof type !== 'undefined' ? type : 'text' %>"
+         value="<%= typeof value !== 'undefined' && value ? value : '' %>"
+         <% if (typeof autocomplete !== 'undefined') { %>autocomplete="<%= autocomplete %>"<% } %>
+         <% if (error) { %>aria-describedby="e-<%= name %>"<% } %> required>
+  <% if (error) { %><div class="invalid-feedback" id="e-<%= name %>"><%= error %></div><% } %>
+  <% if (typeof hint !== 'undefined' && hint && !error) { %><div class="form-text"><%= hint %></div><% } %>
+</div>

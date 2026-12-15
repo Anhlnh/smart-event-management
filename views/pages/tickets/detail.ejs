@@ -1,0 +1,40 @@
+<%# C11 — Chi tiết vé, mã QR lớn để check-in (F15). JS: public/js/pages/tickets-detail.js %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main class="container py-4">
+  <a class="small" href="/me/tickets">← Vé của tôi</a>
+  <div class="row justify-content-center mt-2">
+    <div class="col-12 col-md-8 col-lg-6">
+      <div class="ss-card p-4 text-center">
+        <h1 class="h5 mb-1"><%= ticket.title %></h1>
+        <p class="text-secondary small mb-3"><%= fmtDateTime(ticket.start_at) %> – <%= fmtDateTime(ticket.end_at) %></p>
+        <% if (ticket.status === 'valid' && ticket.qr_data_url) { %>
+          <img class="img-fluid mx-auto d-block mb-2" src="<%= ticket.qr_data_url %>" width="320" height="320" alt="Mã QR check-in của vé">
+          <p class="small text-secondary mb-3">Mã nhập tay: <code class="user-select-all"><%= ticket.qr_token.slice(0, 16) %>…</code></p>
+          <% if (ticket.checked_in_at) { %><div class="alert alert-success py-2">Đã check-in lúc <%= fmtDateTime(ticket.checked_in_at) %></div><% } %>
+        <% } else { %>
+          <div class="alert alert-secondary"><%= ticket.status === 'refund_pending' ? 'Vé đã huỷ, đang chờ hoàn tiền.' : 'Vé đã huỷ.' %></div>
+        <% } %>
+        <table class="table table-sm text-start small mb-3">
+          <tr><th class="text-secondary fw-normal">Loại vé</th><td><%= ticket.ticket_type %> · <%= fmtMoney(ticket.price) %></td></tr>
+          <tr><th class="text-secondary fw-normal">Mã đơn</th><td><%= ticket.order_code %></td></tr>
+          <tr><th class="text-secondary fw-normal">Địa điểm</th><td><%= ticket.mode === 'online' ? 'Trực tuyến' : [ticket.venue, ticket.address].filter(Boolean).join(', ') %></td></tr>
+          <% if (ticket.mode !== 'offline' && ticket.online_url && ticket.status === 'valid') { %>
+            <tr><th class="text-secondary fw-normal">Link tham gia</th><td><a href="<%= ticket.online_url %>" rel="noopener" target="_blank">Mở link</a></td></tr>
+          <% } %>
+        </table>
+        <div class="d-flex flex-wrap gap-2 justify-content-center">
+          <a class="btn btn-outline-primary" href="/events/<%= ticket.slug %>">Xem sự kiện</a>
+          <% if (ticket.can_cancel) { %>
+            <button class="btn btn-outline-danger" type="button" id="cancelBtn" data-ticket-id="<%= ticket.id %>"
+                    data-paid="<%= ticket.price > 0 ? '1' : '0' %>">Huỷ vé</button>
+          <% } else if (ticket.status === 'valid' && !ticket.checked_in_at) { %>
+            <span class="small text-secondary align-self-center">Chỉ huỷ được trước giờ bắt đầu 24 giờ.</span>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/tickets-detail.js'] }) %>

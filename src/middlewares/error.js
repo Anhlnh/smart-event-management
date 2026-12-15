@@ -9,6 +9,7 @@ function notFound(req, res, next) {
 }
 
 function errorHandler(err, req, res, next) {
+  if (res.headersSent) return next(err);
   const known = err instanceof AppError;
   const status = known ? err.status : 500;
   if (!known) console.error('[error]', req.method, req.originalUrl, err);
@@ -25,11 +26,30 @@ function errorHandler(err, req, res, next) {
   }
 
   if (status === 401) return res.redirect('/login');
-  return res.status(status).render(status === 404 ? 'errors/404' : 'errors/500', {
-    title: status === 404 ? 'Không tìm thấy' : 'Có lỗi xảy ra',
-    message: known ? err.message : 'Đã có lỗi xảy ra, vui lòng thử lại',
-    stack: env.isDev && !known ? err.stack : null,
+  // Lỗi xảy ra trước middleware locals/csrf (vd mất kết nối MySQL khi đọc session): đặt giá trị mặc định để
+  // view lỗi vẫn render được; render lỗi nữa thì trả chữ thuần, không để server sập vì gửi phản hồi hai lần.
+  Object.assign(res.locals, {
+    csrfToken: res.locals.csrfToken || '',
+    currentUser: res.locals.currentUser || null,
+    path: res.locals.path || req.path,
+    flash: res.locals.flash || [],
   });
+  return res.status(status).render(
+    status === 404 ? 'errors/404' : 'errors/500',
+    {
+      title: status === 404 ? 'Không tìm thấy' : 'Có lỗi xảy ra',
+      message: known ? err.message : 'Đã có lỗi xảy ra, vui lòng thử lại',
+      stack: env.isDev && !known ? err.stack : null,
+    },
+    (renderErr, html) => {
+      if (res.headersSent) return undefined;
+      if (renderErr) {
+        console.error('[error] không render được trang lỗi:', renderErr.message);
+        return res.type('text').send('Đã có lỗi xảy ra, vui lòng thử lại sau.');
+      }
+      return res.send(html);
+    },
+  );
 }
 
 module.exports = { notFound, errorHandler };

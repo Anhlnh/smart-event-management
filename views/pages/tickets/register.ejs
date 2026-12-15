@@ -1,0 +1,78 @@
+<%# C07 — Chọn loại vé và số lượng (F12). JS: public/js/pages/tickets-register.js %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main class="container py-4">
+  <nav aria-label="breadcrumb" class="small mb-2">
+    <a href="/events/<%= event.slug %>">← Quay lại sự kiện</a>
+  </nav>
+  <div class="row g-4">
+    <div class="col-12 col-lg-7">
+      <h1 class="h4 mb-1">Đăng ký vé</h1>
+      <p class="text-secondary mb-4"><%= event.title %></p>
+      <% if (!event.upcoming) { %>
+        <div class="alert alert-warning">Sự kiện đã bắt đầu, không thể đăng ký thêm.</div>
+      <% } else if (!types.length) { %>
+        <%- include('../../partials/components/empty-state', { message: 'Sự kiện chưa mở bán vé.' }) %>
+      <% } else { %>
+        <form id="registerForm" novalidate>
+          <div class="list-group mb-3">
+            <% types.forEach(function (t, i) { %>
+              <label class="list-group-item d-flex gap-3 align-items-start py-3 <%= t.can_buy ? '' : 'opacity-50' %>">
+                <input class="form-check-input mt-1" type="radio" name="ticket_type_id" value="<%= t.id %>"
+                       data-max="<%= t.can_buy %>" data-price="<%= t.price %>" <%= t.can_buy ? '' : 'disabled' %>
+                       <%= i === types.findIndex(function (x) { return x.can_buy; }) ? 'checked' : '' %>>
+                <span class="flex-grow-1">
+                  <span class="d-flex justify-content-between">
+                    <strong><%= t.name %></strong>
+                    <strong><%= fmtMoney(t.price) %></strong>
+                  </span>
+                  <span class="small text-secondary d-block">
+                    <% if (!t.on_sale) { %>
+                      <%= t.sale_start_at && new Date(String(t.sale_start_at).replace(' ', 'T')) > new Date() ? 'Mở bán từ ' + fmtDateTime(t.sale_start_at) : 'Đã hết thời gian bán' %>
+                    <% } else if (t.remaining <= 0) { %>
+                      <span class="text-danger">Đã hết vé</span>
+                    <% } else { %>
+                      Còn <%= t.remaining %> vé · tối đa <%= t.max_per_user %> vé/người<% if (t.held) { %> · bạn đang giữ <%= t.held %><% } %>
+                    <% } %>
+                  </span>
+                </span>
+              </label>
+            <% }) %>
+          </div>
+          <div class="row g-2 align-items-end mb-3">
+            <div class="col-6 col-sm-4">
+              <label class="form-label" for="quantity">Số lượng</label>
+              <select class="form-select" id="quantity" name="quantity">
+                <% var firstOk = types.find(function (x) { return x.can_buy; }); %>
+                <% for (var q = 1; q <= (firstOk ? firstOk.can_buy : 0); q++) { %><option value="<%= q %>"><%= q %></option><% } %>
+              </select>
+            </div>
+            <div class="col-6 col-sm-8 text-end">
+              <div class="small text-secondary">Tổng tiền</div>
+              <div class="fs-5 fw-semibold" id="total"><%= firstOk ? fmtMoney(firstOk.price) : '—' %></div>
+            </div>
+          </div>
+          <div class="alert alert-danger d-none" id="registerError" role="alert"></div>
+          <div class="d-flex justify-content-end">
+            <button class="btn btn-primary px-4" type="submit" id="registerBtn">Đăng ký vé</button>
+          </div>
+        </form>
+      <% } %>
+    </div>
+    <div class="col-12 col-lg-5">
+      <div class="ss-card p-3">
+        <div class="small text-secondary mb-1">Thời gian</div>
+        <div class="mb-3"><%= fmtDateTime(event.start_at) %> – <%= fmtDateTime(event.end_at) %></div>
+        <div class="small text-secondary mb-1">Địa điểm</div>
+        <div class="mb-3"><%= event.mode === 'online' ? 'Trực tuyến' : [event.venue, event.address].filter(Boolean).join(', ') %></div>
+        <div class="small text-secondary mb-1">Ban tổ chức</div>
+        <div><%= event.organizer_name %></div>
+        <hr>
+        <p class="small text-secondary mb-0">Vé miễn phí được phát ngay và gửi qua email kèm mã QR. Vé có phí được giữ chỗ
+          15 phút để thanh toán. Có thể huỷ vé trước giờ bắt đầu ít nhất 24 giờ.</p>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/tickets-register.js'] }) %>
