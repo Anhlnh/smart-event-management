@@ -1,0 +1,29 @@
+<%# Thẻ video (VOD) dùng chung. Dùng: include('../../partials/components/video-card', { video: v })
+    video là VideoCard trong docs/API_CONTRACT.md mục 7: { id, title, thumbnail_url, duration_seconds, event_title, visibility, can_watch }.
+    can_watch = false thì hiện khoá kèm lý do theo visibility (quyền thật kiểm tra ở API stream). %>
+<%
+  const lockText = { attendees: 'Dành cho người có vé', registered: 'Cần đăng nhập', private: 'Riêng tư' };
+  const locked = video.can_watch === false;
+%>
+<article class="card ss-card ss-video-card h-100">
+  <div class="ss-card-media">
+    <img src="<%= video.thumbnail_url || '/img/video-placeholder.svg' %>" alt="<%= video.title %>" loading="lazy" width="640" height="360">
+    <span class="ss-play" aria-hidden="true"><i class="bi <%= locked ? 'bi-lock-fill' : 'bi-play-fill' %>"></i></span>
+    <% if (video.duration_seconds) { %><span class="ss-card-overlay"><%= fmtDuration(video.duration_seconds) %></span><% } %>
+  </div>
+  <div class="card-body d-flex flex-column gap-2">
+    <h3 class="ss-card-title mb-0">
+      <a class="stretched-link text-reset text-decoration-none" href="/videos/<%= video.id %>"><%= video.title %></a>
+    </h3>
+    <% if (video.event_title) { %>
+      <div class="ss-card-meta"><i class="bi bi-calendar3" aria-hidden="true"></i><span class="text-truncate"><%= video.event_title %></span></div>
+    <% } %>
+    <div class="mt-auto pt-1">
+      <% if (locked) { %>
+        <span class="ss-badge ss-badge-warning"><i class="bi bi-lock" aria-hidden="true"></i><%= lockText[video.visibility] || 'Chưa có quyền xem' %></span>
+      <% } else { %>
+        <span class="ss-badge ss-badge-success"><i class="bi bi-play-circle" aria-hidden="true"></i>Xem ngay</span>
+      <% } %>
+    </div>
+  </div>
+</article>

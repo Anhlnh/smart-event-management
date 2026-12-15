@@ -1,0 +1,112 @@
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container py-4">
+  <header class="ss-page-head">
+    <span class="ss-eyebrow">Chỉ có ở môi trường development</span>
+    <h1>Thành phần giao diện dùng chung</h1>
+    <p class="text-secondary mb-0">Xem nhanh các partial trong <code>views/partials/components</code> và token trong <code>tokens.css</code>. Cách dùng ghi ở đầu mỗi file.</p>
+  </header>
+
+  <section class="mb-5" aria-labelledby="dcColors">
+    <h2 class="ss-section-title mb-3" id="dcColors">Màu</h2>
+    <div class="row g-2">
+      <% [['--ss-primary', 'primary'], ['--ss-secondary', 'secondary'], ['--ss-accent-soft', 'accent-soft'], ['--ss-surface-soft', 'surface-soft'], ['--ss-bg', 'bg'], ['--ss-bg-deep', 'bg-deep'], ['--ss-success', 'success'], ['--ss-warning', 'warning'], ['--ss-danger', 'danger']].forEach(function (c) { %>
+        <div class="col-4 col-md-2"><div class="ss-swatch" data-swatch="<%= c[1] %>"></div><code class="small"><%= c[0] %></code></div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="mb-5" aria-labelledby="dcButtons">
+    <h2 class="ss-section-title mb-3" id="dcButtons">Nút, badge, thông báo</h2>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <button class="btn btn-primary" type="button">Đăng ký vé</button>
+      <button class="btn btn-outline-primary" type="button">Lưu nháp</button>
+      <button class="btn btn-secondary" type="button">Gửi duyệt</button>
+      <button class="btn btn-outline-secondary" type="button">Xem thêm</button>
+      <button class="btn btn-light" type="button">Để sau</button>
+      <button class="btn btn-danger" type="button">Huỷ vé</button>
+      <button class="btn btn-primary" type="button" disabled>Đã hết vé</button>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <span class="ss-badge">Công nghệ</span>
+      <span class="ss-badge ss-badge-success">Đã thanh toán</span>
+      <span class="ss-badge ss-badge-warning">Chờ duyệt</span>
+      <span class="ss-badge ss-badge-danger">Đã huỷ</span>
+      <span class="badge rounded-pill text-bg-secondary">draft</span>
+      <span class="badge rounded-pill text-bg-warning">pending</span>
+      <span class="badge rounded-pill text-bg-success">published</span>
+      <span class="badge rounded-pill text-bg-danger">rejected</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-secondary" type="button" data-demo="toast">Thử ui.toast</button>
+      <button class="btn btn-outline-secondary" type="button" data-demo="confirm">Thử ui.confirm</button>
+      <button class="btn btn-outline-danger" type="button" data-bs-toggle="modal" data-bs-target="#demoConfirm">Mở confirm-modal</button>
+    </div>
+    <%- include('../../partials/components/confirm-modal', { id: 'demoConfirm', title: 'Huỷ vé này?', message: 'Vé sẽ được trả lại cho ban tổ chức. Bạn không thể hoàn tác.', action: '/dev/components', okText: 'Huỷ vé', danger: true }) %>
+  </section>
+
+  <section class="mb-5" aria-labelledby="dcForm">
+    <h2 class="ss-section-title mb-3" id="dcForm">Form</h2>
+    <form class="ss-form-card" novalidate>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="dcName">Họ tên</label>
+          <input class="form-control" id="dcName" value="Nguyễn Văn A">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="dcEmail">Email</label>
+          <input class="form-control is-invalid" id="dcEmail" value="abc@" aria-describedby="dcEmailErr">
+          <div class="invalid-feedback" id="dcEmailErr">Email không hợp lệ</div>
+        </div>
+      </div>
+      <div class="d-flex justify-content-end mt-3"><button class="btn btn-primary" type="button">Lưu thay đổi</button></div>
+    </form>
+  </section>
+
+  <section class="mb-5" aria-labelledby="dcEvent">
+    <h2 class="ss-section-title mb-3" id="dcEvent">event-card</h2>
+    <div class="row g-3">
+      <% events.forEach(function (e) { %>
+        <div class="col-12 col-sm-6 col-lg-4"><%- include('../../partials/components/event-card', { event: e }) %></div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="mb-5" aria-labelledby="dcVideo">
+    <h2 class="ss-section-title mb-3" id="dcVideo">video-card</h2>
+    <div class="row g-3">
+      <% videos.forEach(function (v) { %>
+        <div class="col-12 col-sm-6 col-lg-4"><%- include('../../partials/components/video-card', { video: v }) %></div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="mb-5" aria-labelledby="dcStates">
+    <h2 class="ss-section-title mb-3" id="dcStates">Rỗng, đang tải, lỗi</h2>
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><%- include('../../partials/components/empty-state', { message: 'Bạn chưa có vé nào.', actionHref: '/events', actionText: 'Tìm sự kiện', icon: 'bi-ticket-perforated' }) %></div>
+      <div class="col-md-6"><%- include('../../partials/components/error-state', { retry: true }) %></div>
+    </div>
+    <%- include('../../partials/components/loading', { count: 3 }) %>
+    <%- include('../../partials/components/loading', { variant: 'inline', message: 'Đang tải bình luận' }) %>
+  </section>
+
+  <section class="mb-5" aria-labelledby="dcPage">
+    <h2 class="ss-section-title mb-3" id="dcPage">pagination</h2>
+    <%- include('../../partials/components/pagination', { meta, query: { category: 'cong-nghe' } }) %>
+  </section>
+
+  <section class="mb-5" aria-labelledby="dcSidebar">
+    <h2 class="ss-section-title mb-3" id="dcSidebar">sidebar-organizer và sidebar-admin</h2>
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="ss-shell"><%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %><div class="ss-shell-main"><div class="ss-state">Nội dung trang O02</div></div></div>
+      </div>
+      <div class="col-lg-6">
+        <div class="ss-shell"><%- include('../../partials/components/sidebar-admin', { active: 'events' }) %><div class="ss-shell-main"><div class="ss-state">Nội dung trang A02</div></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/pages-dev-components.js'] }) %>
