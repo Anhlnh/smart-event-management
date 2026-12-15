@@ -4,8 +4,8 @@ const { Server } = require('socket.io');
 
 let io = null;
 
-// Ví dụ khi đã có: require('./qa.socket')
-const HANDLERS = [require('./support.socket')]; // P6.05
+// Thêm handler module mới vào mảng dưới đây.
+const HANDLERS = [require('./support.socket'), require('./qa.socket')]; // P6.05, P6.07
 
 function initSockets(httpServer, sessionMiddleware) {
   io = new Server(httpServer);
