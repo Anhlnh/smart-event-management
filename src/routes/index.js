@@ -17,6 +17,6 @@ router.use(require('../modules/notifications/notifications.routes')); // P4.11
 // router.use(require('../modules/qa/qa.routes'));              // P6.07
 // router.use(require('../modules/support/support.routes'));    // P6.05
 router.use(require('../modules/organizer/organizer.routes')); // P5.x, P6.03
-// router.use(require('../modules/admin/admin.routes'));        // P6.08, P6.09
+router.use(require('../modules/admin/admin.routes')); // P6.08, P6.09
 
 module.exports = router;

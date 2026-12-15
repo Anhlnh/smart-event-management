@@ -1,0 +1,70 @@
+<%# A03 — Duyệt ban tổ chức (F36, P6.08). Duyệt/từ chối gọi POST /api/admin/organizers/:id/review. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const statusInfo = {
+    pending: { label: 'Chờ duyệt', badge: 'ss-badge-warning' },
+    approved: { label: 'Đã duyệt', badge: 'ss-badge-success' },
+    rejected: { label: 'Bị từ chối', badge: 'ss-badge-danger' },
+  };
+  const tabs = [{ key: '', label: 'Tất cả' }].concat(Object.keys(statusInfo).map(function (k) { return { key: k, label: statusInfo[k].label }; }));
+%>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-admin', { active: 'organizers' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow">Khu quản trị</span>
+        <h1>Duyệt ban tổ chức</h1>
+        <p class="text-secondary mb-0">Yêu cầu trở thành ban tổ chức. Duyệt thì tài khoản được chuyển sang vai trò ban tổ chức ngay.</p>
+      </div>
+
+      <nav class="ss-tabs mb-3" aria-label="Lọc theo trạng thái">
+        <% tabs.forEach(function (t) { %>
+          <a class="ss-tab <%= filters.status === t.key ? 'active' : '' %>" href="?<%= t.key ? 'status=' + t.key : '' %>" <% if (filters.status === t.key) { %>aria-current="page"<% } %>><%= t.label %></a>
+        <% }) %>
+      </nav>
+
+      <% if (organizers.length === 0) { %>
+        <%- include('../../partials/components/empty-state', { message: filters.status === 'pending' ? 'Không có yêu cầu nào đang chờ duyệt.' : 'Không có yêu cầu nào.', icon: 'bi-person-check' }) %>
+      <% } else { %>
+        <ul class="list-unstyled mb-3">
+          <% organizers.forEach(function (o) { const st = statusInfo[o.status]; %>
+            <li class="ss-panel ss-org-event" data-review-item="<%= o.id %>" data-review-name="<%= o.name %>">
+              <div class="ss-upcoming-text">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <span class="ss-badge <%= st.badge %>" data-status-badge><%= st.label %></span>
+                  <h2 class="h6 fw-bold mb-0"><%= o.name %></h2>
+                </div>
+                <p class="small text-secondary mb-1">
+                  Tài khoản: <%= o.user_name %> (<%= o.user_email %>) · Gửi lúc <%= fmtDateTime(o.created_at) %>
+                </p>
+                <p class="small text-secondary mb-1">
+                  Liên hệ: <%= o.contact_name %> · <%= o.contact_email %><% if (o.contact_phone) { %> · <%= o.contact_phone %><% } %>
+                </p>
+                <% if (o.description) { %><p class="small mb-1"><%= o.description %></p><% } %>
+                <% if (o.proof_url) { %>
+                  <a class="small" href="<%= o.proof_url %>" target="_blank" rel="noopener noreferrer"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>Xem giấy tờ minh chứng</a>
+                <% } %>
+                <% if (o.status === 'rejected' && o.reject_reason) { %>
+                  <p class="small text-danger mb-0 mt-1">Lý do từ chối: <%= o.reject_reason %></p>
+                <% } %>
+              </div>
+              <% if (o.status === 'pending') { %>
+                <div class="d-flex flex-wrap gap-2">
+                  <button class="btn btn-sm btn-success" type="button" data-review="approve"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Duyệt</button>
+                  <button class="btn btn-sm btn-outline-danger" type="button" data-review="reject"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Từ chối</button>
+                </div>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+        <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('_reject-modal') %>
+<div hidden data-review-config data-endpoint="/api/admin/organizers/:id/review" data-approved-label="Đã duyệt" data-approve-confirm="Duyệt yêu cầu này? Tài khoản sẽ thành ban tổ chức."></div>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/admin-review.js'] }) %>

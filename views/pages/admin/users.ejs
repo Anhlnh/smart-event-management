@@ -1,0 +1,74 @@
+<%# A04 — Người dùng (F37, P6.08). Khoá/mở gọi POST /api/admin/users/:id/lock|unlock; không có nút cho chính mình. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<% const roleLabels = { attendee: 'Khán giả', organizer: 'Ban tổ chức', admin: 'Quản trị viên' }; %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-admin', { active: 'users' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow">Khu quản trị</span>
+        <h1>Người dùng</h1>
+        <p class="text-secondary mb-0">Khoá tài khoản sẽ đăng xuất người đó khỏi mọi thiết bị.</p>
+      </div>
+
+      <form class="row g-2 mb-3" method="get" action="/admin/users" role="search">
+        <div class="col-12 col-md-6">
+          <label class="visually-hidden" for="admUserQ">Tìm theo tên hoặc email</label>
+          <input class="form-control" id="admUserQ" type="search" name="q" maxlength="100" value="<%= filters.q %>" placeholder="Tìm theo tên hoặc email">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="visually-hidden" for="admUserRole">Vai trò</label>
+          <select class="form-select" id="admUserRole" name="role">
+            <option value="">Mọi vai trò</option>
+            <% Object.keys(roleLabels).forEach(function (k) { %><option value="<%= k %>" <%= filters.role === k ? 'selected' : '' %>><%= roleLabels[k] %></option><% }) %>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="visually-hidden" for="admUserLocked">Trạng thái</label>
+          <select class="form-select" id="admUserLocked" name="locked">
+            <option value="">Mọi trạng thái</option>
+            <option value="no" <%= filters.locked === 'no' ? 'selected' : '' %>>Đang hoạt động</option>
+            <option value="yes" <%= filters.locked === 'yes' ? 'selected' : '' %>>Đã khoá</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-2 d-grid">
+          <button class="btn btn-outline-primary" type="submit"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Lọc</button>
+        </div>
+      </form>
+
+      <% if (users.length === 0) { %>
+        <%- include('../../partials/components/empty-state', { message: 'Không có người dùng nào khớp bộ lọc.', icon: 'bi-people' }) %>
+      <% } else { %>
+        <div class="table-responsive ss-panel p-0 mb-3">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr><th scope="col">Người dùng</th><th scope="col">Vai trò</th><th scope="col" class="text-end">Vé hợp lệ</th><th scope="col">Ngày tạo</th><th scope="col">Trạng thái</th><th scope="col"><span class="visually-hidden">Thao tác</span></th></tr>
+            </thead>
+            <tbody>
+              <% users.forEach(function (u) { %>
+                <tr data-user-id="<%= u.id %>" data-user-name="<%= u.full_name %>">
+                  <td><div class="fw-semibold"><%= u.full_name %></div><div class="small text-secondary"><%= u.email %></div></td>
+                  <td><%= roleLabels[u.role] %></td>
+                  <td class="text-end"><%= u.ticket_count %></td>
+                  <td class="small"><%= fmtDate(u.created_at) %></td>
+                  <td><span class="ss-badge <%= u.is_locked ? 'ss-badge-danger' : 'ss-badge-success' %>" data-lock-badge><%= u.is_locked ? 'Đã khoá' : 'Hoạt động' %></span></td>
+                  <td class="text-end">
+                    <% if (u.id === me) { %>
+                      <span class="small text-secondary">Bạn</span>
+                    <% } else { %>
+                      <button class="btn btn-sm <%= u.is_locked ? 'btn-outline-success' : 'btn-outline-danger' %>" type="button" data-lock-toggle="<%= u.is_locked ? 'unlock' : 'lock' %>"><%= u.is_locked ? 'Mở khoá' : 'Khoá' %></button>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/admin-users.js'] }) %>
