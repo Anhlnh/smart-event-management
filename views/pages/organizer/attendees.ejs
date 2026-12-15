@@ -1,0 +1,81 @@
+<%# O05 — Người đăng ký (F25, P5.06). Tìm tên/email, lọc loại vé và check-in (bộ lọc trên URL); xuất CSV theo cùng bộ lọc. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const csvParams = new URLSearchParams(Object.assign({ export: 'csv' }, filters.q ? { q: filters.q } : {}, filters.ticket_type_id ? { ticket_type_id: filters.ticket_type_id } : {}, filters.checked ? { checked: filters.checked } : {})).toString();
+  const hasFilter = filters.q || filters.ticket_type_id || filters.checked;
+%>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head d-flex flex-wrap align-items-end justify-content-between gap-3">
+        <div>
+          <span class="ss-eyebrow"><a class="text-reset" href="/organizer/events/<%= event.id %>/edit"><%= event.title %></a></span>
+          <h1>Người đăng ký</h1>
+          <p class="text-secondary mb-0"><%= summary.total %> vé hợp lệ · <%= summary.checked_in %> đã check-in</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-outline-primary" href="/organizer/events/<%= event.id %>/checkin"><i class="bi bi-qr-code-scan me-2" aria-hidden="true"></i>Check-in</a>
+          <a class="btn btn-primary" href="?<%= csvParams %>"><i class="bi bi-download me-2" aria-hidden="true"></i>Xuất CSV</a>
+        </div>
+      </div>
+
+      <form class="ss-panel row g-2 align-items-end mb-3" method="get" role="search">
+        <div class="col-md-5">
+          <label class="form-label small" for="aq">Tên hoặc email</label>
+          <input class="form-control" id="aq" type="search" name="q" maxlength="100" value="<%= filters.q %>">
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small" for="att">Loại vé</label>
+          <select class="form-select" id="att" name="ticket_type_id">
+            <option value="">Tất cả</option>
+            <% ticketTypes.forEach(function (t) { %><option value="<%= t.id %>" <%= String(t.id) === String(filters.ticket_type_id) ? 'selected' : '' %>><%= t.name %></option><% }) %>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small" for="ack">Check-in</label>
+          <select class="form-select" id="ack" name="checked">
+            <option value="">Tất cả</option>
+            <option value="yes" <%= filters.checked === 'yes' ? 'selected' : '' %>>Đã check-in</option>
+            <option value="no" <%= filters.checked === 'no' ? 'selected' : '' %>>Chưa check-in</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-grid">
+          <button class="btn btn-outline-primary" type="submit"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Lọc</button>
+        </div>
+      </form>
+
+      <% if (items.length === 0) { %>
+        <%- include('../../partials/components/empty-state', { message: hasFilter ? 'Không có người đăng ký khớp bộ lọc.' : 'Chưa có ai đăng ký sự kiện này.', icon: 'bi-people' }) %>
+      <% } else { %>
+        <div class="table-responsive ss-panel p-0 mb-3">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr><th scope="col">Người tham gia</th><th scope="col">Loại vé</th><th scope="col">Đăng ký</th><th scope="col">Check-in</th></tr>
+            </thead>
+            <tbody>
+              <% items.forEach(function (a) { %>
+                <tr>
+                  <td>
+                    <span class="fw-semibold"><%= a.full_name %></span>
+                    <span class="d-block small text-secondary"><%= a.email %><% if (a.phone) { %> · <%= a.phone %><% } %></span>
+                  </td>
+                  <td><%= a.ticket_type %><% if (a.status === 'refund_pending') { %> <span class="ss-badge ss-badge-warning">Chờ hoàn tiền</span><% } %></td>
+                  <td class="small"><%= fmtDateTime(a.issued_at) %></td>
+                  <td>
+                    <% if (a.checked_in_at) { %><span class="ss-badge ss-badge-success"><i class="bi bi-check2" aria-hidden="true"></i><%= fmtDateTime(a.checked_in_at) %></span>
+                    <% } else { %><span class="small text-secondary">Chưa</span><% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>

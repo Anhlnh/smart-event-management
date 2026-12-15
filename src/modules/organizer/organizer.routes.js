@@ -22,6 +22,7 @@ router.get('/organizer/events', organizerOnly, listEventsRules, validate, contro
 router.get('/organizer/events/new', organizerOnly, controller.newEventPage);
 router.get('/organizer/events/:id/edit', organizerOnly, idParam, validate, controller.editEventPage);
 router.get('/organizer/events/:id/speakers', organizerOnly, idParam, validate, controller.speakersPage);
+router.get('/organizer/events/:id/attendees', organizerOnly, idParam, validate, controller.attendeesPage);
 
 // API
 router.get('/api/organizer/speakers', organizerOnly, controller.listSpeakersApi);
