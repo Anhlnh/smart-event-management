@@ -1,0 +1,45 @@
+<%# Khung chat agent nổi (P2.04, AI02). Được include sẵn ở partial scripts nên có trên mọi trang; JS ở public/js/agent-chat.js.
+    Gọi POST /api/agent/chat → AgentReply { session_id, reply, cards[] }; nút "Gặp nhân viên" gọi POST /api/agent/handoff.
+    API chưa có (404) thì JS chạy chế độ thử, trả lời đúng dạng AgentReply bằng dữ liệu thật từ GET /api/events. %>
+<div class="ss-chat" data-agent-chat data-logged-in="<%= currentUser ? '1' : '0' %>">
+  <button class="ss-chat-fab btn btn-primary" type="button" data-chat-toggle aria-controls="ssChatPanel" aria-expanded="false">
+    <i class="bi bi-chat-dots-fill" aria-hidden="true"></i><span class="ss-chat-fab-text">Hỏi trợ lý</span>
+  </button>
+
+  <section class="ss-chat-panel" id="ssChatPanel" role="dialog" aria-modal="false" aria-labelledby="ssChatTitle" hidden>
+    <header class="ss-chat-head">
+      <span class="ss-chat-avatar" aria-hidden="true"><i class="bi bi-stars"></i></span>
+      <div class="flex-grow-1 min-w-0">
+        <h2 class="ss-chat-title" id="ssChatTitle">Trợ lý SEMS</h2>
+        <p class="ss-chat-sub mb-0" data-chat-status>Hỏi về sự kiện, vé và lịch</p>
+      </div>
+      <button class="btn ss-chat-icon-btn" type="button" data-chat-reset aria-label="Bắt đầu cuộc trò chuyện mới" title="Cuộc trò chuyện mới"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+      <button class="btn ss-chat-icon-btn" type="button" data-chat-toggle aria-label="Đóng khung chat"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </header>
+
+    <div class="ss-chat-body" data-chat-log role="log" aria-live="polite" aria-relevant="additions">
+      <div class="ss-chat-welcome" data-chat-welcome>
+        <p class="mb-2">Chào bạn, mình có thể giúp tìm sự kiện phù hợp, xem vé của bạn hoặc giải thích quy định.</p>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="ss-chat-chip" type="button" data-chat-suggest>Tuần này có workshop miễn phí nào?</button>
+          <button class="ss-chat-chip" type="button" data-chat-suggest>Sự kiện trực tuyến về AI</button>
+          <button class="ss-chat-chip" type="button" data-chat-suggest>Huỷ vé như thế nào?</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ss-chat-typing" data-chat-typing hidden>
+      <span class="ss-chat-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Trợ lý đang trả lời</span>
+    </div>
+
+    <form class="ss-chat-form" data-chat-form novalidate>
+      <label class="visually-hidden" for="ssChatInput">Tin nhắn cho trợ lý</label>
+      <textarea class="form-control" id="ssChatInput" name="message" rows="1" maxlength="1000" placeholder="Nhập câu hỏi…" required></textarea>
+      <button class="btn btn-primary ss-btn-icon" type="submit" aria-label="Gửi"><i class="bi bi-send-fill" aria-hidden="true"></i></button>
+    </form>
+    <div class="ss-chat-foot">
+      <button class="btn btn-link btn-sm p-0" type="button" data-chat-handoff><i class="bi bi-headset me-1" aria-hidden="true"></i>Gặp nhân viên</button>
+      <span>Trợ lý AI có thể nhầm, hãy kiểm tra lại thông tin vé.</span>
+    </div>
+  </section>
+</div>
