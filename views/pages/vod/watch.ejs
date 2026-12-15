@@ -1,6 +1,7 @@
 <%# C13 — Trình xem video (F17, P3.07). Trang không chứa link phát: public/js/pages/vod-watch.js gọi
     GET /api/videos/:id/stream (server kiểm tra quyền) rồi phát bằng thẻ <video> + hls.js (Safari phát HLS gốc).
-    Chương bấm để nhảy; vị trí lưu mỗi 15 giây qua PUT /api/videos/:id/progress khi đã đăng nhập. %>
+    Chương bấm để nhảy; vị trí lưu mỗi 15 giây qua PUT /api/videos/:id/progress khi đã đăng nhập.
+    Bình luận theo mốc (P3.09): public/js/pages/vod-comments.js. %>
 <%- include('../../partials/head', { title }) %>
 <%- include('../../partials/header') %>
 <% const visibilityText = { public: 'Công khai', attendees: 'Dành cho người có vé', paid: 'Video trả phí' }; %>
@@ -58,6 +59,34 @@
         Thuộc sự kiện <a href="/events/<%= video.event_slug %>"><%= video.event_title %></a>
         · <a href="/organizers/<%= video.organizer_slug %>"><%= video.organizer_name %></a>
       </p>
+
+      <% if (canWatch) { %>
+        <section class="ss-detail-block mt-4" aria-labelledby="commentTitle" data-comments>
+          <h2 class="ss-section-title" id="commentTitle">Bình luận <span class="ss-tab-count" data-comment-count></span></h2>
+          <% if (canComment) { %>
+            <form class="ss-comment-form" data-comment-form novalidate>
+              <label class="visually-hidden" for="commentContent">Bình luận của bạn</label>
+              <textarea class="form-control" id="commentContent" name="content" rows="2" maxlength="1000" required
+                        placeholder="Viết bình luận về đoạn đang xem…"></textarea>
+              <div class="invalid-feedback">Nhập bình luận (tối đa 1000 ký tự).</div>
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" id="commentAt" checked data-comment-at>
+                  <label class="form-check-label small" for="commentAt">Gắn mốc <span data-comment-at-text>0:00</span></label>
+                </div>
+                <button class="btn btn-primary" type="submit">Gửi bình luận</button>
+              </div>
+            </form>
+          <% } else if (!currentUser) { %>
+            <p class="small text-secondary"><a href="/login">Đăng nhập</a> để bình luận.</p>
+          <% } %>
+          <div class="mt-3" data-comment-loading><%- include('../../partials/components/loading', { variant: 'inline', message: 'Đang tải bình luận' }) %></div>
+          <div data-comment-error hidden><%- include('../../partials/components/error-state', { message: 'Chưa tải được bình luận.', retry: true }) %></div>
+          <p class="small text-secondary mt-3 mb-0" data-comment-empty hidden>Chưa có bình luận nào. Hãy là người đầu tiên.</p>
+          <ul class="ss-comments list-unstyled mb-0" data-comment-list></ul>
+          <button class="btn btn-outline-primary btn-sm mt-3" type="button" data-comment-more hidden>Xem thêm bình luận</button>
+        </section>
+      <% } %>
     </div>
 
     <aside class="col-lg-4 d-flex flex-column gap-3">
@@ -91,4 +120,4 @@
   </div>
 </main>
 <%- include('../../partials/footer') %>
-<%- include('../../partials/scripts', { pageScripts: canWatch ? ['https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js', '/js/pages/vod-watch.js'] : ['/js/pages/vod-watch.js'] }) %>
+<%- include('../../partials/scripts', { pageScripts: canWatch ? ['https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js', '/js/pages/vod-watch.js', '/js/pages/vod-comments.js'] : ['/js/pages/vod-watch.js'] }) %>

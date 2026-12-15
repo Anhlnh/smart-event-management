@@ -180,9 +180,18 @@ async function getWatchPage(id, user) {
   ]);
   const publicVideo = { ...video };
   delete publicVideo.cloudinary_public_id; // link phát chỉ trả qua API stream
+  let canComment = Boolean(user && canWatch);
+  if (canComment) {
+    try {
+      assertCanComment(user, video);
+    } catch {
+      canComment = false;
+    }
+  }
   return {
     video: publicVideo,
     canWatch,
+    canComment,
     lockReason: canWatch ? null : lockReason(user, video),
     chapters,
     related,
@@ -249,7 +258,94 @@ async function listHistory(user, paging) {
   };
 }
 
+// ------------------------------------------------------------------ F18: bình luận theo mốc (P3.09)
+
+/** Bình luận được gửi khi xem được video; theo SPEC mục 1: người tham gia, BTC (sự kiện của người khác); admin không. */
+function assertCanComment(user, video) {
+  if (user.role === 'admin') throw AppError.forbidden('Tài khoản quản trị không bình luận video');
+  if (user.organizer_id && Number(user.organizer_id) === Number(video.organizer_id)) {
+    throw AppError.forbidden('Ban tổ chức không bình luận video sự kiện của mình');
+  }
+}
+
+function toComment(row, user) {
+  return {
+    id: row.id,
+    user_name: row.user_name,
+    content: row.content,
+    at_seconds: row.at_seconds,
+    created_at: row.created_at,
+    is_mine: Boolean(user && Number(user.id) === Number(row.user_id)),
+  };
+}
+
+/** GET /api/videos/:id/comments — chỉ người xem được video mới đọc được bình luận. Mới nhất trước. Trả { items, meta }. */
+async function listComments(id, user, paging) {
+  const video = await findVisibleVideo(id);
+  if (!(await canWatchVideo(user, video))) {
+    if (!user) throw AppError.unauthorized('Đăng nhập để xem bình luận');
+    throw AppError.forbidden(lockReason(user, video));
+  }
+  const [rows, count] = await Promise.all([
+    db.query(
+      `SELECT c.id, c.user_id, u.full_name AS user_name, c.content, c.at_seconds, c.created_at
+       FROM video_comments c JOIN users u ON u.id = c.user_id
+       WHERE c.video_id = ? AND c.is_hidden = 0
+       ORDER BY c.created_at DESC, c.id DESC
+       LIMIT ? OFFSET ?`,
+      [video.id, paging.limit, paging.offset],
+    ),
+    db.one('SELECT COUNT(*) AS total FROM video_comments WHERE video_id = ? AND is_hidden = 0', [video.id]),
+  ]);
+  return { items: rows.map((r) => toComment(r, user)), meta: buildMeta(paging, count.total) };
+}
+
+/** POST /api/videos/:id/comments { content, at_seconds? } → Comment. Mốc vượt thời lượng thì kẹp về cuối video. */
+async function addComment(id, user, { content, at_seconds: atSeconds }) {
+  const video = await findVisibleVideo(id);
+  if (!(await canWatchVideo(user, video))) throw AppError.forbidden(lockReason(user, video));
+  assertCanComment(user, video);
+  let at = atSeconds === undefined || atSeconds === null ? null : Math.max(0, Math.floor(atSeconds));
+  if (at !== null && video.duration_seconds) at = Math.min(at, video.duration_seconds);
+  const result = await db.query('INSERT INTO video_comments (video_id, user_id, content, at_seconds) VALUES (?, ?, ?, ?)', [
+    video.id,
+    user.id,
+    content,
+    at,
+  ]);
+  const row = await db.one(
+    `SELECT c.id, c.user_id, u.full_name AS user_name, c.content, c.at_seconds, c.created_at
+     FROM video_comments c JOIN users u ON u.id = c.user_id WHERE c.id = ?`,
+    [result.insertId],
+  );
+  return toComment(row, user);
+}
+
+/**
+ * POST /api/comments/:id/report { reason? } → { reported: true }. Mỗi người báo một bình luận một lần (gọi lặp không lỗi);
+ * không tự báo bình luận của mình. Admin xử lý ở A06 (P6.09).
+ */
+async function reportComment(commentId, user, reason) {
+  const comment = await db.one(
+    `SELECT c.id, c.user_id, c.video_id FROM video_comments c WHERE c.id = ? AND c.is_hidden = 0`,
+    [commentId],
+  );
+  if (!comment) throw AppError.notFound('Không tìm thấy bình luận');
+  const video = await findVisibleVideo(comment.video_id);
+  if (!(await canWatchVideo(user, video))) throw AppError.notFound('Không tìm thấy bình luận');
+  if (Number(comment.user_id) === Number(user.id)) throw AppError.conflict('Không thể báo cáo bình luận của chính bạn');
+  await db.query('INSERT IGNORE INTO comment_reports (comment_id, reporter_id, reason) VALUES (?, ?, ?)', [
+    comment.id,
+    user.id,
+    reason || null,
+  ]);
+  return { reported: true };
+}
+
 module.exports = {
+  listComments,
+  addComment,
+  reportComment,
   listHistory,
   getWatchPage,
   getStream,

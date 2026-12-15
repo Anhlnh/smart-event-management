@@ -28,4 +28,38 @@ const progressRules = [
 // GET /me/history (C14, P3.08).
 const pageRules = [query('page').optional().isInt({ min: 1 }).withMessage('Trang không hợp lệ')];
 
-module.exports = { listRules, idRules, progressRules, pageRules };
+// Bình luận theo mốc (F18, P3.09).
+const commentListRules = [
+  ...idRules,
+  query('page').optional().isInt({ min: 1 }).withMessage('Trang không hợp lệ'),
+  query('limit').optional().isInt({ min: 1, max: 50 }).withMessage('Số dòng mỗi trang tối đa 50'),
+];
+const commentRules = [
+  ...idRules,
+  body('content')
+    .isString()
+    .withMessage('Nhập nội dung bình luận')
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage('Nhập nội dung bình luận')
+    .bail()
+    .isLength({ max: 1000 })
+    .withMessage('Bình luận tối đa 1000 ký tự'),
+  body('at_seconds')
+    .optional({ values: 'null' })
+    .isInt({ min: 0, max: 86400 })
+    .withMessage('Mốc thời gian không hợp lệ')
+    .toInt(),
+];
+const reportRules = [
+  param('id').isInt({ min: 1 }).withMessage('Mã bình luận không hợp lệ').toInt(),
+  body('reason')
+    .optional({ values: 'falsy' })
+    .isString()
+    .trim()
+    .isLength({ max: 300 })
+    .withMessage('Lý do tối đa 300 ký tự'),
+];
+
+module.exports = { listRules, idRules, progressRules, pageRules, commentListRules, commentRules, reportRules };
