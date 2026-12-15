@@ -2099,3 +2099,10 @@ h6,
   flex: 1 1 16rem;
   min-width: 0;
 }
+.ss-org-event {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
