@@ -98,7 +98,26 @@ const deleteSpeakerApi = async (req, res) => res.ok(await organizerService.delet
 const speakerAvatarApi = async (req, res) =>
   res.ok(await organizerService.updateSpeakerAvatar(orgId(req), req.params.id, req.file));
 
+/** GET /organizer/events/:id/attendees (?export=csv) — O05 (P5.06) */
+async function attendeesPage(req, res) {
+  const filters = {
+    q: typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '',
+    ticket_type_id:
+      Number.parseInt(req.query.ticket_type_id, 10) > 0 ? Number.parseInt(req.query.ticket_type_id, 10) : '',
+    checked: ['yes', 'no'].includes(req.query.checked) ? req.query.checked : '',
+  };
+  if (req.query.export === 'csv') {
+    const { filename, csv } = await organizerService.exportAttendeesCsv(orgId(req), req.params.id, filters);
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Content-Disposition', `attachment; filename="${filename}"`);
+    return res.send(csv);
+  }
+  const data = await organizerService.listAttendees(orgId(req), req.params.id, filters, getPaging(req.query, 20));
+  return res.render('pages/organizer/attendees', { title: `Người đăng ký: ${data.event.title}`, filters, ...data });
+}
+
 module.exports = {
+  attendeesPage,
   speakersPage,
   listSpeakersApi,
   createSpeakerApi,

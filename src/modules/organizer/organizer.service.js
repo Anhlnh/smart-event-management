@@ -460,7 +460,89 @@ async function updateSpeakerAvatar(organizerId, speakerId, file) {
   return getSpeaker(organizerId, speakerId);
 }
 
+// ---- P5.06 (F25, O05): người đăng ký + xuất CSV ----
+
+// SQL cố định; bộ lọc rỗng tự bỏ qua. checked: '' | 'yes' | 'no'.
+const ATTENDEE_FROM = `FROM tickets t
+  JOIN users u ON u.id = t.user_id
+  JOIN ticket_types tt ON tt.id = t.ticket_type_id
+  LEFT JOIN checkins c ON c.ticket_id = t.id
+ WHERE t.event_id = ? AND t.status IN ('valid', 'refund_pending')
+   AND (? = '' OR u.full_name LIKE ? OR u.email LIKE ?)
+   AND (? = 0 OR t.ticket_type_id = ?)
+   AND (? = '' OR (? = 'yes' AND c.id IS NOT NULL) OR (? = 'no' AND c.id IS NULL))`;
+
+function attendeeParams(eventId, { q = '', ticket_type_id = 0, checked = '' }) {
+  const like = `%${q}%`;
+  const tt = Number(ticket_type_id) || 0;
+  return [eventId, q, like, like, tt, tt, checked, checked, checked];
+}
+
+const ATTENDEE_COLS = `SELECT t.id AS ticket_id, u.full_name, u.email, u.phone, tt.name AS ticket_type, t.status,
+       t.issued_at, c.checked_in_at, c.method AS checkin_method `;
+
+async function listAttendees(organizerId, eventId, filters, paging) {
+  const event = await getOwnEvent(organizerId, eventId);
+  const params = attendeeParams(eventId, filters);
+  const [items, totalRow, ticketTypes, summary] = await Promise.all([
+    db.query(ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at DESC, t.id DESC LIMIT ? OFFSET ?', [
+      ...params,
+      paging.limit,
+      paging.offset,
+    ]),
+    db.one('SELECT COUNT(*) AS n ' + ATTENDEE_FROM, params),
+    db.query('SELECT id, name FROM ticket_types WHERE event_id = ? ORDER BY price, id', [eventId]),
+    db.one(
+      `SELECT COUNT(*) AS total, COUNT(c.id) AS checked_in
+         FROM tickets t LEFT JOIN checkins c ON c.ticket_id = t.id
+        WHERE t.event_id = ? AND t.status = 'valid'`,
+      [eventId],
+    ),
+  ]);
+  return {
+    event,
+    items,
+    ticketTypes,
+    summary: { total: Number(summary.total), checked_in: Number(summary.checked_in) },
+    meta: buildMeta(paging, Number(totalRow.n)),
+  };
+}
+
+// Chặn CSV/formula injection: ô bắt đầu bằng = + - @ (hoặc tab, CR) được thêm dấu ' phía trước.
+function csvCell(v) {
+  let s = v === null || v === undefined ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** CSV UTF-8 có BOM (Excel đọc đúng tiếng Việt), theo cùng bộ lọc với bảng. */
+async function exportAttendeesCsv(organizerId, eventId, filters) {
+  const event = await getOwnEvent(organizerId, eventId);
+  const rows = await db.query(
+    ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at, t.id',
+    attendeeParams(eventId, filters),
+  );
+  const fmt = (v) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm') : '');
+  const lines = [
+    ['Mã vé', 'Họ tên', 'Email', 'Điện thoại', 'Loại vé', 'Trạng thái vé', 'Ngày đăng ký', 'Check-in lúc'],
+    ...rows.map((r) => [
+      r.ticket_id,
+      r.full_name,
+      r.email,
+      r.phone,
+      r.ticket_type,
+      r.status === 'valid' ? 'Hợp lệ' : 'Chờ hoàn tiền',
+      fmt(r.issued_at),
+      fmt(r.checked_in_at),
+    ]),
+  ];
+  const csv = '\uFEFF' + lines.map((l) => l.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return { filename: `nguoi-dang-ky-${event.id}-${dayjs().format('YYYYMMDD-HHmm')}.csv`, csv };
+}
+
 module.exports = {
+  listAttendees,
+  exportAttendeesCsv,
   listSpeakers,
   createSpeaker,
   updateSpeaker,
