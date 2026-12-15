@@ -7,6 +7,7 @@ const { buildMeta } = require('../../utils/pagination');
 const notify = require('../../services/notify');
 const { slugify } = require('../users/users.service');
 const { scheduleReindex } = require('../events/events.search');
+const indexer = require('../../ai/rag/indexer');
 
 /** Sự kiện thuộc ban tổ chức này, hoặc NOT_FOUND (không tiết lộ sự kiện của BTC khác). */
 async function getOwnEvent(organizerId, eventId) {
@@ -705,7 +706,57 @@ async function updateVideo(organizerId, videoId, data) {
   return getOwnVideo(organizerId, videoId);
 }
 
+// ---- P5.09 (F29, O09): tài liệu cho trợ lý (AI03) ----
+
+async function listDocuments(organizerId, eventId) {
+  const event = await getOwnEvent(organizerId, eventId);
+  const documents = await db.query(
+    `SELECT d.id, d.title, d.mime_type, d.page_count, d.status, d.error_message, d.created_at,
+            (SELECT COUNT(*) FROM document_chunks c WHERE c.document_id = d.id) AS chunk_count
+       FROM event_documents d WHERE d.event_id = ? ORDER BY d.created_at DESC, d.id DESC`,
+    [eventId],
+  );
+  return { event, documents: documents.map((d) => ({ ...d, chunk_count: Number(d.chunk_count) })) };
+}
+
+/**
+ * POST /api/organizer/events/:id/documents: lưu tệp lên Cloudinary, tạo bản ghi 'processing' rồi lập chỉ mục chạy nền
+ * (indexer của P1.08 tự chuyển 'ready'/'failed'). Trả ngay { id, status } để trang tự làm mới trạng thái.
+ */
+async function uploadDocument(organizerId, userId, eventId, file) {
+  await getOwnEvent(organizerId, eventId);
+  if (!file) throw fieldErr([{ field: 'file', message: 'Chọn tệp PDF hoặc DOCX' }]);
+  const { url } = await upload.uploadDocument(file.buffer, file.originalname);
+  const title = (file.originalname || 'Tài liệu').replace(/\.[^.]+$/, '').slice(0, 200) || 'Tài liệu';
+  const r = await db.query(
+    `INSERT INTO event_documents (event_id, title, file_url, mime_type, status, uploaded_by)
+     VALUES (?, ?, ?, ?, 'processing', ?)`,
+    [eventId, title, url, file.mimetype, userId],
+  );
+  const id = r.insertId;
+  const { buffer } = file;
+  setImmediate(() => {
+    indexer.indexDocument(id, buffer, { userId }).catch((err) => console.error('[AI03] index nền lỗi:', err.message));
+  });
+  return { id, status: 'processing' };
+}
+
+/** DELETE /api/organizer/documents/:id — xoá cả đoạn đã lập chỉ mục (document_chunks ON DELETE CASCADE). */
+async function deleteDocument(organizerId, documentId) {
+  const doc = await db.one(
+    `SELECT d.id FROM event_documents d JOIN events e ON e.id = d.event_id
+      WHERE d.id = ? AND e.organizer_id = ?`,
+    [documentId, organizerId],
+  );
+  if (!doc) throw AppError.notFound('Không tìm thấy tài liệu');
+  await db.query('DELETE FROM event_documents WHERE id = ?', [documentId]);
+  return { deleted: true };
+}
+
 module.exports = {
+  listDocuments,
+  uploadDocument,
+  deleteDocument,
   listEventVideos,
   createVideo,
   updateVideo,
