@@ -97,7 +97,42 @@ const checkinRules = [
   body('method').optional().isIn(['qr', 'manual']).withMessage('Cách check-in không hợp lệ'),
 ];
 
+const VISIBILITY = ['public', 'attendees', 'paid'];
+const createVideoRules = [
+  ...idParam,
+  body('session_id').optional({ values: 'falsy' }).isInt({ min: 1 }).withMessage('Phiên không hợp lệ').toInt(),
+  body('title').trim().isLength({ min: 1, max: 200 }).withMessage('Tiêu đề 1–200 ký tự'),
+  body('description').optional({ values: 'falsy' }).trim().isLength({ max: 5000 }),
+  body('cloudinary_public_id')
+    .isString()
+    .trim()
+    .isLength({ min: 3, max: 300 })
+    .matches(/^[\w\-/.]+$/)
+    .withMessage('Mã video không hợp lệ'),
+  body('duration_seconds').isInt({ min: 0, max: 86400 }).withMessage('Thời lượng không hợp lệ').toInt(),
+  body('visibility').isIn(VISIBILITY).withMessage('Quyền xem không hợp lệ'),
+  body('price')
+    .if(body('visibility').equals('paid'))
+    .isInt({ min: 1000, max: 10000000 })
+    .withMessage('Giá video trả phí từ 1.000 ₫')
+    .toInt(),
+];
+const updateVideoRules = [
+  ...idParam,
+  body('title').optional().trim().isLength({ min: 1, max: 200 }).withMessage('Tiêu đề 1–200 ký tự'),
+  body('description').optional({ values: 'null' }).trim().isLength({ max: 5000 }),
+  body('session_id').optional({ values: 'null' }).isInt({ min: 0 }).withMessage('Phiên không hợp lệ').toInt(),
+  body('visibility').optional().isIn(VISIBILITY).withMessage('Quyền xem không hợp lệ'),
+  body('price').optional().isInt({ min: 0, max: 10000000 }).withMessage('Giá không hợp lệ').toInt(),
+  body('is_hidden').optional().isBoolean().withMessage('Ẩn/hiện không hợp lệ').toBoolean(),
+  body('chapters').optional().isArray({ max: 100 }).withMessage('Tối đa 100 chương'),
+  body('chapters.*.start_seconds').isInt({ min: 0, max: 86400 }).withMessage('Mốc giây không hợp lệ').toInt(),
+  body('chapters.*.title').trim().isLength({ min: 1, max: 200 }).withMessage('Tên chương 1–200 ký tự'),
+];
+
 module.exports = {
+  createVideoRules,
+  updateVideoRules,
   checkinRules,
   speakerRules,
   videoSignatureRules,

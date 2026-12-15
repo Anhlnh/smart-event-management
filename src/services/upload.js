@@ -118,7 +118,7 @@ function uploadDocument(buffer, originalName = 'tai-lieu') {
 function videoSignature({ eventId }) {
   requireConfigured();
   const timestamp = Math.round(Date.now() / 1000);
-  const folder = `${env.cloudinary.folder}/videos/event-${eventId}`;
+  const folder = videoFolder(eventId);
   const signature = cloudinary.utils.api_sign_request({ timestamp, folder }, env.cloudinary.apiSecret);
   return { signature, timestamp, api_key: env.cloudinary.apiKey, cloud_name: env.cloudinary.cloudName, folder };
 }
@@ -128,7 +128,25 @@ function hlsUrl(publicId) {
   return cloudinary.url(publicId, { resource_type: 'video', streaming_profile: 'auto', format: 'm3u8', secure: true });
 }
 
+/** Tiền tố public_id hợp lệ cho video của một sự kiện (khớp folder trong videoSignature). */
+function videoFolder(eventId) {
+  return `${env.cloudinary.folder}/videos/event-${eventId}`;
+}
+
+/** Ảnh thu nhỏ của video (khung hình giây thứ 2) do Cloudinary sinh. */
+function videoThumbnail(publicId) {
+  if (!configured()) return null;
+  return cloudinary.url(publicId, {
+    resource_type: 'video',
+    format: 'jpg',
+    secure: true,
+    transformation: [{ start_offset: 2, width: 640, height: 360, crop: 'fill' }],
+  });
+}
+
 module.exports = {
+  videoFolder,
+  videoThumbnail,
   imageUpload,
   documentUpload,
   uploadImage,

@@ -584,7 +584,131 @@ async function checkin(staffUserId, organizerId, { event_id, qr_token, method })
   }
 }
 
+// ---- P5.08 (F28, O08): video của sự kiện ----
+
+const VIDEO_SELECT = `SELECT v.id, v.event_id, v.session_id, v.title, v.description, v.cloudinary_public_id, v.thumbnail_url,
+       v.duration_seconds, v.visibility, v.price, v.is_hidden, v.created_at, es.title AS session_title,
+       (SELECT COUNT(*) FROM video_views vv WHERE vv.video_id = v.id) AS view_count
+  FROM videos v
+  JOIN events e ON e.id = v.event_id
+  LEFT JOIN event_sessions es ON es.id = v.session_id
+ WHERE e.organizer_id = ?`;
+
+async function loadChapters(videoIds) {
+  if (!videoIds.length) return new Map();
+  const rows = await db.query(
+    'SELECT video_id, start_seconds, title FROM video_chapters WHERE video_id IN (?) ORDER BY start_seconds',
+    [videoIds],
+  );
+  const map = new Map();
+  rows.forEach((r) => {
+    if (!map.has(r.video_id)) map.set(r.video_id, []);
+    map.get(r.video_id).push({ start_seconds: r.start_seconds, title: r.title });
+  });
+  return map;
+}
+
+const toVideo = (v, chapters) => ({
+  ...v,
+  is_hidden: Boolean(v.is_hidden),
+  view_count: Number(v.view_count),
+  chapters: chapters.get(v.id) || [],
+});
+
+async function getOwnVideo(organizerId, videoId) {
+  const v = await db.one(VIDEO_SELECT + ' AND v.id = ?', [organizerId, videoId]);
+  if (!v) throw AppError.notFound('Không tìm thấy video');
+  return toVideo(v, await loadChapters([v.id]));
+}
+
+/** Trang O08: video + phiên của sự kiện. */
+async function listEventVideos(organizerId, eventId) {
+  const event = await getOwnEvent(organizerId, eventId);
+  const [rows, sessions] = await Promise.all([
+    db.query(VIDEO_SELECT + ' AND v.event_id = ? ORDER BY v.created_at DESC, v.id DESC', [organizerId, eventId]),
+    db.query('SELECT id, title FROM event_sessions WHERE event_id = ? ORDER BY start_at, sort_order', [eventId]),
+  ]);
+  const chapters = await loadChapters(rows.map((r) => r.id));
+  return { event, sessions, videos: rows.map((r) => toVideo(r, chapters)), uploadReady: upload.configured() };
+}
+
+async function checkSession(eventId, sessionId) {
+  if (!sessionId) return null;
+  const s = await db.one('SELECT id FROM event_sessions WHERE id = ? AND event_id = ?', [sessionId, eventId]);
+  if (!s) throw fieldErr([{ field: 'session_id', message: 'Phiên không thuộc sự kiện' }]);
+  return sessionId;
+}
+
+/** POST /api/organizer/events/:id/videos — lưu video vừa tải lên Cloudinary (bằng chữ ký của P6.03). */
+async function createVideo(organizerId, eventId, data) {
+  await getOwnEvent(organizerId, eventId);
+  // Chỉ nhận public_id nằm trong thư mục đã ký cho sự kiện này (không cho gắn video của nơi khác)
+  if (!data.cloudinary_public_id.startsWith(`${upload.videoFolder(eventId)}/`)) {
+    throw fieldErr([{ field: 'cloudinary_public_id', message: 'Video không thuộc thư mục tải lên của sự kiện' }]);
+  }
+  const sessionId = await checkSession(eventId, data.session_id);
+  const price = data.visibility === 'paid' ? data.price : 0;
+  const r = await db.query(
+    `INSERT INTO videos (event_id, session_id, title, description, cloudinary_public_id, thumbnail_url,
+                         duration_seconds, visibility, price)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      eventId,
+      sessionId,
+      data.title,
+      data.description || null,
+      data.cloudinary_public_id,
+      upload.videoThumbnail(data.cloudinary_public_id),
+      data.duration_seconds,
+      data.visibility,
+      price,
+    ],
+  );
+  scheduleReindex();
+  return getOwnVideo(organizerId, r.insertId);
+}
+
+/** PUT /api/organizer/videos/:id — sửa thông tin, quyền xem, ẩn/hiện, chương (thay toàn bộ). */
+async function updateVideo(organizerId, videoId, data) {
+  const v = await getOwnVideo(organizerId, videoId);
+  const has = (k) => Object.prototype.hasOwnProperty.call(data, k);
+  const next = {
+    title: has('title') ? data.title : v.title,
+    description: has('description') ? data.description || null : v.description,
+    session_id: has('session_id') ? await checkSession(v.event_id, data.session_id) : v.session_id,
+    visibility: has('visibility') ? data.visibility : v.visibility,
+    is_hidden: has('is_hidden') ? Boolean(data.is_hidden) : v.is_hidden,
+  };
+  next.price = next.visibility === 'paid' ? (has('price') ? data.price : v.price) : 0;
+  if (next.visibility === 'paid' && !(next.price > 0)) {
+    throw fieldErr([{ field: 'price', message: 'Video trả phí cần giá lớn hơn 0' }]);
+  }
+  if (has('chapters')) {
+    const bad = data.chapters.findIndex((c) => v.duration_seconds > 0 && c.start_seconds >= v.duration_seconds);
+    if (bad >= 0) throw fieldErr([{ field: `chapters[${bad}].start_seconds`, message: 'Mốc vượt quá độ dài video' }]);
+  }
+  await db.tx(async (conn) => {
+    await conn.query(
+      `UPDATE videos SET title = ?, description = ?, session_id = ?, visibility = ?, price = ?, is_hidden = ?
+        WHERE id = ?`,
+      [next.title, next.description, next.session_id, next.visibility, next.price, next.is_hidden ? 1 : 0, videoId],
+    );
+    if (has('chapters')) {
+      await conn.query('DELETE FROM video_chapters WHERE video_id = ?', [videoId]);
+      const rows = [...data.chapters]
+        .sort((a, b) => a.start_seconds - b.start_seconds)
+        .map((c) => [videoId, c.start_seconds, c.title]);
+      if (rows.length) await conn.query('INSERT INTO video_chapters (video_id, start_seconds, title) VALUES ?', [rows]);
+    }
+  });
+  scheduleReindex();
+  return getOwnVideo(organizerId, videoId);
+}
+
 module.exports = {
+  listEventVideos,
+  createVideo,
+  updateVideo,
   getCheckinInfo,
   checkin,
   listAttendees,

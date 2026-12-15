@@ -1,0 +1,131 @@
+<%# O08 — Video của sự kiện (F28, P5.08). Tải thẳng từ trình duyệt lên Cloudinary bằng chữ ký server (P6.03), chia phần
+    20 MB (≤ 500 MB), rồi POST /api/organizer/events/:id/videos. Sửa quyền xem, ẩn/hiện, chương: PUT /api/organizer/videos/:id. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const visLabel = { public: 'Công khai', attendees: 'Người có vé', paid: 'Trả phí' };
+%>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %>
+    <div class="ss-shell-main" id="videosPage" data-event-id="<%= event.id %>">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow"><a class="text-reset" href="/organizer/events/<%= event.id %>/edit"><%= event.title %></a></span>
+        <h1>Video</h1>
+        <p class="text-secondary mb-0">Video xem lại theo phiên. Người xem cần đúng quyền mới phát được.</p>
+      </div>
+
+      <form class="ss-panel mb-4" id="uploadForm" novalidate>
+        <h2 class="h6 fw-bold">Tải video mới</h2>
+        <% if (!uploadReady) { %>
+          <div class="alert alert-warning small mb-3">Máy chủ chưa cấu hình Cloudinary nên chưa tải video được.</div>
+        <% } %>
+        <div class="row g-2">
+          <div class="col-12">
+            <label class="form-label small" for="vFile">Tệp video (≤ 500 MB)</label>
+            <input class="form-control" id="vFile" type="file" accept="video/*" required <%= uploadReady ? '' : 'disabled' %>>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small" for="vTitle">Tiêu đề</label>
+            <input class="form-control" id="vTitle" name="title" maxlength="200" required>
+            <div class="invalid-feedback" data-error-for="title"></div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small" for="vSession">Phiên</label>
+            <select class="form-select" id="vSession" name="session_id">
+              <option value="">Không gắn phiên</option>
+              <% sessions.forEach(function (s) { %><option value="<%= s.id %>"><%= s.title %></option><% }) %>
+            </select>
+          </div>
+          <div class="col-6 col-md-6">
+            <label class="form-label small" for="vVis">Quyền xem</label>
+            <select class="form-select" id="vVis" name="visibility">
+              <option value="attendees">Người có vé</option>
+              <option value="public">Công khai</option>
+              <option value="paid">Trả phí</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-6 d-none" data-price-wrap>
+            <label class="form-label small" for="vPrice">Giá (₫)</label>
+            <input class="form-control" id="vPrice" name="price" type="number" min="1000" step="1000">
+            <div class="invalid-feedback" data-error-for="price"></div>
+          </div>
+        </div>
+        <div class="progress mt-3 d-none" id="vProgress" role="progressbar" aria-label="Tiến độ tải lên" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar" data-pct="0"></div>
+        </div>
+        <div class="d-flex justify-content-end mt-3">
+          <button class="btn btn-primary" type="submit" <%= uploadReady ? '' : 'disabled' %>><i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Tải lên</button>
+        </div>
+      </form>
+
+      <h2 class="h5 fw-bold mb-3">Video đã có (<%= videos.length %>)</h2>
+      <% if (videos.length === 0) { %>
+        <%- include('../../partials/components/empty-state', { message: 'Sự kiện chưa có video nào.', icon: 'bi-camera-video' }) %>
+      <% } else { %>
+        <ul class="list-unstyled mb-0">
+          <% videos.forEach(function (v) { %>
+            <li class="ss-panel ss-org-event" data-video="<%= JSON.stringify({ id: v.id, title: v.title, description: v.description || '', session_id: v.session_id || '', visibility: v.visibility, price: v.price, is_hidden: v.is_hidden, duration_seconds: v.duration_seconds, chapters: v.chapters }) %>">
+              <img class="ss-video-thumb" src="<%= v.thumbnail_url || '/img/video-placeholder.svg' %>" alt="" width="160" height="90" loading="lazy">
+              <div class="ss-upcoming-text">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <h3 class="h6 fw-bold mb-0"><%= v.title %></h3>
+                  <span class="ss-badge"><%= visLabel[v.visibility] %><% if (v.visibility === 'paid') { %> · <%= fmtMoney(v.price) %><% } %></span>
+                  <% if (v.is_hidden) { %><span class="ss-badge ss-badge-dark">Đang ẩn</span><% } %>
+                </div>
+                <p class="small text-secondary mb-0">
+                  <%= fmtDuration(v.duration_seconds) %> · <%= v.session_title || 'Không gắn phiên' %> · <%= v.chapters.length %> chương · <%= v.view_count %> lượt xem
+                </p>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-sm btn-outline-primary" type="button" data-video-edit><i class="bi bi-pencil me-1" aria-hidden="true"></i>Sửa, chương</button>
+                <button class="btn btn-sm btn-outline-secondary" type="button" data-video-toggle><i class="bi <%= v.is_hidden ? 'bi-eye' : 'bi-eye-slash' %> me-1" aria-hidden="true"></i><%= v.is_hidden ? 'Hiện' : 'Ẩn' %></button>
+                <a class="btn btn-sm btn-outline-secondary" href="/videos/<%= v.id %>"><i class="bi bi-play-circle me-1" aria-hidden="true"></i>Xem</a>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+  </div>
+</main>
+
+<div class="modal fade" id="videoModal" tabindex="-1" aria-labelledby="videoModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content" id="videoForm" novalidate>
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="videoModalTitle">Sửa video</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2">
+          <div class="col-12"><label class="form-label small" for="eTitle">Tiêu đề</label><input class="form-control" id="eTitle" name="title" maxlength="200"></div>
+          <div class="col-12"><label class="form-label small" for="eDesc">Mô tả</label><textarea class="form-control" id="eDesc" name="description" rows="2" maxlength="5000"></textarea></div>
+          <div class="col-md-6"><label class="form-label small" for="eSession">Phiên</label>
+            <select class="form-select" id="eSession" name="session_id"><option value="">Không gắn phiên</option><% sessions.forEach(function (s) { %><option value="<%= s.id %>"><%= s.title %></option><% }) %></select></div>
+          <div class="col-6 col-md-3"><label class="form-label small" for="eVis">Quyền xem</label>
+            <select class="form-select" id="eVis" name="visibility"><option value="attendees">Người có vé</option><option value="public">Công khai</option><option value="paid">Trả phí</option></select></div>
+          <div class="col-6 col-md-3"><label class="form-label small" for="ePrice">Giá (₫)</label><input class="form-control" id="ePrice" name="price" type="number" min="0" step="1000"></div>
+        </div>
+        <h3 class="h6 fw-bold mt-4">Chương</h3>
+        <p class="small text-secondary">Mốc nhập dạng phút:giây (vd 12:30) hoặc số giây.</p>
+        <div id="chapterRows" class="vstack gap-2"></div>
+        <button class="btn btn-outline-primary btn-sm mt-2" type="button" id="addChapter"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Thêm chương</button>
+        <div class="small text-danger mt-2" id="videoFormError"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Huỷ</button>
+        <button type="submit" class="btn btn-primary">Lưu</button>
+      </div>
+    </form>
+  </div>
+</div>
+<template id="chapterTpl">
+  <div class="d-flex gap-2 align-items-center" data-chapter>
+    <input class="form-control form-control-sm ss-chapter-time" data-c="start" placeholder="0:00" aria-label="Mốc thời gian">
+    <input class="form-control form-control-sm" data-c="title" maxlength="200" placeholder="Tên chương" aria-label="Tên chương">
+    <button class="btn btn-sm btn-outline-danger" type="button" data-remove-chapter aria-label="Xoá chương"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+  </div>
+</template>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-videos.js'] }) %>

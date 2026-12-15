@@ -128,7 +128,20 @@ async function checkinApi(req, res) {
   res.ok(await organizerService.checkin(req.session.user.id, orgId(req), body));
 }
 
+/** GET /organizer/events/:id/videos — O08 (P5.08) */
+async function videosPage(req, res) {
+  const data = await organizerService.listEventVideos(orgId(req), req.params.id);
+  res.render('pages/organizer/videos', { title: `Video: ${data.event.title}`, ...data });
+}
+const createVideoApi = async (req, res) =>
+  res.created(await organizerService.createVideo(orgId(req), req.params.id, req.body));
+const updateVideoApi = async (req, res) =>
+  res.ok(await organizerService.updateVideo(orgId(req), req.params.id, req.body));
+
 module.exports = {
+  videosPage,
+  createVideoApi,
+  updateVideoApi,
   checkinPage,
   checkinApi,
   attendeesPage,
