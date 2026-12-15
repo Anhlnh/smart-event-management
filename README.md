@@ -27,11 +27,12 @@ cp .env.example .env            # Windows: copy .env.example .env  — rồi đi
 # Tạo database rỗng tên sems (MySQL Workbench hoặc: CREATE DATABASE sems CHARACTER SET utf8mb4;)
 npm run db:schema               # tạo 33 bảng
 npm run db:procedures           # 3 procedure vé (đăng ký, huỷ, check-in)
-npm run db:seed                 # dữ liệu demo tối thiểu
+npm run db:seed                 # dữ liệu demo: 30 sự kiện, 15 diễn giả, vé, video, phản hồi
 npm run dev                     # http://localhost:3000
 ```
 
-Tài khoản demo (mật khẩu `Demo@123`): `admin@sems.local`, `organizer@sems.local`, `attendee@sems.local`
+Tài khoản demo (mật khẩu `Demo@123`): `admin@`, `admin2@`, `admin3@`, `organizer@`, `organizer2@`, `organizer3@`,
+`attendee@`, `attendee2@`, `attendee3@` (đuôi `sems.local`); thêm `sv01@` … `sv27@` là người tham dự để có dữ liệu phản hồi
 (đăng nhập dùng được sau khi xong việc P4.01).
 
 ## 2. Cấu trúc thư mục
