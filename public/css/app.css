@@ -1752,3 +1752,40 @@ h6,
     scroll-behavior: auto !important;
   }
 }
+
+/* 14. Tài khoản cá nhân (P4.08–P4.11) ---------------------------------- */
+.ss-avatar-lg {
+  width: 88px;
+  height: 88px;
+  font-size: var(--ss-fs-lg);
+}
+.ss-notif-unread {
+  background: var(--ss-surface-soft);
+  border-left: 3px solid var(--ss-secondary);
+}
+.ss-rating {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  gap: 0.25rem;
+}
+.ss-rating input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.ss-rating label {
+  cursor: pointer;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--ss-border-strong);
+}
+.ss-rating label:hover,
+.ss-rating label:hover ~ label,
+.ss-rating input:checked ~ label {
+  color: var(--ss-warning);
+}
+.ss-rating input:focus-visible + label {
+  outline: 2px solid var(--ss-secondary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
