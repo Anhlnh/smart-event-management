@@ -177,7 +177,47 @@ async function feedbackApi(req, res) {
   res.ok(items, meta);
 }
 
+/** GET /organizer/events/:id/announcements — O07 (P5.13) */
+async function announcementsPage(req, res) {
+  const data = await organizerService.getAnnouncementInfo(orgId(req), req.params.id);
+  res.render('pages/organizer/announcements', { title: `Gửi thông báo: ${data.event.title}`, ...data });
+}
+const announcementApi = async (req, res) =>
+  res.ok(await organizerService.sendAnnouncement(orgId(req), req.params.id, req.body));
+
+/** GET /organizer/orders?event_id=&status= — O13 (P5.13) */
+async function ordersPage(req, res) {
+  const filters = {
+    event_id: Number.parseInt(req.query.event_id, 10) > 0 ? Number.parseInt(req.query.event_id, 10) : '',
+    status: ['pending', 'paid', 'expired', 'cancelled', 'refund_pending'].includes(req.query.status)
+      ? req.query.status
+      : '',
+  };
+  const data = await organizerService.listOrders(orgId(req), filters, getPaging(req.query, 20));
+  res.render('pages/organizer/orders', { title: 'Đơn hàng', filters, ...data });
+}
+
+/** GET/POST /organizer/profile — O14 (P5.13) */
+async function renderProfile(req, res, extra = {}) {
+  const profile = await organizerService.getProfile(orgId(req));
+  res.render('pages/organizer/profile', { title: 'Hồ sơ ban tổ chức', profile, old: profile, errors: {}, ...extra });
+}
+const profilePage = (req, res) => renderProfile(req, res);
+async function profileSubmit(req, res) {
+  if (req.validationErrors) return renderProfile(req, res.status(400), { errors: req.validationErrors, old: req.body });
+  await organizerService.updateProfile(orgId(req), req.body);
+  req.flash('success', 'Đã lưu hồ sơ ban tổ chức.');
+  return res.redirect('/organizer/profile');
+}
+const logoApi = async (req, res) => res.ok(await organizerService.updateLogo(orgId(req), req.file));
+
 module.exports = {
+  announcementsPage,
+  announcementApi,
+  ordersPage,
+  profilePage,
+  profileSubmit,
+  logoApi,
   feedbackPage,
   feedbackApi,
   statsPage,

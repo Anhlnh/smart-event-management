@@ -1,0 +1,65 @@
+<%# O13 — Đơn hàng và doanh thu (F32, P5.13). Lọc sự kiện + trạng thái thanh toán trên URL; tổng doanh thu đơn đã thanh toán theo sự kiện. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const stl = { pending: ['Chờ thanh toán', 'ss-badge-warning'], paid: ['Đã thanh toán', 'ss-badge-success'], expired: ['Hết hạn', 'ss-badge-dark'], cancelled: ['Đã huỷ', 'ss-badge-dark'], refund_pending: ['Chờ hoàn tiền', 'ss-badge-danger'] };
+%>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'orders' }) %>
+    <div class="ss-shell-main">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow">Khu ban tổ chức</span>
+        <h1>Đơn hàng</h1>
+        <p class="text-secondary mb-0">Tổng doanh thu đã thanh toán: <strong><%= revenueTotal ? fmtMoney(revenueTotal) : '0 ₫' %></strong></p>
+      </div>
+
+      <% if (revenue.length) { %>
+        <section class="ss-panel mb-3" aria-labelledby="revHead">
+          <h2 id="revHead" class="h6 fw-bold">Doanh thu theo sự kiện</h2>
+          <ul class="list-unstyled mb-0 small">
+            <% revenue.forEach(function (r) { %>
+              <li class="d-flex justify-content-between gap-3 py-1 border-bottom"><span><%= r.title %> <span class="text-secondary">(<%= r.paid_orders %> đơn)</span></span><strong><%= r.revenue ? fmtMoney(r.revenue) : '0 ₫' %></strong></li>
+            <% }) %>
+          </ul>
+        </section>
+      <% } %>
+
+      <form class="ss-panel row g-2 align-items-end mb-3" method="get">
+        <div class="col-md-6">
+          <label class="form-label small" for="oEv">Sự kiện</label>
+          <select class="form-select" id="oEv" name="event_id"><option value="">Tất cả</option><% events.forEach(function (e) { %><option value="<%= e.id %>" <%= String(e.id) === String(filters.event_id) ? 'selected' : '' %>><%= e.title %></option><% }) %></select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small" for="oSt">Trạng thái</label>
+          <select class="form-select" id="oSt" name="status"><option value="">Tất cả</option><% Object.keys(stl).forEach(function (k) { %><option value="<%= k %>" <%= filters.status === k ? 'selected' : '' %>><%= stl[k][0] %></option><% }) %></select>
+        </div>
+        <div class="col-md-2 d-grid"><button class="btn btn-outline-primary" type="submit"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Lọc</button></div>
+      </form>
+
+      <% if (items.length === 0) { %>
+        <%- include('../../partials/components/empty-state', { message: 'Không có đơn hàng nào.', icon: 'bi-receipt' }) %>
+      <% } else { %>
+        <div class="table-responsive ss-panel p-0 mb-3">
+          <table class="table align-middle mb-0">
+            <thead><tr><th scope="col">Mã đơn</th><th scope="col">Người mua</th><th scope="col">Sự kiện</th><th scope="col" class="text-end">Số tiền</th><th scope="col">Trạng thái</th></tr></thead>
+            <tbody>
+              <% items.forEach(function (o) { %>
+                <tr>
+                  <td><code><%= o.order_code %></code><span class="d-block small text-secondary"><%= fmtDateTime(o.created_at) %><%= o.source === 'agent' ? ' · qua trợ lý' : '' %></span></td>
+                  <td><%= o.full_name %><span class="d-block small text-secondary"><%= o.email %></span></td>
+                  <td class="small"><%= o.event_title %><span class="d-block text-secondary"><%= o.quantity %> vé</span></td>
+                  <td class="text-end"><%= fmtMoney(o.total_amount) %></td>
+                  <td><span class="ss-badge <%= stl[o.status][1] %>"><%= stl[o.status][0] %></span></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts') %>

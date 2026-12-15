@@ -16,6 +16,7 @@
           <p class="text-secondary mb-0"><%= summary.total %> vé hợp lệ · <%= summary.checked_in %> đã check-in</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-outline-primary" href="/organizer/events/<%= event.id %>/announcements"><i class="bi bi-envelope me-2" aria-hidden="true"></i>Gửi thông báo</a>
           <a class="btn btn-outline-primary" href="/organizer/events/<%= event.id %>/checkin"><i class="bi bi-qr-code-scan me-2" aria-hidden="true"></i>Check-in</a>
           <a class="btn btn-primary" href="?<%= csvParams %>"><i class="bi bi-download me-2" aria-hidden="true"></i>Xuất CSV</a>
         </div>

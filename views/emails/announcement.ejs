@@ -1,0 +1,10 @@
+<%# Email thông báo của ban tổ chức tới người có vé (F27, P5.13). data: { name, organizerName, eventTitle, eventSlug, lines }
+    lines: nội dung BTC nhập, tách theo dòng; in bằng thẻ escape nên không chèn được HTML. %>
+<p>Chào <%= name %>,</p>
+<p><strong><%= organizerName %></strong> gửi thông báo về sự kiện <strong><%= eventTitle %></strong>:</p>
+<div style="border-left:3px solid <%= c.primary %>;padding:4px 0 4px 12px;margin:16px 0;">
+  <% lines.forEach(function (line) { %><p style="margin:0 0 8px;"><%= line %></p><% }) %>
+</div>
+<p style="text-align:center;margin:24px 0;">
+  <a href="<%= appUrl %>/events/<%= eventSlug %>" style="background:<%= c.primary %>;color:<%= c.surface %>;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;">Xem sự kiện</a>
+</p>

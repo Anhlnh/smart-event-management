@@ -138,7 +138,37 @@ const feedbackRules = [
     .withMessage('Nhãn không hợp lệ'),
 ];
 
+const announcementRules = [
+  ...idParam,
+  body('subject').trim().isLength({ min: 3, max: 150 }).withMessage('Tiêu đề 3–150 ký tự'),
+  body('body').trim().isLength({ min: 1, max: 5000 }).withMessage('Nội dung 1–5000 ký tự'),
+  body('audience').isIn(['all', 'not_checked_in', 'ticket_type']).withMessage('Nhóm nhận không hợp lệ'),
+  body('ticket_type_id')
+    .if(body('audience').equals('ticket_type'))
+    .isInt({ min: 1 })
+    .withMessage('Chọn loại vé')
+    .toInt(),
+];
+
+const profileRules = [
+  body('name').trim().isLength({ min: 3, max: 150 }).withMessage('Tên ban tổ chức 3–150 ký tự'),
+  body('description')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 5000 })
+    .withMessage('Giới thiệu tối đa 5000 ký tự'),
+  body('contact_name').trim().isLength({ min: 2, max: 100 }).withMessage('Người liên hệ 2–100 ký tự'),
+  body('contact_email').trim().isEmail().withMessage('Email liên hệ không hợp lệ').isLength({ max: 191 }),
+  body('contact_phone')
+    .optional({ values: 'falsy' })
+    .trim()
+    .matches(/^[0-9+\s.-]{8,20}$/)
+    .withMessage('Số điện thoại không hợp lệ'),
+];
+
 module.exports = {
+  announcementRules,
+  profileRules,
   feedbackRules,
   createVideoRules,
   updateVideoRules,
