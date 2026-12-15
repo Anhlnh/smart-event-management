@@ -765,6 +765,17 @@ h6,
   text-align: left;
 }
 
+/* 8c. Rà responsive (P2.06) ------------------------------------------- */
+/* Nút lọc thẳng hàng với ô nhập (bỏ qua chiều cao nhãn) mà không lệch khi ô có dòng báo lỗi. */
+@media (min-width: 768px) {
+  .row > .ss-filter-actions {
+    margin-top: calc(var(--ss-fs-sm) * 1.5 + 0.6875rem + var(--bs-gutter-y));
+  }
+}
+.ss-filter-actions .btn {
+  min-height: var(--ss-tap);
+}
+
 /* 9. Header ------------------------------------------------------------ */
 /* Nền mờ đặt ở ::before: backdrop-filter trên chính header sẽ "nhốt" offcanvas (position: fixed) vào trong header. */
 .ss-header {
@@ -975,6 +986,16 @@ h6,
   padding-block: 1.25rem;
   border-top: 1px solid var(--ss-line-on-primary);
   font-size: var(--ss-fs-xs);
+}
+
+/* Chừa chỗ cho nút chat nổi để không che dòng cuối footer. */
+@media (max-width: 767.98px) {
+  .ss-footer-bottom {
+    padding-bottom: 5.5rem;
+  }
+}
+.ss-footer-bottom span {
+  min-width: 0;
 }
 
 /* 11. Sidebar khu ban tổ chức / quản trị -------------------------------- */

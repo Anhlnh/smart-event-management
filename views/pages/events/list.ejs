@@ -5,7 +5,7 @@
   <h1 class="h4 mb-3">Sự kiện</h1>
 
   <%# Bộ lọc F07: mọi giá trị nằm trên URL (GET), phân trang giữ nguyên bộ lọc. %>
-  <form class="row g-2 align-items-end mb-3" method="get" action="/events" id="eventFilters" novalidate>
+  <form class="row g-2 mb-3" method="get" action="/events" id="eventFilters" novalidate>
     <div class="col-6 col-md-3">
       <label class="form-label small" for="fCategory">Danh mục</label>
       <select class="form-select <%= errors.category ? 'is-invalid' : '' %>" id="fCategory" name="category">
@@ -49,7 +49,7 @@
       <input class="form-control <%= errors.to ? 'is-invalid' : '' %>" type="date" id="fTo" name="to" value="<%= filters.to || '' %>" min="<%= filters.from || '' %>">
       <% if (errors.to) { %><div class="invalid-feedback"><%= errors.to %></div><% } %>
     </div>
-    <div class="col-12 col-md-6 d-flex gap-2">
+    <div class="col-12 col-md-6 d-flex gap-2 align-self-start ss-filter-actions">
       <button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-funnel"></i> Lọc</button>
       <a class="btn btn-outline-primary" href="/events">Xoá lọc</a>
     </div>
