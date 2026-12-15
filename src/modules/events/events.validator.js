@@ -1,5 +1,5 @@
 // Luật validate cho module events. Mỗi route có một mảng luật, gắn trước middleware validate.
-const { query } = require('express-validator');
+const { query, param } = require('express-validator');
 
 const listRules = [
   query('category').optional({ values: 'falsy' }).isSlug().withMessage('Danh mục không hợp lệ'),
@@ -40,4 +40,7 @@ const searchPageRules = [
   ...searchRules.slice(1),
 ];
 
-module.exports = { listRules, searchRules, searchPageRules };
+// GET /events/:slug (C04, P3.04). Slug sai định dạng → trang 404.
+const slugRules = [param('slug').isSlug().withMessage('Đường dẫn sự kiện không hợp lệ')];
+
+module.exports = { listRules, searchRules, searchPageRules, slugRules };

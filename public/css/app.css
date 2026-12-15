@@ -940,6 +940,196 @@ h6,
   background: var(--ss-secondary);
 }
 
+/* 8f. Chi tiết sự kiện, trang diễn giả / BTC (P3.04, P3.05) ------------ */
+.ss-preview-bar {
+  padding-block: 0.625rem;
+  background: var(--ss-warning-soft);
+  color: var(--ss-text);
+  font-size: var(--ss-fs-sm);
+  font-weight: 500;
+}
+.ss-event-hero {
+  padding-block: 2rem 2.5rem;
+}
+@media (min-width: 992px) {
+  .ss-event-hero {
+    padding-block: 3rem 3.5rem;
+  }
+}
+.ss-event-cover {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-surface-soft);
+  box-shadow: var(--ss-shadow-float);
+}
+.ss-event-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ss-event-title {
+  font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem);
+  font-weight: 700;
+  line-height: var(--ss-lh-tight);
+  letter-spacing: var(--ss-tracking-tight);
+  margin-bottom: 0.75rem;
+}
+.ss-event-facts {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+.ss-event-facts li {
+  display: flex;
+  gap: 0.625rem;
+  align-items: baseline;
+}
+.ss-event-facts .bi {
+  color: var(--ss-secondary);
+}
+.ss-badge-lg {
+  min-height: var(--ss-tap);
+  padding-inline: 1rem;
+  font-size: var(--ss-fs-sm);
+}
+.ss-detail-block + .ss-detail-block {
+  margin-top: 2.5rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--ss-border);
+}
+.ss-detail-block > .ss-section-title {
+  margin-bottom: 1rem;
+}
+.ss-pre-line {
+  white-space: pre-line;
+}
+.ss-agenda {
+  display: grid;
+  gap: 0.75rem;
+}
+.ss-agenda-item {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--ss-surface);
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+}
+.ss-agenda-time {
+  display: flex;
+  flex-direction: column;
+  padding-right: 1rem;
+  border-right: 2px solid var(--ss-surface-soft);
+}
+.ss-agenda-body {
+  min-width: 0;
+}
+.ss-chip {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--ss-radius-pill);
+  background: var(--ss-surface-soft);
+  color: var(--ss-primary);
+  font-size: var(--ss-fs-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color var(--ss-dur-fast) var(--ss-ease);
+}
+.ss-chip:hover {
+  background: var(--ss-border);
+  color: var(--ss-primary);
+}
+.ss-person {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  height: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface);
+  color: var(--ss-text);
+  text-decoration: none;
+  transition:
+    transform var(--ss-dur) var(--ss-ease),
+    box-shadow var(--ss-dur) var(--ss-ease);
+}
+.ss-person:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ss-shadow-hover);
+  color: var(--ss-primary);
+}
+.ss-person .ss-avatar,
+.ss-profile-head .ss-avatar {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  font-size: var(--ss-fs-xl);
+}
+.ss-person-text {
+  min-width: 0;
+}
+.ss-map {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--ss-radius);
+  border: 1px solid var(--ss-border);
+  background: var(--ss-surface-soft);
+}
+.ss-map iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+@media (min-width: 992px) {
+  .ss-sticky {
+    position: sticky;
+    top: calc(var(--ss-header-h) + 1rem);
+  }
+}
+.ss-ticket-list {
+  display: grid;
+  gap: 0.75rem;
+}
+.ss-ticket-list li + li {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ss-border);
+}
+.ss-ask-answer {
+  padding: 0.875rem;
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface-soft);
+  font-size: var(--ss-fs-sm);
+  line-height: 1.6;
+}
+.ss-ask-answer p {
+  white-space: pre-line;
+}
+.ss-citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ss-citations li {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--ss-radius-pill);
+  background: var(--ss-surface);
+  font-size: var(--ss-fs-xs);
+  color: var(--ss-secondary);
+}
+
 /* 9. Header ------------------------------------------------------------ */
 /* Nền mờ đặt ở ::before: backdrop-filter trên chính header sẽ "nhốt" offcanvas (position: fixed) vào trong header. */
 .ss-header {

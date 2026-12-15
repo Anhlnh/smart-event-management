@@ -2,6 +2,7 @@
 // Express 5 tự chuyển lỗi của hàm async sang error middleware: không cần try/catch.
 const eventsService = require('./events.service');
 const eventsSearch = require('./events.search');
+const AppError = require('../../utils/AppError');
 const { getPaging } = require('../../utils/pagination');
 
 function pickFilters(q) {
@@ -56,4 +57,11 @@ async function searchPage(req, res) {
   });
 }
 
-module.exports = { listPage, listApi, searchApi, searchPage };
+/** GET /events/:slug — chi tiết sự kiện C04 (P3.04). Chưa công bố → 404 (trừ admin, BTC chủ sự kiện xem trước). */
+async function detailPage(req, res) {
+  if (req.validationErrors) throw AppError.notFound('Không tìm thấy sự kiện');
+  const detail = await eventsService.getDetail(req.params.slug, req.session.user || null);
+  res.render('pages/events/detail', { title: detail.event.title, ...detail });
+}
+
+module.exports = { listPage, listApi, searchApi, searchPage, detailPage };
