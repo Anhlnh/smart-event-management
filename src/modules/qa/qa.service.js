@@ -38,12 +38,17 @@ function listQuestions(qaSessionId, { includeHidden = false } = {}) {
   );
 }
 
-/** Phát danh sách mới cho cả phòng (khán giả không thấy câu đã ẩn; màn hình MC tải lại qua API). */
+/** Phát danh sách mới cho cả phòng (không gồm câu đã ẩn; màn hình MC nghe sự kiện này rồi tải lại qua API). */
 async function broadcast(qaSessionId) {
   const s = io();
   if (!s) return;
   s.to(room(qaSessionId)).emit('qa:questions', { questions: await listQuestions(qaSessionId) });
-  s.to(`${room(qaSessionId)}:mc`).emit('qa:changed', { qa_session_id: qaSessionId });
+}
+
+/** P5.10: báo mở/đóng phiên cho khán giả. */
+function emitStatus(qaSessionId, status) {
+  const s = io();
+  if (s) s.to(room(qaSessionId)).emit('qa:status', { status });
 }
 
 function checkAskRate(voterKey) {
@@ -128,4 +133,4 @@ async function votedIds(qaSessionId, voterKey) {
   return rows.map((r) => r.question_id);
 }
 
-module.exports = { room, getByCode, listQuestions, broadcast, ask, vote, votedIds };
+module.exports = { room, getByCode, listQuestions, broadcast, emitStatus, ask, vote, votedIds };

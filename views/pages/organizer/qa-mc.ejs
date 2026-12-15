@@ -1,0 +1,41 @@
+<%# O10 — Màn hình MC cho Q&A (F30, P5.10). QR lớn để chiếu; câu hỏi real-time (nghe qa:questions rồi tải lại kèm câu đã ẩn);
+    nút Đã trả lời / Ghim / Ẩn gọi PUT /api/organizer/qa-questions/:id; Đóng phiên gọi POST /api/organizer/qa-sessions/:id/close. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5" data-qa-mc data-qa-id="<%= qa.id %>" data-code="<%= qa.code %>" data-status="<%= qa.status %>">
+  <div class="ss-page-head d-flex flex-wrap align-items-end justify-content-between gap-3">
+    <div>
+      <span class="ss-eyebrow"><a href="/organizer/events/<%= qa.event_id %>/qa"><%= qa.event_title %></a><% if (qa.session_title) { %> · <%= qa.session_title %><% } %></span>
+      <h1><%= qa.title %></h1>
+      <p class="mb-0"><span class="ss-badge <%= qa.status === 'open' ? 'ss-badge-success' : 'ss-badge-dark' %>" data-qa-status><%= qa.status === 'open' ? 'Đang mở' : 'Đã đóng' %></span> <span class="small text-secondary ms-2" data-qa-conn></span></p>
+    </div>
+    <% if (qa.status === 'open') { %>
+      <button class="btn btn-outline-danger" type="button" data-qa-close><i class="bi bi-stop-circle me-1" aria-hidden="true"></i>Đóng phiên</button>
+    <% } %>
+  </div>
+  <div class="row g-4">
+    <div class="col-lg-4">
+      <section class="ss-panel text-center" aria-labelledby="qaJoinHead">
+        <h2 id="qaJoinHead" class="h6 fw-bold mb-2">Quét để đặt câu hỏi</h2>
+        <img class="img-fluid ss-qa-qr" src="<%= qr %>" alt="Mã QR mở trang hỏi đáp <%= url %>" width="640" height="640">
+        <p class="display-6 fw-bold mb-1 ss-qa-code"><%= qa.code %></p>
+        <p class="small text-break mb-0"><a href="<%= url %>" target="_blank" rel="noopener"><%= url %></a></p>
+      </section>
+    </div>
+    <div class="col-lg-8">
+      <section aria-labelledby="qaMcListHead">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <h2 id="qaMcListHead" class="h5 fw-bold mb-0">Câu hỏi <span class="text-secondary fw-normal" data-qa-total>(<%= questions.length %>)</span></h2>
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="qaShowHidden" data-qa-show-hidden>
+            <label class="form-check-label small" for="qaShowHidden">Hiện câu đã ẩn</label>
+          </div>
+        </div>
+        <div data-qa-empty <%= questions.length ? 'hidden' : '' %>><%- include('../../partials/components/empty-state', { message: 'Chưa có câu hỏi nào. Chiếu mã QR để khán giả tham gia.', icon: 'bi-chat-square-text' }) %></div>
+        <ol class="list-unstyled mb-0" data-qa-mc-list aria-live="polite" data-initial="<%= JSON.stringify(questions) %>"></ol>
+      </section>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-qa.js'] }) %>

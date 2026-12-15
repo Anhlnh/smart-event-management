@@ -66,6 +66,7 @@
                 <% } %>
                 <% if (e.status === 'published') { %>
                   <a class="btn btn-sm btn-outline-secondary" href="/organizer/events/<%= e.id %>/attendees"><i class="bi bi-people me-1" aria-hidden="true"></i>Người đăng ký</a>
+                  <a class="btn btn-sm btn-outline-secondary" href="/organizer/events/<%= e.id %>/qa"><i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>Q&amp;A</a>
                 <% } %>
                 <a class="btn btn-sm btn-outline-secondary" href="/events/<%= e.slug %>"><i class="bi bi-eye me-1" aria-hidden="true"></i><%= e.status === 'published' ? 'Xem trang' : 'Xem trước' %></a>
               </div>

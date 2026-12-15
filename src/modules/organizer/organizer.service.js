@@ -9,6 +9,9 @@ const { slugify } = require('../users/users.service');
 const { scheduleReindex } = require('../events/events.search');
 const indexer = require('../../ai/rag/indexer');
 const mailer = require('../../services/mailer');
+const QRCode = require('qrcode');
+const env = require('../../config/env');
+const qaService = require('../qa/qa.service');
 
 /** Sự kiện thuộc ban tổ chức này, hoặc NOT_FOUND (không tiết lộ sự kiện của BTC khác). */
 async function getOwnEvent(organizerId, eventId) {
@@ -1016,7 +1019,117 @@ async function updateLogo(organizerId, file) {
   return { logo_url: url };
 }
 
+// ---- P5.10: phiên Q&A và màn hình MC (O10). Khán giả hỏi/thích qua module qa (P6.07). ----
+const QA_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // bỏ 0/O, 1/I dễ nhầm khi đọc trên màn chiếu
+const QA_STATUSES = ['open', 'pinned', 'answered', 'hidden'];
+
+function qaCode() {
+  const bytes = require('crypto').randomBytes(6);
+  return Array.from(bytes, (b) => QA_CODE_CHARS[b % QA_CODE_CHARS.length]).join('');
+}
+
+/** Phiên Q&A thuộc sự kiện của ban tổ chức này. */
+async function getOwnQa(organizerId, qaId) {
+  const qa = await db.one(
+    `SELECT q.id, q.event_id, q.session_id, q.title, q.code, q.status, q.created_at, q.closed_at,
+            e.title AS event_title, es.title AS session_title
+       FROM qa_sessions q JOIN events e ON e.id = q.event_id LEFT JOIN event_sessions es ON es.id = q.session_id
+      WHERE q.id = ? AND e.organizer_id = ?`,
+    [qaId, organizerId],
+  );
+  if (!qa) throw AppError.notFound('Không tìm thấy phiên hỏi đáp');
+  return qa;
+}
+
+/** Trang Q&A của một sự kiện: danh sách phiên + phiên trình bày để chọn khi mở phiên mới. */
+async function listQaSessions(organizerId, eventId) {
+  const event = await getOwnEvent(organizerId, eventId);
+  const [sessions, qaSessions] = await Promise.all([
+    db.query('SELECT id, title, start_at FROM event_sessions WHERE event_id = ? ORDER BY start_at, sort_order, id', [
+      eventId,
+    ]),
+    db.query(
+      `SELECT q.id, q.title, q.code, q.status, q.created_at, q.closed_at, es.title AS session_title,
+              (SELECT COUNT(*) FROM qa_questions qq WHERE qq.qa_session_id = q.id) AS question_count
+         FROM qa_sessions q LEFT JOIN event_sessions es ON es.id = q.session_id
+        WHERE q.event_id = ? ORDER BY q.status = 'open' DESC, q.created_at DESC`,
+      [eventId],
+    ),
+  ]);
+  return { event, sessions, qaSessions: qaSessions.map((q) => ({ ...q, question_count: Number(q.question_count) })) };
+}
+
+async function createQaSession(organizerId, userId, { event_id: eventId, session_id: sessionId, title }) {
+  const ev = await getOwnEvent(organizerId, eventId);
+  if (ev.status !== 'published') throw new AppError('CONFLICT', 'Chỉ mở Q&A cho sự kiện đã công bố', 409);
+  if (sessionId) {
+    const s = await db.one('SELECT id FROM event_sessions WHERE id = ? AND event_id = ?', [sessionId, eventId]);
+    if (!s) throw fieldErr([{ field: 'session_id', message: 'Phiên trình bày không thuộc sự kiện này' }]);
+  }
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = qaCode();
+    try {
+      const { insertId } = await db.query(
+        'INSERT INTO qa_sessions (event_id, session_id, title, code, created_by) VALUES (?, ?, ?, ?, ?)',
+        [eventId, sessionId || null, title.trim(), code, userId],
+      );
+      return { id: insertId, code, status: 'open' };
+    } catch (err) {
+      if (err.code !== 'ER_DUP_ENTRY') throw err; // trùng mã (rất hiếm): sinh mã khác
+    }
+  }
+  throw new AppError('INTERNAL', 'Không tạo được mã phiên, thử lại', 500);
+}
+
+/** Câu hỏi cho màn hình MC (gồm cả câu đã ẩn). */
+async function listQaQuestions(organizerId, qaId) {
+  await getOwnQa(organizerId, qaId);
+  return qaService.listQuestions(qaId, { includeHidden: true });
+}
+
+/** Dữ liệu màn hình MC: phiên, link + QR lớn để chiếu, câu hỏi. */
+async function getQaMc(organizerId, qaId) {
+  const qa = await getOwnQa(organizerId, qaId);
+  const url = `${env.appUrl.replace(/\/+$/, '')}/qa/${qa.code}`;
+  const [qr, questions] = await Promise.all([
+    QRCode.toDataURL(url, { width: 640, margin: 1 }),
+    qaService.listQuestions(qaId, { includeHidden: true }),
+  ]);
+  return { qa, url, qr, questions };
+}
+
+async function closeQaSession(organizerId, qaId) {
+  const qa = await getOwnQa(organizerId, qaId);
+  if (qa.status !== 'closed') {
+    await db.query("UPDATE qa_sessions SET status = 'closed', closed_at = NOW() WHERE id = ?", [qaId]);
+    qaService.emitStatus(qaId, 'closed');
+  }
+  return { status: 'closed' };
+}
+
+/** MC điều phối: đã trả lời / ghim / ẩn / mở lại. Phát lại danh sách cho khán giả. */
+async function updateQaQuestion(organizerId, questionId, status) {
+  const q = await db.one(
+    `SELECT qq.id, qq.qa_session_id FROM qa_questions qq JOIN qa_sessions qs ON qs.id = qq.qa_session_id
+       JOIN events e ON e.id = qs.event_id WHERE qq.id = ? AND e.organizer_id = ?`,
+    [questionId, organizerId],
+  );
+  if (!q) throw AppError.notFound('Không tìm thấy câu hỏi');
+  await db.query('UPDATE qa_questions SET status = ? WHERE id = ?', [status, questionId]);
+  await qaService.broadcast(q.qa_session_id);
+  return db.one('SELECT id, content, display_name, vote_count, status, created_at FROM qa_questions WHERE id = ?', [
+    questionId,
+  ]);
+}
+
 module.exports = {
+  QA_STATUSES,
+  listQaSessions,
+  createQaSession,
+  listQaQuestions,
+  getQaMc,
+  closeQaSession,
+  updateQaQuestion,
   getAnnouncementInfo,
   sendAnnouncement,
   listOrders,

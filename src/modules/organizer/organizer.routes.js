@@ -14,6 +14,8 @@ const {
   feedbackRules,
   announcementRules,
   profileRules,
+  qaSessionRules,
+  qaQuestionRules,
 } = require('./organizer.validator');
 const { imageUpload, documentUpload } = require('../../services/upload');
 const validate = require('../../middlewares/validate');
@@ -38,6 +40,8 @@ router.get('/organizer/events/:id/videos', organizerOnly, idParam, validate, con
 router.get('/organizer/events/:id/documents', organizerOnly, idParam, validate, controller.documentsPage);
 router.get('/organizer/events/:id/feedback', organizerOnly, idParam, validate, controller.feedbackPage);
 router.get('/organizer/events/:id/announcements', organizerOnly, idParam, validate, controller.announcementsPage);
+router.get('/organizer/events/:id/qa', organizerOnly, idParam, validate, controller.qaListPage); // P5.10
+router.get('/organizer/qa/:id', organizerOnly, idParam, validate, controller.qaMcPage); // O10
 
 // API
 router.post(
@@ -92,5 +96,11 @@ router.post(
   validate,
   controller.videoSignature,
 );
+
+// P5.10 Q&A
+router.post('/api/organizer/qa-sessions', organizerOnly, qaSessionRules, validate, controller.createQaSession);
+router.post('/api/organizer/qa-sessions/:id/close', organizerOnly, idParam, validate, controller.closeQaSession);
+router.get('/api/organizer/qa-sessions/:id/questions', organizerOnly, idParam, validate, controller.qaQuestions);
+router.put('/api/organizer/qa-questions/:id', organizerOnly, qaQuestionRules, validate, controller.updateQaQuestion);
 
 module.exports = router;
