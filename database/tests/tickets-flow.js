@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+// Kiểm thử luồng vé qua HTTP (P4.04, P4.06, P4.07): npm run test:tickets
+// Đăng nhập → trang chọn vé → đăng ký vé miễn phí (email QR + .ics + thông báo) → vé của tôi → huỷ; vé có phí → pending.
+const assert = require('node:assert/strict');
+const db = require('../../src/config/db');
+const mailer = require('../../src/services/mailer');
+const tickets = require('../../src/modules/tickets/tickets.service');
+const { Browser, startApp } = require('./_browser');
+
+const created = { events: [] };
+
+async function makeEvent({ price, quantity = 5, startInHours = 72, maxPerUser = 2 }) {
+  const slug = `ve-thu-${Date.now()}-${created.events.length}`;
+  const e = await db.query(
+    `INSERT INTO events (organizer_id, category_id, venue_id, title, slug, mode, start_at, end_at, status, published_at)
+     VALUES (1, 1, 1, ?, ?, 'offline', NOW() + INTERVAL ? HOUR, NOW() + INTERVAL ? HOUR, 'published', NOW())`,
+    [`Sự kiện vé thử ${slug}`, slug, startInHours, startInHours + 2],
+  );
+  created.events.push(e.insertId);
+  const t = await db.query(
+    'INSERT INTO ticket_types (event_id, name, price, quantity, max_per_user) VALUES (?, ?, ?, ?, ?)',
+    [e.insertId, price ? 'Vé có phí' : 'Vé miễn phí', price, quantity, maxPerUser],
+  );
+  return { id: e.insertId, slug, typeId: t.insertId };
+}
+
+const waitFor = async (fn, ms = 3000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const v = await fn();
+    if (v) return v;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return null;
+};
+
+async function main() {
+  const app = startApp();
+  try {
+    const guest = new Browser(app.base);
+    const free = await makeEvent({ price: 0 });
+    let r = await guest.req(`/events/${free.slug}/register`);
+    assert.equal(r.status, 302);
+    assert.equal(r.location, '/login', 'khách bị chuyển tới đăng nhập');
+    r = await guest.api('POST', '/api/tickets/register', { ticket_type_id: free.typeId, quantity: 1 });
+    assert.equal(r.status, 401);
+
+    const b = new Browser(app.base);
+    await b.login('attendee2@sems.local'); // id 8
+    r = await b.req(`/events/${free.slug}/register`);
+    assert.equal(r.status, 200);
+    assert.match(r.html, /Còn 5 vé · tối đa 2 vé\/người/);
+    r = await b.req('/events/khong-ton-tai/register');
+    assert.equal(r.status, 404);
+    console.info('  ✔ Trang chọn vé: cần đăng nhập, hiện số vé còn và giới hạn mỗi người, sự kiện lạ 404');
+
+    mailer.sentInDev.length = 0;
+    r = await b.api('POST', '/api/tickets/register', { ticket_type_id: free.typeId, quantity: 3 });
+    assert.equal(r.data.error.code, 'CONFLICT', 'vượt giới hạn 2 vé/người');
+    r = await b.api('POST', '/api/tickets/register', { ticket_type_id: free.typeId, quantity: 9 });
+    assert.equal(r.data.error.code, 'VALIDATION_ERROR');
+    r = await b.api('POST', '/api/tickets/register', { ticket_type_id: free.typeId, quantity: 2 });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    const reg = r.data.data;
+    assert.equal(reg.status, 'paid');
+    assert.equal(reg.ticket_ids.length, 2);
+    const mail = await waitFor(() => mailer.sentInDev.find((m) => m.template === 'tickets'));
+    assert.ok(mail, 'phải gửi email vé');
+    assert.equal(mail.to, 'attendee2@sems.local');
+    assert.equal(mail.attachments.filter((a) => a.endsWith('.png')).length, 2, 'mỗi vé một ảnh QR');
+    assert.ok(
+      mail.attachments.some((a) => a.endsWith('.ics')),
+      'kèm file .ics',
+    );
+    assert.match(mail.html, /cid:qr-\d+@sems/);
+    const noti = await waitFor(() =>
+      db.one("SELECT id FROM notifications WHERE user_id = 8 AND type = 'ticket_issued' AND title LIKE ?", [
+        `%${free.slug}%`,
+      ]),
+    );
+    assert.ok(noti, 'phải có thông báo vé phát hành');
+    console.info(
+      '  ✔ Đăng ký vé miễn phí: chặn vượt giới hạn, phát vé ngay, email 2 mã QR + .ics, thông báo trong web',
+    );
+
+    const ev = await db.one(
+      'SELECT e.title, e.start_at, e.end_at, e.slug, e.mode, v.name AS venue, v.address FROM events e LEFT JOIN venues v ON v.id = e.venue_id WHERE e.id = ?',
+      [free.id],
+    );
+    const ics = tickets.buildIcs(ev, 'TEST1');
+    assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
+    assert.match(ics, /DTSTART:\d{8}T\d{6}Z\r\n/);
+    assert.match(ics, /SUMMARY:Sự kiện vé thử/);
+
+    r = await b.req('/me/tickets');
+    assert.equal(r.status, 200);
+    assert.match(r.html, new RegExp(`/me/tickets/${reg.ticket_ids[0]}`));
+    r = await b.req(`/me/tickets/${reg.ticket_ids[0]}`);
+    assert.equal(r.status, 200);
+    assert.match(r.html, /src="data:image\/png;base64,/, 'chi tiết vé có ảnh QR');
+    assert.match(r.html, /id="cancelBtn"/);
+    const other = new Browser(app.base);
+    await other.login('attendee3@sems.local');
+    r = await other.req(`/me/tickets/${reg.ticket_ids[0]}`);
+    assert.equal(r.status, 404, 'không xem được vé người khác');
+    r = await other.api('POST', `/api/tickets/${reg.ticket_ids[0]}/cancel`);
+    assert.equal(r.data.error.code, 'FORBIDDEN');
+    console.info('  ✔ Vé của tôi + chi tiết có QR; người khác không xem/huỷ được (404/403)');
+
+    r = await b.api('POST', `/api/tickets/${reg.ticket_ids[0]}/cancel`);
+    assert.deepEqual(r.data.data, { ticket_id: reg.ticket_ids[0], status: 'cancelled' });
+    r = await b.req(`/me/tickets/${reg.ticket_ids[0]}`);
+    assert.match(r.html, /Vé đã huỷ/);
+    assert.doesNotMatch(r.html, /data:image\/png/, 'vé huỷ không còn hiện QR');
+    const soon = await makeEvent({ price: 0, startInHours: 5 });
+    r = await b.api('POST', '/api/tickets/register', { ticket_type_id: soon.typeId, quantity: 1 });
+    const soonId = r.data.data.ticket_ids[0];
+    r = await b.req(`/me/tickets/${soonId}`);
+    assert.doesNotMatch(r.html, /id="cancelBtn"/);
+    assert.match(r.html, /trước giờ bắt đầu 24 giờ/);
+    r = await b.api('POST', `/api/tickets/${soonId}/cancel`);
+    assert.equal(r.data.error.code, 'CONFLICT');
+    console.info('  ✔ Huỷ vé: trả trạng thái cancelled, ẩn QR; sát giờ thì ẩn nút và API từ chối');
+
+    const paid = await makeEvent({ price: 75000 });
+    r = await b.api('POST', '/api/tickets/register', { ticket_type_id: paid.typeId, quantity: 2 });
+    assert.equal(r.data.data.status, 'pending');
+    assert.match(r.data.data.payment_url, /^\/checkout\/SE\d+$/);
+    r = await b.req('/me/tickets');
+    assert.match(r.html, /Đơn chờ thanh toán/);
+    console.info('  ✔ Vé có phí: đơn pending giữ chỗ, có payment_url, hiện ở "Đơn chờ thanh toán"');
+    console.info('Tất cả kiểm thử đều qua.');
+  } finally {
+    app.close();
+  }
+}
+
+main()
+  .catch((err) => {
+    console.error(`✘ ${err.stack}`);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    try {
+      if (created.events.length) {
+        const ev = created.events;
+        await db.query('DELETE FROM notifications WHERE user_id = 8 AND type = ? AND title LIKE ?', [
+          'ticket_issued',
+          '%ve-thu-%',
+        ]);
+        await db.query('DELETE FROM checkins WHERE event_id IN (?)', [ev]);
+        await db.query('DELETE FROM tickets WHERE event_id IN (?)', [ev]);
+        await db.query('DELETE FROM orders WHERE event_id IN (?)', [ev]);
+        await db.query('DELETE FROM events WHERE id IN (?)', [ev]);
+      }
+    } finally {
+      process.exit(process.exitCode || 0);
+    }
+  });
