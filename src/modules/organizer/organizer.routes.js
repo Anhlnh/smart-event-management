@@ -16,10 +16,13 @@ const {
   profileRules,
   qaSessionRules,
   qaQuestionRules,
+  posterRules,
+  posterChooseRules,
 } = require('./organizer.validator');
 const { imageUpload, documentUpload } = require('../../services/upload');
 const validate = require('../../middlewares/validate');
 const { requireRole } = require('../../middlewares/auth');
+const { aiLimiter } = require('../../middlewares/rateLimit');
 
 const router = express.Router();
 const organizerOnly = requireRole('organizer');
@@ -102,5 +105,9 @@ router.post('/api/organizer/qa-sessions', organizerOnly, qaSessionRules, validat
 router.post('/api/organizer/qa-sessions/:id/close', organizerOnly, idParam, validate, controller.closeQaSession);
 router.get('/api/organizer/qa-sessions/:id/questions', organizerOnly, idParam, validate, controller.qaQuestions);
 router.put('/api/organizer/qa-questions/:id', organizerOnly, qaQuestionRules, validate, controller.updateQaQuestion);
+
+// P1.10/P5.04 AI04 sinh poster (aiLimiter: mỗi lần sinh 4 ảnh tốn GPU)
+router.post('/api/organizer/ai/posters', organizerOnly, aiLimiter, posterRules, validate, controller.generatePosters);
+router.post('/api/organizer/ai/posters/choose', organizerOnly, posterChooseRules, validate, controller.choosePoster);
 
 module.exports = router;

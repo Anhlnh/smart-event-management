@@ -66,7 +66,7 @@ function startFakeAiService() {
       return { json: { model: 'overlap-fake', scores: body.passages.map((p) => overlap(body.query, p)) } };
     }
     if (path === '/generate/poster') {
-      state.posterPrompts.push(body.prompt);
+      state.posterPrompts.push({ prompt: body.prompt, negative: body.negative_prompt, n: body.n });
       // PNG 1×1 hợp lệ; mỗi ảnh khác nhau ở byte cuối của data URL không quan trọng cho test.
       const png =
         'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -99,6 +99,12 @@ function startFakeGemini() {
     const gen = body.generationConfig || {};
 
     if (gen.responseMimeType === 'application/json') {
+      const props = (gen.responseJsonSchema && gen.responseJsonSchema.properties) || {};
+      if (props.scene) {
+        return reply([
+          { text: JSON.stringify({ scene: 'students coding together, glowing neural network, "TEXT" logo' }) },
+        ]);
+      }
       const prompt = textOf(last);
       const m = prompt.match(/\[1\][^\n]*\n([^\n]+)/);
       const json = m

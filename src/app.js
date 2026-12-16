@@ -43,6 +43,8 @@ app.use(
 
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: env.isDev ? 0 : '7d' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+// Ảnh poster AI04 gửi lại dạng data URL (~1–4 MB): chỉ route chọn poster được nhận body lớn hơn.
+app.use('/api/organizer/ai/posters/choose', express.json({ limit: '6mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 const sessionMiddleware = session({

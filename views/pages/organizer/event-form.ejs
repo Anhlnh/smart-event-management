@@ -111,6 +111,9 @@
                   <div>
                     <label class="btn btn-outline-primary btn-sm" for="coverInput"><i class="bi bi-image me-1" aria-hidden="true"></i>Chọn ảnh bìa</label>
                     <input class="visually-hidden" id="coverInput" type="file" accept="image/jpeg,image/png,image/webp">
+                    <button class="btn btn-outline-secondary btn-sm ms-1" type="button" data-bs-toggle="modal" data-bs-target="#posterModal">
+                      <i class="bi bi-stars me-1" aria-hidden="true"></i>Sinh poster bằng AI
+                    </button>
                     <p class="small text-secondary mb-0 mt-2">JPG, PNG hoặc WebP, tỉ lệ 16:9.</p>
                   </div>
                 </div>
@@ -179,4 +182,51 @@
   </div>
 </template>
 <%- include('../../partials/footer') %>
-<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-event-form.js'] }) %>
+<% if (editor) { %>
+  <%# P5.04 — AI04: sinh 4 ảnh nền poster, chọn 1 làm ảnh bìa. JS: public/js/pages/organizer-poster.js %>
+  <div class="modal fade" id="posterModal" tabindex="-1" aria-labelledby="posterModalTitle" aria-hidden="true"
+       data-event-id="<%= ev.id %>" data-event-title="<%= ev.title %>" data-event-start="<%= ev.start_at %>">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-md-down">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="posterModalTitle"><i class="bi bi-stars me-1" aria-hidden="true"></i>Sinh poster bằng AI</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body">
+          <form class="row g-3" data-poster-form novalidate>
+            <div class="col-12">
+              <label class="form-label" for="posterDesc">Mô tả hình ảnh bạn muốn</label>
+              <textarea class="form-control" id="posterDesc" name="description" rows="3" maxlength="1000" required
+                        placeholder="Ví dụ: sinh viên cùng lập trình AI, không khí sôi động, có laptop và mạng nơ-ron"><%= ev.summary || '' %></textarea>
+              <div class="invalid-feedback">Mô tả từ 10 đến 1000 ký tự.</div>
+              <div class="form-text">Ảnh không chứa chữ. Tên và ngày giờ sự kiện được chồng lên khi xem trước.</div>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="posterStyle">Phong cách</label>
+              <select class="form-select" id="posterStyle" name="style">
+                <option value="modern">Hiện đại</option>
+                <option value="minimal">Tối giản</option>
+                <option value="vibrant">Rực rỡ</option>
+                <option value="academic">Học thuật</option>
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label" for="posterColor">Màu chủ đạo</label>
+              <input class="form-control" id="posterColor" name="color" maxlength="30" list="posterColors" placeholder="xanh navy">
+              <datalist id="posterColors">
+                <option value="xanh navy"></option><option value="xanh dương"></option><option value="xanh lá"></option>
+                <option value="cam"></option><option value="tím"></option><option value="đỏ"></option><option value="vàng"></option>
+              </datalist>
+            </div>
+            <div class="col-12">
+              <button class="btn btn-primary" type="submit"><i class="bi bi-magic me-1" aria-hidden="true"></i>Tạo 4 ảnh</button>
+            </div>
+          </form>
+          <div class="mt-4" data-poster-status aria-live="polite"></div>
+          <div class="row g-3 mt-1" data-poster-grid></div>
+        </div>
+      </div>
+    </div>
+  </div>
+<% } %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-event-form.js', '/js/pages/organizer-poster.js'] }) %>
