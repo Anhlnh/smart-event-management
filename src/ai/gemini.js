@@ -9,7 +9,12 @@ const AppError = require('../utils/AppError');
 let client = null;
 function getClient() {
   if (!env.gemini.apiKey) throw new AppError('AI_UNAVAILABLE', 'Chưa cấu hình GEMINI_API_KEY', 503);
-  if (!client) client = new GoogleGenAI({ apiKey: env.gemini.apiKey });
+  if (!client) {
+    client = new GoogleGenAI({
+      apiKey: env.gemini.apiKey,
+      ...(env.gemini.baseUrl ? { httpOptions: { baseUrl: env.gemini.baseUrl } } : {}),
+    });
+  }
   return client;
 }
 

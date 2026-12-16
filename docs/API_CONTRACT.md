@@ -96,7 +96,8 @@ Form POST của trang (đăng nhập, đăng ký…) post về chính route đó
 | `POST /api/agent/chat`    | `{ session_id?, message }` | `AgentReply`             |
 | `POST /api/agent/handoff` | `{ session_id }`           | `{ support_session_id }` |
 
-Agent chỉ đọc dữ liệu: muốn đặt vé thì thẻ sự kiện có nút dẫn tới `/events/:slug/register`.
+Agent chỉ đọc dữ liệu: muốn đặt vé thì thẻ sự kiện có nút dẫn tới `/events/:slug/register`. Khi agent tự gọi `handoff_to_staff`, `AgentReply` có thêm
+`handoff: { support_session_id }` (giao diện nối luôn phiên hỗ trợ như khi bấm "Gặp nhân viên").
 
 ```json
 // AgentReply
