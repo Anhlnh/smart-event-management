@@ -1,0 +1,117 @@
+// Vòng lặp function calling của SEMS Agent (AI02, P1.07).
+// runAgentTurn({ user, guestKey, sessionId, message }) → AgentReply { session_id, reply, cards, handoff? }
+// - Lịch sử: 10 tin user/agent gần nhất của phiên (chat_messages).
+// - Tối đa MAX_TOOL_CALLS_PER_TURN lần gọi tool mỗi lượt; hết lượt thì bắt model trả lời bằng chữ (không tool).
+// - Lưu tin người dùng, từng lần gọi tool (sender 'tool', payload) và câu trả lời (payload.cards) vào chat_messages.
+const db = require('../../config/db');
+const AppError = require('../../utils/AppError');
+const gemini = require('../gemini');
+const { toGeminiTools, MAX_TOOL_CALLS_PER_TURN } = require('./tools');
+const { runTool } = require('./handlers');
+const { agentSystemPrompt } = require('../prompts/agent');
+
+const HISTORY = 10;
+const MAX_CARDS = 5;
+const FALLBACK_REPLY = 'Xin lỗi, mình chưa trả lời được câu này. Bạn thử hỏi cách khác hoặc bấm "Gặp nhân viên" nhé.';
+
+/** Phiên agent của đúng người (user hoặc khách theo guestKey). Không có/không phải của mình → tạo mới. */
+async function ensureSession({ user, guestKey, sessionId }) {
+  if (sessionId) {
+    const s = user
+      ? await db.one("SELECT id FROM chat_sessions WHERE id = ? AND mode = 'agent' AND user_id = ?", [
+          sessionId,
+          user.id,
+        ])
+      : await db.one(
+          "SELECT id FROM chat_sessions WHERE id = ? AND mode = 'agent' AND user_id IS NULL AND guest_key = ?",
+          [sessionId, guestKey],
+        );
+    if (s) return s.id;
+  }
+  const r = await db.query(
+    "INSERT INTO chat_sessions (user_id, guest_key, mode, status) VALUES (?, ?, 'agent', 'active')",
+    [user ? user.id : null, user ? null : guestKey],
+  );
+  return r.insertId;
+}
+
+async function history(sessionId) {
+  const rows = await db.query(
+    "SELECT sender, content FROM chat_messages WHERE session_id = ? AND sender IN ('user', 'agent') ORDER BY id DESC LIMIT ?",
+    [sessionId, HISTORY],
+  );
+  return rows.reverse().map((m) => ({ role: m.sender === 'user' ? 'user' : 'model', parts: [{ text: m.content }] }));
+}
+
+const save = (sessionId, sender, content, payload = null) =>
+  db.query('INSERT INTO chat_messages (session_id, sender, content, payload) VALUES (?, ?, ?, ?)', [
+    sessionId,
+    sender,
+    content,
+    payload ? JSON.stringify(payload) : null,
+  ]);
+
+function addCards(target, cards) {
+  for (const c of cards || []) {
+    if (target.length < MAX_CARDS && !target.some((t) => t.type === c.type && t.id === c.id)) target.push(c);
+  }
+}
+
+async function runAgentTurn({ user = null, guestKey = null, sessionId = null, message }) {
+  const text = String(message || '').trim();
+  if (!text)
+    throw new AppError('VALIDATION_ERROR', 'Tin nhắn trống', 400, [{ field: 'message', message: 'Tin nhắn trống' }]);
+  const sid = await ensureSession({ user, guestKey, sessionId });
+  const contents = [...(await history(sid)), { role: 'user', parts: [{ text }] }];
+  await save(sid, 'user', text);
+
+  const ctx = { user, sessionId: sid };
+  const userId = user ? user.id : null;
+  const systemInstruction = agentSystemPrompt(user);
+  const tools = toGeminiTools();
+  const cards = [];
+  let handoff = null;
+  let calls = 0;
+  let reply;
+
+  for (;;) {
+    const allowTools = calls < MAX_TOOL_CALLS_PER_TURN;
+    const response = await gemini.generate({
+      feature: 'AI02',
+      userId,
+      tier: 'main',
+      systemInstruction,
+      contents,
+      ...(allowTools ? { tools } : {}),
+    });
+    const fnCalls = allowTools ? response.functionCalls || [] : [];
+    if (!fnCalls.length) {
+      reply = (response.text || '').trim();
+      break;
+    }
+    // Giữ nguyên lượt của model (có functionCall) rồi trả kết quả từng tool trong một lượt user.
+    const modelContent = response.candidates && response.candidates[0] && response.candidates[0].content;
+    contents.push(modelContent || { role: 'model', parts: fnCalls.map((fc) => ({ functionCall: fc })) });
+    const parts = [];
+    for (const fc of fnCalls) {
+      calls += 1;
+      const out =
+        calls <= MAX_TOOL_CALLS_PER_TURN
+          ? await runTool(fc.name, fc.args, ctx)
+          : { result: { error: 'Đã hết số lần gọi công cụ cho lượt này' } };
+      addCards(cards, out.cards);
+      if (out.handoff) handoff = out.handoff;
+      await save(sid, 'tool', fc.name, { args: fc.args || {}, result: out.result });
+      parts.push({
+        functionResponse: { name: fc.name, response: { result: out.result }, ...(fc.id ? { id: fc.id } : {}) },
+      });
+    }
+    contents.push({ role: 'user', parts });
+  }
+
+  if (!reply) reply = FALLBACK_REPLY;
+  await save(sid, 'agent', reply, { cards, ...(handoff ? { handoff } : {}), tool_calls: calls });
+  return { session_id: sid, reply, cards, ...(handoff ? { handoff } : {}) };
+}
+
+module.exports = { runAgentTurn, ensureSession };

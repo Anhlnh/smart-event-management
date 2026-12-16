@@ -29,6 +29,8 @@ const env = {
     apiKey: process.env.GEMINI_API_KEY || '',
     modelMain: process.env.GEMINI_MODEL_MAIN || '',
     modelLite: process.env.GEMINI_MODEL_LITE || '',
+    // Để trống khi chạy thật. Chỉ đặt khi kiểm thử với Gemini giả hoặc đi qua proxy.
+    baseUrl: (process.env.GEMINI_BASE_URL || '').replace(/\/$/, ''),
   },
 
   ai: {

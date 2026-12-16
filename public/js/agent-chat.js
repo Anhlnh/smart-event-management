@@ -177,6 +177,10 @@
       if (reply.session_id) state.session_id = reply.session_id;
       statusEl.textContent = reply.demo ? 'Chế độ thử, trợ lý AI chưa bật' : 'Đang trực tuyến';
       push({ role: 'bot', text: reply.reply || 'Mình chưa có câu trả lời cho câu này.', cards: reply.cards || [] });
+      // Agent đã tự chuyển sang nhân viên (tool handoff_to_staff): báo support-chat.js nối phiên hỗ trợ.
+      if (reply.handoff && reply.handoff.support_session_id) {
+        document.dispatchEvent(new CustomEvent('ss:support-requested', { detail: reply.handoff }));
+      }
     } catch (err) {
       const msg =
         err.code === 'RATE_LIMITED'
