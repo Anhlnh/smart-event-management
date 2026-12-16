@@ -244,7 +244,29 @@ async function updateQaQuestion(req, res) {
   res.ok(await organizerService.updateQaQuestion(orgId(req), req.params.id, req.body.status));
 }
 
+// ---- P1.10/P5.04 (AI04): sinh poster. Mã băm ảnh vừa sinh giữ trong session để chỉ chọn được ảnh của mình. ----
+const poster = require('../../ai/poster');
+
+async function generatePosters(req, res) {
+  const { hashes, ...out } = await poster.generatePosters(req.session.user.organizer_id, req.session.user.id, req.body);
+  req.session.posterHashes = hashes;
+  res.ok(out);
+}
+
+async function choosePoster(req, res) {
+  const out = await poster.choosePoster(
+    req.session.user.organizer_id,
+    req.body.event_id,
+    req.body.data_url,
+    req.session.posterHashes || [],
+  );
+  req.session.posterHashes = [];
+  res.ok(out);
+}
+
 module.exports = {
+  generatePosters,
+  choosePoster,
   qaListPage,
   qaMcPage,
   createQaSession,

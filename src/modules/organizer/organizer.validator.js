@@ -187,7 +187,40 @@ const qaQuestionRules = [
   body('status').isIn(['open', 'pinned', 'answered', 'hidden']).withMessage('Trạng thái không hợp lệ'),
 ];
 
+// ---- P1.10/P5.04 (AI04): sinh poster ----
+const posterRules = [
+  body('event_id').optional({ values: 'null' }).isInt({ min: 1 }).withMessage('Sự kiện không hợp lệ').toInt(),
+  body('title').isString().bail().trim().isLength({ min: 3, max: 200 }).withMessage('Tên sự kiện từ 3 đến 200 ký tự'),
+  body('description')
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ min: 10, max: 1000 })
+    .withMessage('Mô tả poster từ 10 đến 1000 ký tự'),
+  body('style')
+    .optional({ values: 'falsy' })
+    .isIn(['modern', 'minimal', 'vibrant', 'academic'])
+    .withMessage('Phong cách không hợp lệ'),
+  body('color')
+    .optional({ values: 'falsy' })
+    .isString()
+    .trim()
+    .isLength({ max: 30 })
+    .withMessage('Màu tối đa 30 ký tự'),
+];
+const posterChooseRules = [
+  body('event_id').isInt({ min: 1 }).withMessage('Sự kiện không hợp lệ').toInt(),
+  body('data_url')
+    .isString()
+    .withMessage('Ảnh không hợp lệ')
+    .bail()
+    .matches(/^data:image\/(png|jpeg|webp);base64,/)
+    .withMessage('Ảnh không hợp lệ'),
+];
+
 module.exports = {
+  posterRules,
+  posterChooseRules,
   qaSessionRules,
   qaQuestionRules,
   announcementRules,

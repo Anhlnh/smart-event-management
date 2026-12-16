@@ -25,7 +25,7 @@ const { indexDocument } = require('../../src/ai/rag/indexer');
 const { Browser, startApp } = require('./_browser');
 
 const HACKATHON = 6; // sự kiện Hackathon trong seed (organizer 2)
-const created = { docId: null, sessions: [] };
+const created = { docId: null, sessions: [], cover: undefined };
 
 async function main() {
   const startedAt = new Date(Date.now() - 1000);
@@ -199,6 +199,94 @@ async function main() {
     assert.ok(has('AI02', 'tool_call') && has('AI02', 'generate'), 'ai_logs có tool_call/generate của AI02');
     assert.ok(has('AI03', 'json', 'error'), 'lỗi Gemini cũng được ghi log');
     console.info('  ✔ Validate tin nhắn; câu ngoài phạm vi bị từ chối; chat_messages và ai_logs đầy đủ');
+
+    // ----------------------------------------------------------------- AI04
+    const upload = require('../../src/services/upload');
+    const uploaded = [];
+    upload.uploadDataUrl = async (dataUrl) => {
+      uploaded.push(dataUrl.length);
+      return { url: `https://res.cloudinary.com/test/covers/poster-${uploaded.length}.png` };
+    };
+    const coverBefore = await db.one('SELECT cover_url FROM events WHERE id = 1');
+    created.cover = coverBefore.cover_url;
+    const org = new Browser(app.base);
+    await org.login('organizer@sems.local'); // organizer_id 1, sở hữu sự kiện 1, không sở hữu sự kiện 6
+    const posterBody = {
+      event_id: 1,
+      title: 'Workshop học máy',
+      description: 'Sinh viên học AI cùng nhau',
+      style: 'vibrant',
+      color: 'xanh navy',
+    };
+    r = await b.api('POST', '/api/organizer/ai/posters', posterBody);
+    assert.equal(r.status, 403, 'người tham gia không dùng được');
+    r = await org.api('POST', '/api/organizer/ai/posters', { ...posterBody, event_id: HACKATHON });
+    assert.equal(r.status, 404, 'không sinh poster cho sự kiện của BTC khác');
+    r = await org.api('POST', '/api/organizer/ai/posters', { ...posterBody, description: 'ngắn' });
+    assert.equal(r.data.error.code, 'VALIDATION_ERROR');
+    r = await org.api('POST', '/api/organizer/ai/posters', { ...posterBody, style: 'anime' });
+    assert.equal(r.data.error.code, 'VALIDATION_ERROR');
+
+    r = await org.api('POST', '/api/organizer/ai/posters', posterBody);
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    const gen = r.data.data;
+    assert.equal(gen.images.length, 4);
+    assert.deepEqual(
+      gen.images.map((i) => i.index),
+      [0, 1, 2, 3],
+    );
+    assert.equal(gen.prompt_source, 'gemini');
+    assert.match(gen.prompt, /^Event banner background, students coding together/);
+    assert.doesNotMatch(gen.prompt, /TEXT|logo|"/, 'bỏ chữ/logo/ngoặc kép model tự chèn');
+    assert.match(gen.prompt, /bold saturated colors.*navy blue.*no text/);
+    assert.equal(gen.hashes, undefined, 'không lộ mã băm ra trình duyệt');
+    const sent = fakeAi.state.posterPrompts.at(-1);
+    assert.equal(sent.n, 4);
+    assert.match(sent.negative, /text, letters/);
+    const sceneReq = fakeGemini.state.requests.at(-1);
+    assert.match(JSON.stringify(sceneReq.contents), /<data source=\\"mô tả\\">/, 'mô tả của BTC bọc <data>');
+
+    r = await org.api('POST', '/api/organizer/ai/posters/choose', {
+      event_id: 1,
+      data_url: 'data:image/png;base64,AAAA',
+    });
+    assert.equal(r.status, 400, 'ảnh không do hệ thống sinh thì từ chối');
+    r = await org.api('POST', '/api/organizer/ai/posters/choose', {
+      event_id: 1,
+      data_url: `data:image/png;base64,${'A'.repeat(3 * 1024 * 1024)}`,
+    });
+    assert.equal(r.status, 400, 'body ~3 MB vẫn qua parser (không 413), bị chặn vì không phải ảnh vừa sinh');
+    r = await org.api('POST', '/api/organizer/events/1/submit', { pad: 'A'.repeat(2 * 1024 * 1024) });
+    assert.equal(r.status, 413, 'route khác vẫn giới hạn 1 MB');
+    r = await org.api('POST', '/api/organizer/ai/posters/choose', {
+      event_id: HACKATHON,
+      data_url: gen.images[2].data_url,
+    });
+    assert.equal(r.status, 404);
+    r = await org.api('POST', '/api/organizer/ai/posters/choose', { event_id: 1, data_url: gen.images[2].data_url });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.equal(r.data.data.cover_url, 'https://res.cloudinary.com/test/covers/poster-1.png');
+    const cov = await db.one('SELECT cover_url FROM events WHERE id = 1');
+    assert.equal(cov.cover_url, r.data.data.cover_url);
+    r = await org.api('POST', '/api/organizer/ai/posters/choose', { event_id: 1, data_url: gen.images[1].data_url });
+    assert.equal(r.status, 400, 'chọn xong thì phải sinh lại mới chọn tiếp');
+    console.info(
+      '  ✔ AI04: chỉ BTC sở hữu sự kiện; prompt tiếng Anh từ Gemini lite, không chữ; 4 ảnh; chỉ chọn được ảnh vừa sinh',
+    );
+
+    fakeGemini.state.down = true;
+    r = await org.api('POST', '/api/organizer/ai/posters', posterBody);
+    assert.equal(r.data.data.prompt_source, 'template', 'Gemini lỗi thì dựng prompt từ mẫu');
+    assert.match(r.data.data.prompt, /artificial intelligence/);
+    fakeGemini.state.down = false;
+    fakeAi.state.down = true;
+    r = await org.api('POST', '/api/organizer/ai/posters', posterBody);
+    assert.equal(r.status, 503);
+    fakeAi.state.down = false;
+    r = await org.req('/organizer/events/1/edit');
+    assert.match(r.html, /id="posterModal"/);
+    assert.match(r.html, /organizer-poster\.js/);
+    console.info('  ✔ AI04: Gemini lỗi → prompt mẫu; máy sinh ảnh tắt → 503; form bước 1 có modal sinh poster');
     console.info('Tất cả kiểm thử đều qua.');
   } finally {
     app.close();
@@ -213,6 +301,7 @@ main()
   .finally(async () => {
     try {
       if (created.docId) await db.query('DELETE FROM event_documents WHERE id = ?', [created.docId]);
+      if (created.cover !== undefined) await db.query('UPDATE events SET cover_url = ? WHERE id = 1', [created.cover]);
       if (created.sessions.length)
         await db.query('DELETE FROM chat_sessions WHERE id IN (?) OR parent_id IN (?)', [
           created.sessions,

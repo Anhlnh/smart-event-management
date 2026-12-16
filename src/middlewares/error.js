@@ -8,8 +8,17 @@ function notFound(req, res, next) {
   next(AppError.notFound(isApi(req) ? 'Không tìm thấy API' : 'Không tìm thấy trang'));
 }
 
-function errorHandler(err, req, res, next) {
-  if (res.headersSent) return next(err);
+// Lỗi của body parser (express.json/urlencoded) là lỗi của request, không phải lỗi server.
+function fromBodyParser(err) {
+  if (err && err.type === 'entity.too.large') return new AppError('VALIDATION_ERROR', 'Dữ liệu gửi lên quá lớn', 413);
+  if (err && err.type === 'entity.parse.failed')
+    return new AppError('VALIDATION_ERROR', 'Dữ liệu gửi lên không hợp lệ', 400);
+  return err;
+}
+
+function errorHandler(rawErr, req, res, next) {
+  if (res.headersSent) return next(rawErr);
+  const err = fromBodyParser(rawErr);
   const known = err instanceof AppError;
   const status = known ? err.status : 500;
   if (!known) console.error('[error]', req.method, req.originalUrl, err);
