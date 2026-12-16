@@ -1,0 +1,68 @@
+# Render Blueprint (P6.10). Render → New → Blueprint → chọn repo này → điền các biến "sync: false" khi được hỏi.
+# Hướng dẫn từng bước: docs/DEPLOY.md. Biến bí mật KHÔNG ghi vào file này.
+services:
+  - type: web
+    name: sems
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    # db:init chỉ tạo bảng + procedure + seed khi database còn trống (lần deploy đầu); các lần sau bỏ qua.
+    buildCommand: npm ci && npm run db:init
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '22'
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      # Aiven MySQL: Service → Overview → Connection information
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        value: avnadmin
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: defaultdb
+      - key: DB_SSL
+        value: 'true'
+      # Gemini (AI02 agent, AI03 trợ lý tài liệu, AI04 dựng prompt poster)
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL_MAIN
+        value: gemini-3.5-flash
+      - key: GEMINI_MODEL_LITE
+        value: gemini-3.1-flash-lite
+      - key: AI_RATE_LIMIT_PER_MINUTE
+        value: '10'
+      - key: RAG_MIN_SCORE
+        value: '0.6'
+      # ai-service chạy trên Colab: dán URL ngrok mỗi lần chạy (để trống thì tìm kiếm tự dùng FULLTEXT)
+      - key: AI_SERVICE_URL
+        sync: false
+      - key: AI_SERVICE_TOKEN
+        generateValue: true
+      # Cloudinary: Dashboard → API Keys
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: sems
+      # Email: để trống thì web vẫn chạy, thư chỉ ghi log (chưa gửi thật)
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
