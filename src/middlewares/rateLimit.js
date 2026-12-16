@@ -16,11 +16,17 @@ const aiLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-/** Gắn vào POST /login: 5 lần mỗi 15 phút mỗi IP. */
+/**
+ * Gắn vào POST /login và /forgot-password: 5 lần mỗi 15 phút mỗi IP.
+ * Đăng nhập THÀNH CÔNG không bị đếm (cả lớp dùng chung một IP wifi trường vẫn đăng nhập được); chỉ lần sai bị đếm.
+ * Quên mật khẩu luôn bị đếm (chống spam email).
+ */
 const LOGIN_LIMIT_MESSAGE = 'Bạn đã thử quá nhiều lần, vui lòng thử lại sau 15 phút';
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => req.path === '/login' && res.statusCode < 400,
   // Form trang (POST /login, /forgot-password) render lại form kèm thông báo; API trả JSON RATE_LIMITED.
   handler: (req, res) => {
     if (req.originalUrl.startsWith('/api/')) return res.status(429).json(tooMany(LOGIN_LIMIT_MESSAGE));
