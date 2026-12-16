@@ -66,14 +66,14 @@ Các file cấu hình còn lại ở thư mục gốc (`package.json`, `eslint.c
 | `docs/CONVENTIONS.md`                                                    | Đặt tên, khuôn một tính năng, Git, cách làm việc với AI                                     | Mọi người                   |
 | `docs/UI_GUIDE.md`                                                       | Màu, font, component, thư viện frontend                                                     | P2, P3, P4, P5              |
 | `docs/AI_GUIDE.md`                                                       | Kiến trúc AI, cách gọi Gemini và ai-service, bộ đánh giá                                    | P1 (và ai đụng AI)          |
-| `docs/GITHUB_GUIDE.md`                                                   | Git từ A–Z: clone, nhánh cá nhân, PR, xử lý conflict, luật repo                                | Mọi người (đọc trước tiên)  |
+| `docs/GITHUB_GUIDE.md`                                                   | Git từ A–Z: clone, nhánh cá nhân, PR, xử lý conflict, luật repo                             | Mọi người (đọc trước tiên)  |
 | `docs/REVIEW_CHECKLIST.md`                                               | Checklist trước khi mở PR / khi review                                                      | Mọi người                   |
 | `docs/prompts/TASK_PROMPT.md`                                            | **Prompt dán vào AI đầu mỗi việc** (điền mã việc từ sheet)                                  | Mọi người                   |
 | `docs/prompts/SELF_REVIEW_PROMPT.md`, `docs/prompts/BUGFIX_PROMPT.md`    | Prompt tự soát trước PR, prompt sửa lỗi                                                     | Mọi người                   |
 | `src/modules/events/`                                                    | **Module mẫu** đủ 4 lớp — AI bắt chước khuôn này                                            | AI                          |
 | `scripts/check.js` (`npm run check`)                                     | Tự bắt vi phạm luật: SQL nối chuỗi, script inline, màu hex, sai stack, sai cấu trúc module… | CI + mọi người              |
 | `.github/workflows/ci.yml`, `pull_request_template.md`                   | CI chạy lint + check + kiểm tra tên nhánh/tiêu đề mỗi PR; mẫu mô tả PR                      | GitHub                      |
-| `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/`                          | Tự gán nhóm trưởng xem PR; mẫu Issue Báo lỗi và Đổi hợp đồng                                 | GitHub                      |
+| `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/`                          | Tự gán nhóm trưởng xem PR; mẫu Issue Báo lỗi và Đổi hợp đồng                                | GitHub                      |
 
 ## 4. Quy trình mỗi người (tóm tắt)
 
@@ -88,23 +88,47 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 
 ## 5. Lệnh
 
-| Lệnh                                    | Việc                                                      |
-| --------------------------------------- | --------------------------------------------------------- |
-| `npm run dev`                           | Chạy có tự khởi động lại (nodemon)                        |
-| `npm start`                             | Chạy production                                           |
-| `npm run lint`                          | ESLint                                                    |
-| `npm run check`                         | Kiểm tra luật dự án                                       |
-| `npm run format`                        | Prettier cho file JS/CSS/JSON                             |
-| `npm run db:schema` / `npm run db:seed` | Tạo bảng / nạp seed vào DB trong `.env` (xoá dữ liệu cũ!) |
-| `npm run db:procedures`                 | Nạp lại procedure vé (chạy sau mỗi lần `db:schema`)       |
-| `npm run test:race`                     | Kiểm thử procedure vé: 100 người tranh 50 chỗ, huỷ, check-in |
-| `npm run test:rag`                      | Kiểm thử lập chỉ mục tài liệu AI03 (PDF/DOCX mẫu)            |
-| `npm run test:auth`                     | Kiểm thử đăng ký, đăng nhập, khoá tạm, quên mật khẩu         |
-| `npm run test:upload`, `test:sockets`   | Kiểm thử upload/chữ ký Cloudinary, Socket.IO + thông báo + job |
-| `npm test`                              | Chạy tất cả kiểm thử (cần MySQL đã nạp schema, procedure, seed) |
+| Lệnh                                    | Việc                                                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `npm run dev`                           | Chạy có tự khởi động lại (nodemon)                                                         |
+| `npm start`                             | Chạy production                                                                            |
+| `npm run lint`                          | ESLint                                                                                     |
+| `npm run check`                         | Kiểm tra luật dự án                                                                        |
+| `npm run format`                        | Prettier cho file JS/CSS/JSON                                                              |
+| `npm run db:schema` / `npm run db:seed` | Tạo bảng / nạp seed vào DB trong `.env` (xoá dữ liệu cũ!)                                  |
+| `npm run db:procedures`                 | Nạp lại procedure vé (chạy sau mỗi lần `db:schema`)                                        |
+| `npm run test:race`                     | Kiểm thử procedure vé: 100 người tranh 50 chỗ, huỷ, check-in                               |
+| `npm run test:rag`                      | Kiểm thử lập chỉ mục tài liệu AI03 (PDF/DOCX mẫu)                                          |
+| `npm run test:auth`                     | Kiểm thử đăng ký, đăng nhập, khoá tạm, quên mật khẩu                                       |
+| `npm run test:upload`, `test:sockets`   | Kiểm thử upload/chữ ký Cloudinary, Socket.IO + thông báo + job                             |
+| `npm run test:tickets`, `test:account`  | Kiểm thử vé, email QR + .ics, huỷ vé; hồ sơ, làm BTC, phản hồi, thông báo                  |
+| `npm run test:ai`                       | Kiểm thử agent AI02, trợ lý tài liệu AI03, poster AI04 (Gemini và ai-service giả)          |
+| `npm run test:security`                 | Rà bảo mật: ma trận quyền mọi route, CSRF, IDOR, rate limit, XSS (docs/SECURITY_REVIEW.md) |
+| `npm run ai:check`                      | Kiểm tra khoá Gemini, tên model và ai-service trên máy thật                                |
+| `npm test`                              | Chạy tất cả kiểm thử (cần MySQL đã nạp schema, procedure, seed)                            |
 
 ## 6. Ghi chú
 
 - MySQL cài trên máy (localhost) được tự cho phép lấy public key khi đăng nhập; Aiven thì đặt `DB_SSL=true`.
 - Tên model Gemini trong `.env.example` theo lựa chọn của nhóm; kiểm tra lại đúng tên trong Google AI Studio trước khi dùng.
-- Procedure vé thuộc việc P1.02 (file `database/procedures.sql`, chạy bằng Workbench vì có DELIMITER).
+- Procedure vé thuộc việc P1.02 (file `database/procedures.sql`), nạp bằng `npm run db:procedures`.
+
+## 7. Lỗi cài đặt thường gặp
+
+| Hiện tượng                                                                 | Nguyên nhân và cách sửa                                                                                                                                                                                |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Thiếu biến môi trường SESSION_SECRET` khi `npm run dev`                   | Chưa có `.env` hoặc để trống. Chép `.env.example` thành `.env`, điền `SESSION_SECRET` (chuỗi ngẫu nhiên ≥ 32 ký tự, ví dụ `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). |
+| `ER_ACCESS_DENIED_ERROR`                                                   | Sai `DB_USER`/`DB_PASSWORD`. Thử đăng nhập bằng MySQL Workbench với đúng thông tin đó trước.                                                                                                           |
+| `ER_BAD_DB_ERROR: Unknown database`                                        | Chưa tạo database tên trong `DB_NAME`: `CREATE DATABASE sems CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`                                                                                        |
+| `ECONNREFUSED 127.0.0.1:3306`                                              | MySQL chưa chạy. Windows: Services → MySQL80 → Start. Mac: `brew services start mysql`.                                                                                                                |
+| `RSA public key is not available` / `caching_sha2_password`                | Tài khoản MySQL 8 dùng plugin mới. Với localhost kit đã tự bật; với server khác đặt `DB_SSL=true` hoặc đổi user sang `mysql_native_password`.                                                          |
+| Aiven báo `self-signed certificate` hoặc `HANDSHAKE_SSL_ERROR`             | Đặt `DB_SSL=true`. Aiven bắt buộc SSL.                                                                                                                                                                 |
+| `Table 'sessions' doesn't exist`                                           | Bảng phiên do express-mysql-session tự tạo lần chạy đầu; user DB cần quyền `CREATE`. Chạy lại `npm run dev` một lần.                                                                                   |
+| `PROCEDURE sp_register_ticket does not exist`                              | Chạy `npm run db:procedures` sau mỗi lần `npm run db:schema` (schema xoá cả procedure).                                                                                                                |
+| Chữ tiếng Việt thành dấu `?` trong DB                                      | Database tạo sai bảng mã. Tạo lại bằng `utf8mb4` như trên rồi chạy lại `db:schema` và `db:seed`.                                                                                                       |
+| Bấm nút không có gì xảy ra, console báo `Refused to execute inline script` | Có `<script>` inline hoặc `onclick=` trong view. CSP chặn: chuyển JS sang `public/js/pages/<module>-<trang>.js`.                                                                                       |
+| API trả `CSRF_INVALID` (403)                                               | Gọi API bằng `fetch` tự viết. Dùng `api.get/post/put/del` trong `public/js/api.js` (tự gắn `X-CSRF-Token`); form trang thêm `<input type="hidden" name="_csrf" value="<%= csrfToken %>">`.             |
+| Đăng nhập báo "thử quá nhiều lần"                                          | Sai mật khẩu 5 lần trong 15 phút từ một IP (đăng nhập đúng không bị tính). Chờ 15 phút hoặc khởi động lại server khi đang dev.                                                                         |
+| AI báo "Trợ lý đang bận" / `AI_UNAVAILABLE`                                | Chưa có `GEMINI_API_KEY` hoặc ai-service chưa chạy. Chạy `npm run ai:check` để biết thiếu gì. Tìm kiếm tự rơi về FULLTEXT, cảm xúc tự gán theo số sao.                                                 |
+| `npm install` lỗi `EACCES` (Mac/Linux)                                     | Không dùng `sudo npm`. Cài Node qua nvm, xoá `node_modules` rồi cài lại.                                                                                                                               |
+| Cổng 3000 đang bận (`EADDRINUSE`)                                          | Đặt `PORT=3001` trong `.env` hoặc tắt chương trình đang dùng cổng.                                                                                                                                     |

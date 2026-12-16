@@ -27,7 +27,7 @@ class Browser {
     const text = await res.text();
     let data = null;
     if ((res.headers.get('content-type') || '').includes('json')) data = JSON.parse(text);
-    return { status: res.status, location: res.headers.get('location'), html: text, data };
+    return { status: res.status, location: res.headers.get('location'), headers: res.headers, html: text, data };
   }
 
   async csrf(path = '/') {
