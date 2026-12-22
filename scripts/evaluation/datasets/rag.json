@@ -1,0 +1,435 @@
+[
+  {
+    "id": "r01",
+    "event_id": 6,
+    "question": "Mỗi đội có tối đa bao nhiêu thành viên?",
+    "found": true,
+    "answer_keys": ["5"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 1
+    }
+  },
+  {
+    "id": "r02",
+    "event_id": 6,
+    "question": "Một đội cần ít nhất mấy người?",
+    "found": true,
+    "answer_keys": ["3"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 1
+    }
+  },
+  {
+    "id": "r03",
+    "event_id": 6,
+    "question": "Sinh viên trường khác có được ghép đội không?",
+    "found": true,
+    "answer_keys": ["được"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 1
+    }
+  },
+  {
+    "id": "r04",
+    "event_id": 6,
+    "question": "Một người có được tham gia hai đội không?",
+    "found": true,
+    "answer_keys": ["một đội"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 1
+    }
+  },
+  {
+    "id": "r05",
+    "event_id": 6,
+    "question": "Phải đăng ký trước ngày thi bao lâu?",
+    "found": true,
+    "answer_keys": ["3 ngày"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 1
+    }
+  },
+  {
+    "id": "r06",
+    "event_id": 6,
+    "question": "Ai là người đăng ký vé cho cả đội?",
+    "found": true,
+    "answer_keys": ["đội trưởng"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 1
+    }
+  },
+  {
+    "id": "r07",
+    "event_id": 6,
+    "question": "Đội không đủ người lúc khai mạc thì sao?",
+    "found": true,
+    "answer_keys": ["không được thi"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 1
+    }
+  },
+  {
+    "id": "r08",
+    "event_id": 6,
+    "question": "Tham gia có mất phí không?",
+    "found": true,
+    "answer_keys": ["miễn phí"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 1
+    }
+  },
+  {
+    "id": "r09",
+    "event_id": 6,
+    "question": "Ban tổ chức có lo đồ ăn không?",
+    "found": true,
+    "answer_keys": ["3 bữa"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 1
+    }
+  },
+  {
+    "id": "r10",
+    "event_id": 6,
+    "question": "Thí sinh cần tự mang gì?",
+    "found": true,
+    "answer_keys": ["laptop", "sạc"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 1
+    }
+  },
+  {
+    "id": "r11",
+    "event_id": 6,
+    "question": "Mấy giờ khai mạc?",
+    "found": true,
+    "answer_keys": ["8"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 2
+    }
+  },
+  {
+    "id": "r12",
+    "event_id": 6,
+    "question": "Bắt đầu code lúc mấy giờ?",
+    "found": true,
+    "answer_keys": ["9"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 2
+    }
+  },
+  {
+    "id": "r13",
+    "event_id": 6,
+    "question": "Dừng code vào lúc nào?",
+    "found": true,
+    "answer_keys": ["9 giờ", "ngày thứ hai"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 2
+    }
+  },
+  {
+    "id": "r14",
+    "event_id": 6,
+    "question": "Phần trình bày demo kéo dài đến mấy giờ?",
+    "found": true,
+    "answer_keys": ["12"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 2
+    }
+  },
+  {
+    "id": "r15",
+    "event_id": 6,
+    "question": "Đề bài được công bố khi nào?",
+    "found": true,
+    "answer_keys": ["khai mạc"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 2
+    }
+  },
+  {
+    "id": "r16",
+    "event_id": 6,
+    "question": "Chủ đề của đề bài là gì?",
+    "found": true,
+    "answer_keys": ["trí tuệ nhân tạo", "học tập"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 2
+    }
+  },
+  {
+    "id": "r17",
+    "event_id": 6,
+    "question": "Có được dùng mô hình ngôn ngữ lớn không?",
+    "found": true,
+    "answer_keys": ["được"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 2
+    }
+  },
+  {
+    "id": "r18",
+    "event_id": 6,
+    "question": "Có được nộp code viết sẵn từ trước không?",
+    "found": true,
+    "answer_keys": ["không"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 2
+    }
+  },
+  {
+    "id": "r19",
+    "event_id": 6,
+    "question": "Ban giám khảo kiểm tra gian lận bằng cách nào?",
+    "found": true,
+    "answer_keys": ["commit"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 2
+    }
+  },
+  {
+    "id": "r20",
+    "event_id": 6,
+    "question": "Tiêu chí sáng tạo chiếm bao nhiêu điểm?",
+    "found": true,
+    "answer_keys": ["30"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 3
+    }
+  },
+  {
+    "id": "r21",
+    "event_id": 6,
+    "question": "Phần trình bày và demo được bao nhiêu điểm?",
+    "found": true,
+    "answer_keys": ["15"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 3
+    }
+  },
+  {
+    "id": "r22",
+    "event_id": 6,
+    "question": "Mỗi đội có bao nhiêu phút demo?",
+    "found": true,
+    "answer_keys": ["5 phút"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 3
+    }
+  },
+  {
+    "id": "r23",
+    "event_id": 6,
+    "question": "Giải nhất được bao nhiêu tiền?",
+    "found": true,
+    "answer_keys": ["15 triệu"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 3
+    }
+  },
+  {
+    "id": "r24",
+    "event_id": 6,
+    "question": "Tổng giải thưởng là bao nhiêu?",
+    "found": true,
+    "answer_keys": ["30 triệu"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 3
+    }
+  },
+  {
+    "id": "r25",
+    "event_id": 6,
+    "question": "Giải thưởng được trả khi nào?",
+    "found": true,
+    "answer_keys": ["14 ngày"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 3
+    }
+  },
+  {
+    "id": "r26",
+    "event_id": 6,
+    "question": "Khiếu nại kết quả trong thời hạn nào?",
+    "found": true,
+    "answer_keys": ["24 giờ"],
+    "source": {
+      "document": "the-le-hackathon.pdf",
+      "page": 3
+    }
+  },
+  {
+    "id": "r27",
+    "event_id": 6,
+    "question": "Check-in bằng gì và ở đâu?",
+    "found": true,
+    "answer_keys": ["QR", "sân vận động"],
+    "source": {
+      "document": "lich-trinh-hackathon.docx",
+      "page": null
+    }
+  },
+  {
+    "id": "r28",
+    "event_id": 6,
+    "question": "Mấy giờ ăn khuya?",
+    "found": true,
+    "answer_keys": ["00:00"],
+    "source": {
+      "document": "lich-trinh-hackathon.docx",
+      "page": null
+    }
+  },
+  {
+    "id": "r29",
+    "event_id": 6,
+    "question": "Lúc 3 giờ sáng có hoạt động gì?",
+    "found": true,
+    "answer_keys": ["tiến độ"],
+    "source": {
+      "document": "lich-trinh-hackathon.docx",
+      "page": null
+    }
+  },
+  {
+    "id": "r30",
+    "event_id": 6,
+    "question": "Video demo được dài tối đa bao lâu?",
+    "found": true,
+    "answer_keys": ["3 phút"],
+    "source": {
+      "document": "lich-trinh-hackathon.docx",
+      "page": null
+    }
+  },
+  {
+    "id": "r31",
+    "event_id": 6,
+    "question": "Mật khẩu wifi lấy ở đâu?",
+    "found": true,
+    "answer_keys": ["check-in"],
+    "source": {
+      "document": "lich-trinh-hackathon.docx",
+      "page": null
+    }
+  },
+  {
+    "id": "r32",
+    "event_id": 6,
+    "question": "Có chỗ ngủ cho thí sinh không?",
+    "found": true,
+    "answer_keys": ["túi ngủ"],
+    "source": {
+      "document": "lich-trinh-hackathon.docx",
+      "page": null
+    }
+  },
+  {
+    "id": "r33",
+    "event_id": 6,
+    "question": "Liên hệ ban tổ chức qua email nào?",
+    "found": true,
+    "answer_keys": ["organizer2@sems.local"],
+    "source": {
+      "document": "lich-trinh-hackathon.docx",
+      "page": null
+    }
+  },
+  {
+    "id": "r34",
+    "event_id": 6,
+    "question": "Mấy giờ công bố kết quả và trao giải?",
+    "found": true,
+    "answer_keys": ["12:00"],
+    "source": {
+      "document": "lich-trinh-hackathon.docx",
+      "page": null
+    }
+  },
+  {
+    "id": "r35",
+    "event_id": 6,
+    "question": "Mentor có trực vào ban đêm không?",
+    "found": true,
+    "answer_keys": ["suốt đêm"],
+    "source": {
+      "document": "lich-trinh-hackathon.docx",
+      "page": null
+    }
+  },
+  {
+    "id": "r36",
+    "event_id": 6,
+    "question": "Có chỗ đậu ô tô cho thí sinh không?",
+    "found": false,
+    "answer_keys": [],
+    "source": null
+  },
+  {
+    "id": "r37",
+    "event_id": 6,
+    "question": "Giải nhì được nhận cúp hay huy chương?",
+    "found": false,
+    "answer_keys": [],
+    "source": null
+  },
+  {
+    "id": "r38",
+    "event_id": 6,
+    "question": "Thí sinh có được tặng áo đồng phục không?",
+    "found": false,
+    "answer_keys": [],
+    "source": null
+  },
+  {
+    "id": "r39",
+    "event_id": 6,
+    "question": "Ban giám khảo gồm những ai?",
+    "found": false,
+    "answer_keys": [],
+    "source": null
+  },
+  {
+    "id": "r40",
+    "event_id": 6,
+    "question": "Năm ngoái đội nào vô địch?",
+    "found": false,
+    "answer_keys": [],
+    "source": null
+  },
+  {
+    "id": "r41",
+    "event_id": 6,
+    "question": "Có livestream cuộc thi không?",
+    "found": false,
+    "answer_keys": [],
+    "source": null
+  }
+]

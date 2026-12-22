@@ -1,0 +1,182 @@
+[
+  {
+    "id": "p01",
+    "event_id": 1,
+    "title": "Workshop nhập môn học máy cho người mới",
+    "description": "Sinh viên năm nhất ngồi quanh laptop, biểu đồ mạng nơ-ron phát sáng nhẹ phía sau, không khí thân thiện",
+    "style": "modern",
+    "color": "xanh navy",
+    "clip_text": "students around laptops with a glowing neural network diagram, friendly workshop"
+  },
+  {
+    "id": "p02",
+    "event_id": 2,
+    "title": "Xây chatbot hỏi đáp với mô hình ngôn ngữ lớn",
+    "description": "Bong bóng chat nổi lên từ chồng tài liệu, robot nhỏ đọc sách, phong cách công nghệ",
+    "style": "modern",
+    "color": "xanh dương",
+    "clip_text": "chat bubbles rising from a stack of documents, small robot reading a book"
+  },
+  {
+    "id": "p03",
+    "event_id": 3,
+    "title": "Seminar: Mô hình khuếch tán và AI tạo sinh ảnh",
+    "description": "Bức tranh dần hiện ra từ nhiễu hạt, từ trái sang phải rõ dần, cảm giác học thuật",
+    "style": "academic",
+    "color": "tím",
+    "clip_text": "an image gradually emerging from noise, left to right, academic seminar"
+  },
+  {
+    "id": "p04",
+    "event_id": 4,
+    "title": "Thị giác máy tính ứng dụng: đếm vật thể trong ảnh",
+    "description": "Khung hình camera với các ô nhận diện quanh nhiều quả táo trên băng chuyền",
+    "style": "modern",
+    "color": "xanh lá",
+    "clip_text": "camera view with bounding boxes around apples on a conveyor belt"
+  },
+  {
+    "id": "p05",
+    "event_id": 6,
+    "title": "Hackathon 24 giờ: Ứng dụng AI cho giáo dục",
+    "description": "Đội sinh viên code xuyên đêm, đồng hồ 24 giờ, bảng đen và bóng đèn ý tưởng",
+    "style": "vibrant",
+    "color": "cam",
+    "clip_text": "student team coding overnight, 24 hour clock, chalkboard and light bulb ideas"
+  },
+  {
+    "id": "p06",
+    "event_id": 7,
+    "title": "Luyện thi lập trình thi đấu: Đồ thị và quy hoạch động",
+    "description": "Mạng lưới đỉnh và cạnh của đồ thị như chòm sao trên nền tối",
+    "style": "minimal",
+    "color": "xanh navy",
+    "clip_text": "graph nodes and edges like a constellation on a dark background"
+  },
+  {
+    "id": "p07",
+    "event_id": 9,
+    "title": "DevOps cho sinh viên: CI/CD và Docker từ A đến Z",
+    "description": "Cá voi chở các container trên dòng mã, đường ống tự động hoá",
+    "style": "modern",
+    "color": "xanh dương",
+    "clip_text": "whale carrying containers along a pipeline, automation"
+  },
+  {
+    "id": "p08",
+    "event_id": 10,
+    "title": "Talkshow: Từ đồ án môn học đến startup",
+    "description": "Tên lửa giấy cất cánh từ tập đồ án trên bàn học",
+    "style": "vibrant",
+    "color": "đỏ",
+    "clip_text": "paper rocket launching from a stack of project reports on a desk"
+  },
+  {
+    "id": "p09",
+    "event_id": 13,
+    "title": "Ngày hội việc làm IT 2026",
+    "description": "Nhiều gian hàng doanh nghiệp, sinh viên cầm hồ sơ, không khí rộn ràng",
+    "style": "vibrant",
+    "color": "xanh ngọc",
+    "clip_text": "job fair booths with students holding resumes, lively atmosphere"
+  },
+  {
+    "id": "p10",
+    "event_id": 15,
+    "title": "Giải bóng đá sinh viên mở rộng",
+    "description": "Cầu thủ sinh viên tranh bóng trên sân cỏ dưới ánh đèn",
+    "style": "vibrant",
+    "color": "xanh lá",
+    "clip_text": "student football players competing on a pitch under floodlights"
+  },
+  {
+    "id": "p11",
+    "event_id": 20,
+    "title": "Đêm nhạc acoustic chào tân sinh viên",
+    "description": "Cây đàn guitar mộc, dây đèn vàng, sân trường buổi tối",
+    "style": "minimal",
+    "color": "vàng",
+    "clip_text": "acoustic guitar with warm string lights on a campus at night"
+  },
+  {
+    "id": "p12",
+    "event_id": 33,
+    "title": "Mùa Hè Xanh 2022",
+    "description": "Sinh viên áo xanh tình nguyện sơn tường, trồng cây ở khu phố",
+    "style": "vibrant",
+    "color": "xanh lá",
+    "clip_text": "volunteers in green shirts painting a wall and planting trees in a neighborhood"
+  },
+  {
+    "id": "p13",
+    "event_id": 36,
+    "title": "Hội trại CS2 – Connecting Our Hearts",
+    "description": "Lều trại, lửa trại và nhóm bạn nắm tay nhau dưới bầu trời sao",
+    "style": "vibrant",
+    "color": "cam",
+    "clip_text": "campsite with tents, bonfire and friends holding hands under the stars"
+  },
+  {
+    "id": "p14",
+    "event_id": 42,
+    "title": "Xuân Tình Nguyện – Đội hình Vì Đàn Em",
+    "description": "Sinh viên trao quà Tết cho trẻ em vùng quê, hoa mai vàng",
+    "style": "vibrant",
+    "color": "đỏ",
+    "clip_text": "students giving Tet gifts to rural children, yellow apricot blossoms"
+  },
+  {
+    "id": "p15",
+    "event_id": 50,
+    "title": "Hoạt động Về nguồn",
+    "description": "Đoàn sinh viên dâng hoa tại đài tưởng niệm, không khí trang nghiêm",
+    "style": "academic",
+    "color": "đỏ",
+    "clip_text": "students laying flowers at a memorial, solemn atmosphere"
+  },
+  {
+    "id": "p16",
+    "event_id": 52,
+    "title": "UCPC – Cuộc thi lập trình thuật toán UIT",
+    "description": "Bàn phím phát sáng, cúp vàng và các khối thuật toán trừu tượng",
+    "style": "modern",
+    "color": "xanh navy",
+    "clip_text": "glowing keyboard, golden trophy and abstract algorithm blocks"
+  },
+  {
+    "id": "p17",
+    "event_id": 53,
+    "title": "Seminar: Trải nghiệm học Sau Đại học tại Châu Âu",
+    "description": "Mũ tốt nghiệp trên nền bản đồ châu Âu và tòa nhà đại học cổ",
+    "style": "academic",
+    "color": "xanh dương",
+    "clip_text": "graduation cap over a map of Europe with old university buildings"
+  },
+  {
+    "id": "p18",
+    "event_id": 70,
+    "title": "Tuần lễ Sức khoẻ tinh thần",
+    "description": "Trái tim mềm mại được bao quanh bởi lá cây và mây, cảm giác bình yên",
+    "style": "minimal",
+    "color": "hồng",
+    "clip_text": "soft heart surrounded by leaves and clouds, peaceful mood"
+  },
+  {
+    "id": "p19",
+    "event_id": 85,
+    "title": "Thi thử TOEIC",
+    "description": "Tai nghe, bút chì và tờ đề trắc nghiệm trên bàn học sáng sủa",
+    "style": "minimal",
+    "color": "xanh ngọc",
+    "clip_text": "headphones, pencil and a multiple choice answer sheet on a bright desk"
+  },
+  {
+    "id": "p20",
+    "event_id": 101,
+    "title": "CS Alumni Day",
+    "description": "Các thế hệ cựu sinh viên chụp ảnh cùng nhau trước cổng trường",
+    "style": "modern",
+    "color": "xanh navy",
+    "clip_text": "generations of alumni posing together in front of a university gate"
+  }
+]
