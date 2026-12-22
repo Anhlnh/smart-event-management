@@ -1,0 +1,62 @@
+<%# O15 — Album ảnh kỷ niệm của sự kiện. Tải ảnh từ máy (JPG/PNG/WebP ≤ 2 MB, chọn nhiều ảnh một lúc) hoặc dán liên kết ảnh
+    (Facebook, Instagram, Google Photos, Cloudinary). Ảnh hiện ở mục "Ảnh kỷ niệm" trên trang sự kiện. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %>
+    <div class="ss-shell-main" id="photosPage" data-event-id="<%= event.id %>">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow"><a class="text-reset" href="/events/<%= event.slug %>"><%= event.title %></a></span>
+        <h1>Ảnh kỷ niệm</h1>
+        <p class="text-secondary mb-0">Ảnh hiện ở mục "Ảnh kỷ niệm" trên trang sự kiện. Bấm "Làm ảnh bìa" để dùng một ảnh làm ảnh bìa.</p>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+          <form class="ss-panel h-100" id="photoUploadForm" novalidate>
+            <label class="form-label" for="photoFiles">Tải ảnh từ máy (JPG, PNG, WebP; mỗi ảnh ≤ 2 MB)</label>
+            <input class="form-control mb-2" id="photoFiles" name="file" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
+            <button class="btn btn-primary" type="submit"><i class="bi bi-upload me-1" aria-hidden="true"></i>Tải lên</button>
+          </form>
+        </div>
+        <div class="col-12 col-lg-6">
+          <form class="ss-panel h-100" id="photoImportForm" novalidate>
+            <label class="form-label" for="photoUrls">Hoặc dán liên kết ảnh, mỗi dòng một liên kết (tối đa 20)</label>
+            <textarea class="form-control mb-2" id="photoUrls" name="urls" rows="3" placeholder="https://…"></textarea>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" id="photoSetCover" name="set_cover" <%= event.cover_url ? '' : 'checked' %>>
+              <label class="form-check-label small" for="photoSetCover">Dùng ảnh đầu tiên làm ảnh bìa nếu sự kiện chưa có ảnh bìa</label>
+            </div>
+            <button class="btn btn-outline-primary" type="submit"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Nhập ảnh</button>
+          </form>
+        </div>
+      </div>
+
+      <% if (photos.length === 0) { %>
+        <%- include('../../partials/components/empty-state', { message: 'Album chưa có ảnh nào.', icon: 'bi-images' }) %>
+      <% } else { %>
+        <p class="small text-secondary"><%= photos.length %> ảnh</p>
+        <div class="row g-2" id="photoGrid">
+          <% photos.forEach(function (p) { %>
+            <div class="col-6 col-md-4 col-xl-3">
+              <figure class="ss-photo mb-0 <%= p.url === event.cover_url ? 'ss-photo-cover' : '' %>">
+                <img src="<%= p.url %>" alt="<%= p.caption || 'Ảnh sự kiện ' + event.title %>" loading="lazy">
+                <figcaption class="d-flex gap-1 flex-wrap">
+                  <% if (p.url === event.cover_url) { %>
+                    <span class="ss-badge ss-badge-success">Ảnh bìa</span>
+                  <% } else { %>
+                    <button class="btn btn-sm btn-light" type="button" data-photo-cover="<%= p.id %>">Làm ảnh bìa</button>
+                  <% } %>
+                  <button class="btn btn-sm btn-light text-danger" type="button" data-photo-delete="<%= p.id %>" aria-label="Xoá ảnh"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                </figcaption>
+              </figure>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-photos.js'] }) %>

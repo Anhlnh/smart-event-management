@@ -4,6 +4,14 @@
 (function (window, document) {
   'use strict';
 
+  // Ảnh kỷ niệm: bấm ảnh nhỏ → mở modal ở đúng ảnh đó (carousel của Bootstrap).
+  document.addEventListener('click', function (e) {
+    const thumb = e.target.closest('[data-photo-index]');
+    if (!thumb || !window.bootstrap) return;
+    const el = document.getElementById('photoCarousel');
+    if (el) window.bootstrap.Carousel.getOrCreateInstance(el, { interval: false }).to(Number(thumb.dataset.photoIndex));
+  });
+
   const page = document.querySelector('[data-event-detail]');
   if (!page || !window.api) return;
   const form = page.querySelector('[data-ask-form]');
@@ -64,7 +72,10 @@
       showAnswer(await window.api.post(`/api/events/${encodeURIComponent(eventId)}/ask`, { question }));
     } catch (err) {
       if (err.status === 404 && err.code === 'NOT_FOUND') {
-        showMessage('Trợ lý tài liệu chưa sẵn sàng cho sự kiện này. Bạn thử khung "Hỏi trợ lý" ở góc màn hình nhé.', 'bi-info-circle');
+        showMessage(
+          'Trợ lý tài liệu chưa sẵn sàng cho sự kiện này. Bạn thử khung "Hỏi trợ lý" ở góc màn hình nhé.',
+          'bi-info-circle',
+        );
       } else if (err.code === 'AI_UNAVAILABLE') {
         showMessage('Trợ lý đang tạm nghỉ, bạn thử lại sau ít phút nhé.', 'bi-cloud-slash');
       } else if (err.code === 'UNAUTHORIZED') {

@@ -22,7 +22,10 @@
           <h1>Sự kiện của tôi</h1>
           <p class="text-secondary mb-0">Sự kiện nháp hoặc bị từ chối cần gửi duyệt để quản trị viên công bố.</p>
         </div>
-        <a class="btn btn-primary" href="/organizer/events/new"><i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Tạo sự kiện</a>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-outline-primary" href="/organizer/photos/import"><i class="bi bi-images me-2" aria-hidden="true"></i>Nhập ảnh hàng loạt</a>
+          <a class="btn btn-primary" href="/organizer/events/new"><i class="bi bi-plus-circle me-2" aria-hidden="true"></i>Tạo sự kiện</a>
+        </div>
       </div>
 
       <nav class="ss-tabs mb-3" aria-label="Lọc theo trạng thái">
@@ -68,6 +71,7 @@
                   <a class="btn btn-sm btn-outline-secondary" href="/organizer/events/<%= e.id %>/attendees"><i class="bi bi-people me-1" aria-hidden="true"></i>Người đăng ký</a>
                   <a class="btn btn-sm btn-outline-secondary" href="/organizer/events/<%= e.id %>/qa"><i class="bi bi-chat-square-text me-1" aria-hidden="true"></i>Q&amp;A</a>
                 <% } %>
+                <a class="btn btn-sm btn-outline-secondary" href="/organizer/events/<%= e.id %>/photos"><i class="bi bi-images me-1" aria-hidden="true"></i>Ảnh</a>
                 <a class="btn btn-sm btn-outline-secondary" href="/events/<%= e.slug %>"><i class="bi bi-eye me-1" aria-hidden="true"></i><%= e.status === 'published' ? 'Xem trang' : 'Xem trước' %></a>
               </div>
             </li>

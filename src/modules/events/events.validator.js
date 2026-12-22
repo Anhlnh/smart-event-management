@@ -18,6 +18,7 @@ const listRules = [
     .withMessage('Hình thức không hợp lệ'),
   query('price').optional({ values: 'falsy' }).isIn(['free', 'paid']).withMessage('Bộ lọc giá không hợp lệ'),
   query('sort').optional({ values: 'falsy' }).isIn(['upcoming', 'newest']).withMessage('Cách sắp xếp không hợp lệ'),
+  query('time').optional({ values: 'falsy' }).isIn(['past']).withMessage('Bộ lọc thời gian không hợp lệ'),
   query('page').optional().isInt({ min: 1 }).withMessage('Trang không hợp lệ'),
 ];
 

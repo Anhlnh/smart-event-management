@@ -9,6 +9,7 @@ const { buildMeta } = require('../../utils/pagination');
 const SORTS = {
   upcoming: 'e.start_at ASC',
   newest: 'e.published_at DESC',
+  recent: 'e.start_at DESC', // sự kiện đã diễn ra: gần nhất trước
 };
 
 const CARD_COLUMNS = `
@@ -17,11 +18,13 @@ const CARD_COLUMNS = `
   (SELECT MIN(tt.price) FROM ticket_types tt WHERE tt.event_id = e.id) AS price_from`;
 
 /**
- * Danh sách sự kiện đã công bố (F07). filters: { category, from, to, mode, price: 'free'|'paid', sort }.
+ * Danh sách sự kiện đã công bố (F07). filters: { category, from, to, mode, price: 'free'|'paid', sort, time }.
+ * time = 'past' → sự kiện đã kết thúc (published hoặc ended), mặc định xếp gần nhất trước. Bỏ trống → như cũ.
  * Trả { items: EventCard[], meta }.
  */
 async function listPublished(filters, paging) {
-  const where = ["e.status = 'published'"];
+  const past = filters.time === 'past';
+  const where = past ? ["e.status IN ('published', 'ended')", 'e.end_at < NOW()'] : ["e.status = 'published'"];
   const params = [];
 
   if (filters.category) {
@@ -52,7 +55,7 @@ async function listPublished(filters, paging) {
     LEFT JOIN venues v ON v.id = e.venue_id
     WHERE ${where.join(' AND ')}`;
 
-  const orderBy = SORTS[filters.sort] || SORTS.upcoming;
+  const orderBy = past && filters.sort !== 'newest' ? SORTS.recent : SORTS[filters.sort] || SORTS.upcoming;
   // Ghép SQL CHỈ từ các mảnh do chính code viết (CARD_COLUMNS, where[], SORTS) — không có giá trị người dùng.
   // Mọi giá trị người dùng nằm trong params và đi qua `?`.
   const listSql = `SELECT ${CARD_COLUMNS} ${from} ORDER BY ${orderBy} LIMIT ? OFFSET ?`;
@@ -152,7 +155,7 @@ async function getDetail(slug, user) {
   const isPublic = event.status === 'published' || event.status === 'ended';
   if (!isPublic && !canPreview(event, user)) throw AppError.notFound('Không tìm thấy sự kiện');
 
-  const [sessions, speakerRows, ticketTypes, videos] = await Promise.all([
+  const [sessions, speakerRows, ticketTypes, videos, photos] = await Promise.all([
     db.query(
       `SELECT id, title, description, start_at, end_at, room
        FROM event_sessions WHERE event_id = ? ORDER BY start_at, sort_order, id`,
@@ -175,6 +178,9 @@ async function getDetail(slug, user) {
       [event.id],
     ),
     listEventVideos(event.id, user),
+    db.query('SELECT id, url, caption FROM event_photos WHERE event_id = ? ORDER BY sort_order, id LIMIT 60', [
+      event.id,
+    ]),
   ]);
 
   // Gom diễn giả theo phiên và danh sách diễn giả không trùng của cả sự kiện.
@@ -194,8 +200,7 @@ async function getDetail(slug, user) {
     not_started: Boolean(t.not_started),
     sold_out: t.remaining <= 0,
   }));
-  const canRegister =
-    event.status === 'published' && upcoming && types.some((t) => t.on_sale && t.remaining > 0);
+  const canRegister = event.status === 'published' && upcoming && types.some((t) => t.on_sale && t.remaining > 0);
 
   return {
     event: { ...event, upcoming, finished: Boolean(event.finished), is_preview: !isPublic },
@@ -203,6 +208,7 @@ async function getDetail(slug, user) {
     speakers: [...speakers.values()],
     ticketTypes: types,
     videos,
+    photos,
     canRegister,
   };
 }

@@ -2345,3 +2345,68 @@ h6,
   font-size: var(--ss-fs-lg);
   line-height: 1.25;
 }
+
+/* 16. Ảnh kỷ niệm của sự kiện (trang chi tiết C04 + trang BTC O15) ------------------------------- */
+.ss-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+.ss-photo-thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-surface-soft);
+  aspect-ratio: 4 / 3;
+}
+.ss-photo-thumb img,
+.ss-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--ss-dur) var(--ss-ease);
+}
+.ss-photo-thumb:hover img,
+.ss-photo-thumb:focus-visible img {
+  transform: scale(1.04);
+}
+.ss-photo-thumb:focus-visible {
+  outline: none;
+  box-shadow: var(--ss-focus-ring);
+}
+.ss-photo-modal {
+  position: relative;
+  background: var(--ss-overlay);
+  border: 0;
+}
+.ss-photo-modal .carousel-item img {
+  max-width: 100%;
+  max-height: 85vh;
+  object-fit: contain;
+}
+.ss-photo-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 3;
+}
+.ss-photo {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: var(--ss-radius);
+  background: var(--ss-surface-soft);
+  aspect-ratio: 4 / 3;
+}
+.ss-photo-cover {
+  border-color: var(--ss-success);
+}
+.ss-photo figcaption {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0.5rem;
+  background: linear-gradient(to top, var(--ss-overlay), transparent);
+}
