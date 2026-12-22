@@ -1,5 +1,6 @@
 // Biến và helper dùng được trong MỌI view EJS: currentUser, flash, path, fmtDate, fmtDateTime, fmtMoney, fmtDuration, asset.
 const dayjs = require('dayjs');
+const env = require('../config/env');
 
 const fmtDate = (v) => (v ? dayjs(v).format('DD/MM/YYYY') : '');
 const fmtDateTime = (v) => (v ? dayjs(v).format('HH:mm DD/MM/YYYY') : '');
@@ -13,9 +14,7 @@ const fmtDuration = (s) => {
 };
 
 // Phiên bản file tĩnh: public/ được cache 7 ngày ở production, nên mỗi lần deploy đổi ?v= để trình duyệt tải bản mới.
-// Render đặt RENDER_GIT_COMMIT; chạy nơi khác thì dùng thời điểm khởi động server.
-const ASSET_VERSION = (process.env.RENDER_GIT_COMMIT || '').slice(0, 8) || Date.now().toString(36);
-const asset = (p) => `${p}?v=${ASSET_VERSION}`;
+const asset = (p) => `${p}?v=${env.assetVersion}`;
 
 function locals(req, res, next) {
   // Flash đơn giản lưu trong session: req.flash('success', 'Đã lưu'); hiển thị ở partial flash.
