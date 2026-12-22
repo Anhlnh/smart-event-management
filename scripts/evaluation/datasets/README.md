@@ -7,7 +7,7 @@ khi chạy (`npm run db:schema && npm run db:procedures && npm run db:seed`). K�
 **Quy tắc:** bộ test viết trước khi chỉnh mô hình; không sửa câu hỏi hay nhãn sau khi đã thấy kết quả. Thấy nhãn sai thì
 mở Issue, sửa trong một PR riêng có ghi lý do, và chạy lại **tất cả** các cấu hình.
 
-**Nguồn nhãn:** bản nháp đầu do Claude soạn ngày 22/12/2026 từ seed, tài liệu mẫu và nội dung fanpage Đoàn - Hội KHMT. Trước
+**Nguồn nhãn:** bản nháp đầu soạn ngày 22/12/2026 từ seed, tài liệu mẫu và nội dung fanpage Đoàn - Hội KHMT. Trước
 khi đưa số liệu vào báo cáo, cần 2 thành viên cùng đọc lại nhãn (mỗi người một nửa, đổi chéo 20 mục để đo độ đồng thuận).
 
 | File                  | Tính năng | Số mục                              | Dùng ở                                   |
