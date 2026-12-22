@@ -8,7 +8,7 @@ trình duyệt không bao giờ gọi thẳng. Phụ trách: P1.
 | `POST /search/index`, `POST /search` | AI01 tìm kiếm ngữ nghĩa | BM25 + `Qwen/Qwen3-Embedding-0.6B` + RRF + `BAAI/bge-reranker-v2-m3` | Không |
 | `POST /embed`, `POST /rerank` | AI03 trợ lý tài liệu (Node lưu vector, Gemini viết câu trả lời) | như trên | Không |
 | `POST /generate/poster` | AI04 sinh poster | `stabilityai/sdxl-turbo` (+ LoRA tuỳ chọn) | **Có** |
-| `POST /sentiment` | AI05 cảm xúc phản hồi | PhoBERT nhóm fine-tune (`training/train_sentiment.py`) | Không (train cần GPU) |
+| `POST /sentiment` | AI05 cảm xúc phản hồi | XLM-R nhóm fine-tune (`training/train_sentiment.py`) hoặc PhoBERT có sẵn | Không (train cần GPU) |
 | `GET /health` | kiểm tra | – | – |
 
 Kiểm tra lại tên mô hình trên huggingface.co trước khi dùng. Đổi mô hình = đổi biến trong `.env`, không sửa code.

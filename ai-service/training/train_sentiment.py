@@ -1,12 +1,17 @@
-"""AI05 — Fine-tune PhoBERT/ViSoBERT phân loại cảm xúc 3 lớp (negative, neutral, positive) trên Colab/Kaggle GPU.
+"""AI05 — Fine-tune XLM-R/PhoBERT phân loại cảm xúc 3 lớp (negative, neutral, positive) trên Colab/Kaggle GPU.
 
 Dữ liệu: CSV có cột `text,label` (label ∈ negative|neutral|positive), chia sẵn train.csv / dev.csv / test.csv.
 Gợi ý: UIT-VSFC (phản hồi sinh viên, có nhãn cảm xúc) + ~300 phản hồi sự kiện nhóm tự gán nhãn.
 
     pip install transformers datasets accelerate scikit-learn underthesea
-    python training/train_sentiment.py --data_dir data/sentiment --model vinai/phobert-base-v2 --out output/phobert-sems
+    python training/train_sentiment.py --data_dir data/sentiment \\
+        --model FacebookAI/xlm-roberta-base --out output/xlmr-sems
 
-Sau khi train: đặt SENTIMENT_MODEL=output/phobert-sems trong ai-service/.env (hoặc push lên Hugging Face Hub).
+vinai/phobert-base(-v2) trên Hugging Face đã chuyển sang dạng gated (cần đăng nhập, đồng ý điều khoản, HF_TOKEN);
+uitnlp/visobert không nạp được tokenizer với transformers 5. Mặc định dùng XLM-R base (đa ngôn ngữ, có tiếng Việt).
+Vẫn dùng được PhoBERT nếu đặt HF_TOKEN của tài khoản đã được cấp quyền: --model vinai/phobert-base-v2.
+
+Sau khi train: đặt SENTIMENT_MODEL=output/xlmr-sems trong ai-service/.env (hoặc push lên Hugging Face Hub).
 Ghi macro-F1 trên test vào báo cáo, so với baseline TF-IDF + Logistic Regression (--baseline).
 """
 
@@ -111,8 +116,8 @@ def run_finetune(args) -> None:
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--data_dir", default="data/sentiment")
-    p.add_argument("--model", default="vinai/phobert-base-v2")
-    p.add_argument("--out", default="output/phobert-sems")
+    p.add_argument("--model", default="FacebookAI/xlm-roberta-base")
+    p.add_argument("--out", default="output/xlmr-sems")
     p.add_argument("--epochs", type=int, default=4)
     p.add_argument("--lr", type=float, default=2e-5)
     p.add_argument("--batch", type=int, default=32)
