@@ -1,5 +1,5 @@
 // AI05 — Gắn nhãn cảm xúc cho phản hồi sau sự kiện (việc P1.11, phần nối vào Node).
-// Phản hồi có nhận xét → ai-service POST /sentiment (mô hình PhoBERT nhóm fine-tune, SENTIMENT_MODEL).
+// Phản hồi có nhận xét → ai-service POST /sentiment (mô hình nhóm fine-tune hoặc PhoBERT có sẵn, SENTIMENT_MODEL).
 // Không có nhận xét, hoặc ai-service tắt/lỗi → gán theo số sao (sentiment_model = 'rating', sentiment_score = NULL).
 // Chỉ ghi các cột sentiment*, không đổi nội dung phản hồi. Không ném lỗi: lỗi chỉ làm rơi về cách gán theo sao.
 const db = require('../config/db');

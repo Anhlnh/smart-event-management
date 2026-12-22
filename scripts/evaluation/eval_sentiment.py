@@ -2,12 +2,12 @@
 
 Cấu hình được so sánh:
   tfidf_lr   : TF-IDF (1–2 gram) + Logistic Regression train trên UIT-VSFC train (baseline)
-  <tên model>: mỗi --model là thư mục hoặc ID Hugging Face (ví dụ mô hình nhóm fine-tune output/phobert-sems
+  <tên model>: mỗi --model là thư mục hoặc ID Hugging Face (ví dụ mô hình nhóm fine-tune output/xlmr-sems
                và mô hình có sẵn wonrax/phobert-base-vietnamese-sentiment để đối chiếu)
 
     pip install transformers scikit-learn pandas underthesea torch
     python scripts/evaluation/eval_sentiment.py --data_dir ai-service/training/data/sentiment \\
-        --model ai-service/output/phobert-sems --model wonrax/phobert-base-vietnamese-sentiment
+        --model ai-service/output/xlmr-sems --model wonrax/phobert-base-vietnamese-sentiment
 
 Mô hình có "phobert" trong tên được tách từ bằng underthesea trước khi đưa vào (giống lúc train).
 Ghi results/sentiment.csv (accuracy, macro-F1 từng cấu hình × tập), results/sentiment_confusion.json.
