@@ -12,7 +12,10 @@ function getClient() {
   if (!client) {
     client = new GoogleGenAI({
       apiKey: env.gemini.apiKey,
-      ...(env.gemini.baseUrl ? { httpOptions: { baseUrl: env.gemini.baseUrl } } : {}),
+      httpOptions: {
+        timeout: env.gemini.timeoutMs,
+        ...(env.gemini.baseUrl ? { baseUrl: env.gemini.baseUrl } : {}),
+      },
     });
   }
   return client;
@@ -27,6 +30,52 @@ function modelName(tier) {
   const name = MODELS[tier]();
   if (!name) throw new AppError('AI_UNAVAILABLE', `Chưa cấu hình model Gemini cho mức "${tier}"`, 503);
   return name;
+}
+
+/** Model dự phòng cho mức main (mặc định = model lite). Mức lite không có dự phòng. */
+function fallbackFor(tier, model) {
+  if (tier !== 'main') return null;
+  const fb = env.gemini.modelFallback === 'off' ? '' : env.gemini.modelFallback || env.gemini.modelLite;
+  return fb && fb !== model ? fb : null;
+}
+
+/** Lỗi phía Google nên thử model khác: quá tải (503 "high demand"), lỗi máy chủ 5xx, hết thời gian chờ. Không gồm 429/400. */
+function isOverload(err) {
+  const status = Number(err?.status || err?.code || 0);
+  if (status === 429 || (status >= 400 && status < 500)) return false;
+  return status >= 500 || /overload|high demand|unavailable|deadline|timed? ?out|aborted/i.test(err?.message || '');
+}
+
+/**
+ * Gọi model chính; quá tải thì ghi log lỗi rồi thử lại MỘT lần với model dự phòng.
+ * call(model) trả response; onOk(model, response) ghi log và trả kết quả cuối.
+ */
+async function withFallback({ tier, kind, feature, userId, contents }, call, onOk) {
+  const model = modelName(tier);
+  const startedAt = Date.now();
+  try {
+    return await onOk(model, await call(model), startedAt);
+  } catch (err) {
+    await log({ feature, userId, model, kind, input: contents, startedAt, status: 'error', error: err.message });
+    const fb = fallbackFor(tier, model);
+    if (!fb || !isOverload(err)) throw toAppError(err);
+    const retryAt = Date.now();
+    try {
+      return await onOk(fb, await call(fb), retryAt);
+    } catch (err2) {
+      await log({
+        feature,
+        userId,
+        model: fb,
+        kind,
+        input: contents,
+        startedAt: retryAt,
+        status: 'error',
+        error: err2.message,
+      });
+      throw toAppError(err2);
+    }
+  }
 }
 
 const clip = (v, n) => {
@@ -72,70 +121,50 @@ function toAppError(err) {
  * opts: { feature, userId, tier: 'main'|'lite', contents, systemInstruction?, tools?, config? }
  */
 async function generate({ feature, userId, tier = 'main', contents, systemInstruction, tools, config = {} }) {
-  const model = modelName(tier);
-  const startedAt = Date.now();
-  try {
-    const response = await getClient().models.generateContent({
-      model,
-      contents,
-      config: { ...config, ...(systemInstruction ? { systemInstruction } : {}), ...(tools ? { tools } : {}) },
-    });
-    const kind = response.functionCalls?.length ? 'tool_call' : 'generate';
-    await log({
-      feature,
-      userId,
-      model,
-      kind,
-      input: contents,
-      output: response.functionCalls || response.text,
-      startedAt,
-    });
-    return response;
-  } catch (err) {
-    await log({
-      feature,
-      userId,
-      model,
-      kind: 'generate',
-      input: contents,
-      startedAt,
-      status: 'error',
-      error: err.message,
-    });
-    throw toAppError(err);
-  }
+  return withFallback(
+    { tier, kind: 'generate', feature, userId, contents },
+    (model) =>
+      getClient().models.generateContent({
+        model,
+        contents,
+        config: { ...config, ...(systemInstruction ? { systemInstruction } : {}), ...(tools ? { tools } : {}) },
+      }),
+    async (model, response, startedAt) => {
+      const kind = response.functionCalls?.length ? 'tool_call' : 'generate';
+      await log({
+        feature,
+        userId,
+        model,
+        kind,
+        input: contents,
+        output: response.functionCalls || response.text,
+        startedAt,
+      });
+      return response;
+    },
+  );
 }
 
 /** Gọi Gemini với structured output, trả object đã parse. schema: JSON Schema (src/ai/schemas). */
 async function generateJson({ feature, userId, tier = 'lite', contents, systemInstruction, schema }) {
-  const model = modelName(tier);
-  const startedAt = Date.now();
-  try {
-    const response = await getClient().models.generateContent({
-      model,
-      contents,
-      config: {
-        responseMimeType: 'application/json',
-        responseJsonSchema: schema,
-        ...(systemInstruction ? { systemInstruction } : {}),
-      },
-    });
-    const data = JSON.parse(response.text);
-    await log({ feature, userId, model, kind: 'json', input: contents, output: data, startedAt });
-    return data;
-  } catch (err) {
-    await log({
-      feature,
-      userId,
-      model,
-      kind: 'json',
-      input: contents,
-      startedAt,
-      status: 'error',
-      error: err.message,
-    });
-    throw toAppError(err);
-  }
+  return withFallback(
+    { tier, kind: 'json', feature, userId, contents },
+    (model) =>
+      getClient().models.generateContent({
+        model,
+        contents,
+        config: {
+          responseMimeType: 'application/json',
+          responseJsonSchema: schema,
+          ...(systemInstruction ? { systemInstruction } : {}),
+        },
+      }),
+    async (model, response, startedAt) => {
+      const data = JSON.parse(response.text);
+      await log({ feature, userId, model, kind: 'json', input: contents, output: data, startedAt });
+      return data;
+    },
+  );
 }
 
 /** Độ tương đồng cosine giữa hai vector cùng độ dài. */
