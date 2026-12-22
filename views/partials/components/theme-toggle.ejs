@@ -1,0 +1,10 @@
+<%# Nút chọn chế độ hiển thị: sáng, tối, theo máy. Xử lý ở public/js/theme.js.
+    Dùng: include('components/theme-toggle') — thêm { showText: true } để hiện chữ (menu trên điện thoại). %>
+<% const withText = typeof showText !== 'undefined' && showText; %>
+<div class="ss-theme-toggle <%= withText ? 'ss-theme-toggle-text' : '' %>" role="group" aria-label="Chế độ hiển thị">
+  <% [['light', 'bi-sun', 'Sáng'], ['dark', 'bi-moon', 'Tối'], ['auto', 'bi-circle-half', 'Theo máy']].forEach(function (m) { %>
+    <button type="button" data-theme-set="<%= m[0] %>" aria-pressed="false" <% if (!withText) { %>aria-label="<%= m[2] %>" title="<%= m[2] %>"<% } %>>
+      <% if (withText) { %><%= m[2] %><% } else { %><i class="bi <%= m[1] %>" aria-hidden="true"></i><% } %>
+    </button>
+  <% }) %>
+</div>

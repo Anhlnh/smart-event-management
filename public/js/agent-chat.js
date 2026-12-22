@@ -66,10 +66,16 @@
   // ---------- Vẽ tin nhắn ----------
   function eventCard(c) {
     const card = el('article', 'ss-chat-card');
-    const img = el('img');
-    img.src = c.cover_url || '/img/event-placeholder.svg';
-    img.alt = '';
-    img.loading = 'lazy';
+    let img;
+    if (c.cover_url) {
+      img = el('img');
+      img.src = c.cover_url;
+      img.alt = '';
+      img.loading = 'lazy';
+    } else {
+      img = el('span', 'ss-chat-card-art');
+      img.append(window.ssPosterArt.element(c.title, c.category));
+    }
     const body = el('div', 'ss-chat-card-body');
     const title = el('a', 'ss-chat-card-title', c.title);
     title.href = `/events/${encodeURIComponent(c.slug)}`;

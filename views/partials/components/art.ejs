@@ -1,0 +1,3 @@
+<%# Hình minh hoạ theo nội dung sự kiện. Dùng: include('components/art', { name: posterArt(event.title, event.category) })
+    Hình nằm trong public/img/poster-art.svg, màu theo tông áp phích ss-tone-1..4 của phần tử bao ngoài. %>
+<svg class="ss-art" viewBox="0 0 400 400" aria-hidden="true" focusable="false"><use href="<%= asset('/img/poster-art.svg') %>#<%= name %>"></use></svg>

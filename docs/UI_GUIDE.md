@@ -1,28 +1,55 @@
 # UI GUIDE — Giao diện SEMS
 
-Phong cách: sạch, nhiều khoảng trắng, ít màu. Nền trắng ngà, chữ và nút chính navy, nhấn bằng xanh thép. Không gradient,
-không bóng đổ đậm, không icon nhiều màu. Phụ trách: P2. Thay đổi token phải qua P2.
+Phong cách: áp phích và tờ lịch. Màu xanh làm chủ, mọi khối vuông góc (không bo), không đổ bóng, không gradient. Các mục
+ngăn nhau bằng đường kẻ mảnh; chỉ đóng khung khi thật sự là một khối riêng (thẻ, form, hộp vé). Có hai chế độ sáng và tối.
+Phụ trách: P2. Thay đổi token phải qua P2.
+
+## Sáng và tối
+
+- `public/js/theme.js` chạy ở `<head>`, gắn `data-bs-theme="light|dark"` vào `<html>` (Bootstrap 5.3 dùng chung thuộc tính này)
+  và lưu lựa chọn ở `localStorage` khoá `ss-theme` (`light`, `dark`, `auto` = theo máy).
+- Nút chọn là partial `theme-toggle`, đã có sẵn trên header và menu điện thoại.
+- Viết CSS bằng token thì tự đúng ở cả hai chế độ. Thêm token màu phải khai báo ở **cả hai** khối trong `tokens.css`.
+- Phần vẽ bằng canvas (Chart.js) không tự đổi màu: nghe sự kiện `ss:theme` trên `document` rồi vẽ lại (mẫu: `organizer-stats.js`).
+- Trước khi mở PR giao diện, xem trang ở cả hai chế độ.
 
 ## Token (định nghĩa ở `public/css/tokens.css`)
 
-| Token | Giá trị | Dùng cho |
-| --- | --- | --- |
-| `--ss-primary` | #1B2A4A navy | Nút chính, tiêu đề, logo, nền phần nhấn đậm |
-| `--ss-secondary` | #3D5A80 xanh thép | Link, icon, nút phụ, badge chữ |
-| `--ss-accent-soft` | #A9C1DE | Viền nhấn, trạng thái chọn |
-| `--ss-surface-soft` | #E6ECF4 | Nền hero, nền khung chat agent, badge |
-| `--ss-bg` | #F7F5EF trắng ngà | Nền trang |
-| `--ss-surface` | #FFFFFF | Thẻ, form, modal |
-| `--ss-danger` | #B4232C đỏ trầm | Lỗi, hết vé, nút huỷ |
-| `--ss-success` / `--ss-warning` | #2E7D4F / #B7791F | Trạng thái thành công / cảnh báo |
-| Font | Be Vietnam Pro 400/500/600/700 | Toàn site |
-| Bo góc | 6 px (nút, input), 10 px (thẻ), 16 px (khối lớn) | |
+| Token | Sáng | Tối | Dùng cho |
+| --- | --- | --- | --- |
+| `--ss-primary` | #1238E8 | #2D5BFF | **Nền** nút chính, mục đang chọn. Không dùng làm màu chữ |
+| `--ss-secondary` | #1238E8 | #86AAFF | **Chữ** màu xanh: link, icon, giờ |
+| `--ss-heading` | #0B1A44 | #EDF2FF | Tiêu đề, chữ nhấn, viền nút phụ |
+| `--ss-display` | #1238E8 | #7BA2FF | Tiêu đề lớn bằng font Phudu |
+| `--ss-bg` / `--ss-surface` | #FFFFFF | #060E22 / #0B1734 | Nền trang / thẻ, form, modal |
+| `--ss-surface-soft` | #E9EFFD | #14244D | Khối nhấn, khung chat, nhãn |
+| `--ss-border` / `--ss-border-strong` | #D3DCF0 / #8497C4 | #223765 / #5A74B3 | Đường kẻ / viền ô nhập |
+| `--ss-success`, `--ss-warning`, `--ss-danger` (kèm `-soft`) | | | Chữ trạng thái (kèm nền nhạt) |
+| `--ss-danger-fill` | #B4232C | #C2303A | Nền nút xoá, chữ trắng |
+| `--ss-poster-1..4-*` | | | Bốn tông áp phích, dùng qua class `ss-tone-1..4` |
+
+| Font | Dùng cho |
+| --- | --- |
+| Phudu 700/800/900 (`--ss-font-display`) | Tiêu đề lớn, tên sự kiện trên áp phích, số ngày. Font chỉ có chữ hoa; không dùng cho đoạn văn, nút, bảng |
+| Barlow 400/500/600/700 (`--ss-font`) | Mọi chữ còn lại |
+
+## Hình minh hoạ sự kiện
+
+Sự kiện, video chưa có ảnh bìa được thay bằng hình vẽ theo nội dung (`public/img/poster-art.svg`, mỗi `<symbol>` một hình).
+
+- Trong view: `include('components/art', { name: posterArt(event.title, event.category) })`, bọc ngoài bằng `ss-tone-<%= posterTone(event.id) %>`.
+- Trong JS: `ssPosterArt.element(title, category)`.
+- Luật chọn hình theo tên nằm ở `public/js/poster-art.js` (server và trình duyệt dùng chung). Muốn thêm hình: vẽ `<symbol>` khung
+  400×400, tô bằng `var(--art-a)` … `var(--art-d)`, rồi thêm một dòng vào `RULES`.
 
 ## Thành phần dùng chung (`views/partials/components/`)
 
 | Partial | Tham số | Dùng ở |
 | --- | --- | --- |
-| `event-card` | `event` (EventCard) | Trang chủ, danh sách, tìm kiếm, yêu thích |
+| `event-card` | `event` (EventCard) | Danh sách, tìm kiếm, yêu thích |
+| `poster` | `event`, `tone` 1–4, `size` (`big`, `wide`, `tall`, `full` hoặc rỗng) | Tường áp phích ở trang chủ |
+| `art` | `name` | Hình minh hoạ khi chưa có ảnh bìa |
+| `theme-toggle` | `showText?` | Header, menu điện thoại |
 | `pagination` | `meta`, `query` | Mọi danh sách |
 | `empty-state` | `message`, `actionHref?`, `actionText?` | Mọi danh sách |
 | `video-card` (P2.03) | `video` (VideoCard) | Thư viện VOD, trang sự kiện |
@@ -36,11 +63,12 @@ Khi chèn chuỗi người dùng nhập vào HTML bằng JS, luôn qua `ui.escap
 ## Bố cục
 
 - Khung trang: `header` sticky → `<main class="container py-4">` → `footer`.
+- `/events` mặc định là tờ lịch ba tuần (`?view=calendar&week=YYYY-MM-DD`), xem dạng thẻ bằng `?view=list`.
 - Lưới thẻ: `row g-3`, cột `col-12 col-sm-6 col-lg-4` (3 thẻ/hàng trên desktop).
 - Khu ban tổ chức/admin: sidebar trái 240 px (ẩn thành offcanvas dưới 992 px) + nội dung.
 - Form: label trên input, lỗi bằng `is-invalid` + `invalid-feedback` ngay dưới ô; nút chính ở cuối, bên phải.
 - Bảng quản trị: `table table-hover align-middle`, bọc `table-responsive`; hành động ở cột cuối bằng nút icon có `aria-label`.
-- Trạng thái dạng badge: dùng `badge rounded-pill` + màu theo bảng dưới.
+- Trạng thái dạng badge: dùng `badge` hoặc `ss-badge` + màu theo bảng dưới.
 
 | Trạng thái | Class |
 | --- | --- |
@@ -64,6 +92,6 @@ Phát video: `<video controls playsinline>`; Safari phát HLS gốc, trình duy�
 
 ## Chữ hiển thị
 
-- Tiếng Việt có dấu, câu ngắn, giọng thân thiện, không viết hoa toàn bộ.
+- Tiếng Việt có dấu, câu ngắn, giọng thân thiện, không gõ hoa toàn bộ (tiêu đề Phudu tự hiện chữ hoa, trong code vẫn viết thường).
 - Ngày giờ dùng helper: `fmtDateTime` → `18:00 13/12/2026`; tiền `fmtMoney` → `50.000 ₫` hoặc `Miễn phí`.
 - Nút dùng động từ: "Đăng ký vé", "Lưu nháp", "Gửi duyệt", không dùng "OK", "Submit".

@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Ảnh video">
-  <rect width="640" height="360" fill="#1b2a4a"/>
-  <rect x="0" y="0" width="640" height="360" fill="#3d5a80" opacity="0.25"/>
-  <rect x="210" y="110" width="220" height="140" rx="16" fill="none" stroke="#a9c1de" stroke-width="6" opacity="0.6"/>
-  <path d="M232 250h176" stroke="#a9c1de" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
+  <rect width="640" height="360" fill="#0b1a44"/>
+  <g transform="translate(180 40) scale(.7)">
+    <path d="M69 262h32v30h-32zM114 262h32v30h-32zM159 262h32v30h-32zM249 262h32v30h-32zM294 262h32v30h-32zM339 262h32v30h-32zM46 306h32v30h-32zM136 306h32v30h-32zM181 306h32v30h-32zM226 306h32v30h-32zM316 306h32v30h-32zM24 350h32v30h-32zM69 350h32v30h-32zM159 350h32v30h-32zM204 350h32v30h-32zM249 350h32v30h-32zM339 350h32v30h-32z" fill="#1b3270"/>
+    <path d="M40 24h320v196h-320z" fill="#4c7bff"/>
+    <path d="M66 92h236v10h-236zM66 114h200v10h-200zM66 136h220v10h-220z" fill="#93b4ff"/>
+    <path d="M66 54h170v20h-170zM282 176h54v20h-54zM24 262h32v30h-32zM204 262h32v30h-32zM91 306h32v30h-32zM271 306h32v30h-32zM114 350h32v30h-32zM294 350h32v30h-32z" fill="#ffffff"/>
+  </g>
 </svg>

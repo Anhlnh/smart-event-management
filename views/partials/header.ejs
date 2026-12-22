@@ -17,11 +17,11 @@
   <nav class="navbar navbar-expand-lg" aria-label="Điều hướng chính">
     <div class="container">
     <a class="navbar-brand ss-brand d-flex align-items-center gap-2" href="/" aria-label="SEMS, về trang chủ">
-      <span class="ss-brand-mark" aria-hidden="true"><i class="bi bi-calendar2-week"></i></span>
-      <span>SEMS</span>
+      <span class="ss-brand-mark">SEMS</span>
     </a>
 
-    <div class="d-flex align-items-center gap-1 order-lg-3 ms-auto ms-lg-0">
+    <div class="d-flex align-items-center gap-1 order-lg-3 ms-auto ms-lg-3">
+      <div class="d-none d-lg-block me-1"><%- include('components/theme-toggle') %></div>
       <% if (currentUser) { %>
         <a class="btn btn-link ss-btn-icon ss-bell position-relative" href="/me/notifications" aria-label="Thông báo" data-notif-bell>
           <i class="bi bi-bell fs-5" aria-hidden="true"></i>
@@ -93,6 +93,7 @@
             <a class="btn btn-primary" href="/register">Tạo tài khoản</a>
           </div>
         <% } %>
+        <div class="d-lg-none border-top mt-3 pt-3"><%- include('components/theme-toggle', { showText: true }) %></div>
       </div>
     </div>
     </div>

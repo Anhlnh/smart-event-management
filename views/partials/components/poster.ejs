@@ -1,0 +1,14 @@
+<%# Áp phích sự kiện (trang chủ). Dùng: include('components/poster', { event: e, tone: 1..4, size: 'big' | 'wide' | '' })
+    Sự kiện có ảnh bìa thì ảnh thay cho hình minh hoạ. %>
+<a class="ss-bill ss-tone-<%= tone %> <%= size ? 'ss-bill-' + size : '' %>" href="/events/<%= event.slug %>">
+  <span class="ss-bill-title"><%= event.title.replace(/ ([–-]) /g, '\u00a0$1 ') %></span>
+  <span class="ss-bill-foot">
+    <span class="ss-bill-when">
+      <span class="ss-bill-date"><%= fmtDayMonth(event.start_at) %></span>
+      <span class="ss-bill-meta"><%= fmtWeekday(event.start_at) %><br><%= fmtTimeRange(event.start_at, event.end_at) %></span>
+    </span>
+    <span class="ss-bill-art">
+      <% if (event.cover_url) { %><img src="<%= event.cover_url %>" alt="" loading="lazy" width="640" height="360"><% } else { %><%- include('art', { name: posterArt(event.title, event.category) }) %><% } %>
+    </span>
+  </span>
+</a>

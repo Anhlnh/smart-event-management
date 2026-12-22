@@ -1,65 +1,105 @@
 /* =====================================================================
    tokens.css — NƠI DUY NHẤT định nghĩa màu, font, bo góc, bóng, khoảng cách.
    File khác chỉ dùng var(--ss-…). Muốn thêm/đổi token: báo P2 (UI/UX).
-   Bảng màu giữ từ thiết kế đã chốt của nhóm (navy + trắng ngà + xanh thép).
+   Hai chế độ: sáng ở :root, tối ở [data-bs-theme='dark'] (public/js/theme.js gắn vào <html>).
+   Thêm token màu thì khai báo ở CẢ HAI chế độ.
    ===================================================================== */
 :root {
+  color-scheme: light;
+
   /* Màu thương hiệu */
-  --ss-primary: #1b2a4a; /* navy: nút chính, tiêu đề, header */
-  --ss-primary-hover: #14203a;
-  --ss-primary-rgb: 27, 42, 74;
-  --ss-secondary: #3d5a80; /* xanh thép: link, icon, nút phụ */
-  --ss-secondary-hover: #304a6b;
-  --ss-secondary-rgb: 61, 90, 128;
-  --ss-accent-soft: #a9c1de; /* xanh nhạt: viền nhấn, badge */
-  --ss-surface-soft: #e6ecf4; /* nền khối nhấn (hero, chat agent) */
-  --ss-bg: #f7f5ef; /* trắng ngà: nền trang */
-  --ss-bg-deep: #efece3; /* trắng ngà đậm hơn: nền section xen kẽ */
+  --ss-primary: #1238e8; /* xanh: NỀN nút chính, mục đang chọn (chữ trên nền này là text-on-primary) */
+  --ss-primary-hover: #0c2ab4;
+  --ss-primary-rgb: 18, 56, 232;
+  --ss-secondary: #1238e8; /* xanh dạng CHỮ: link, icon, giờ */
+  --ss-secondary-hover: #0b1a44;
+  --ss-secondary-rgb: 18, 56, 232;
+  --ss-heading: #0b1a44; /* tiêu đề, chữ nhấn */
+  --ss-display: #1238e8; /* tiêu đề cỡ lớn bằng font Phudu */
+  --ss-stage: #0b1a44; /* nền tối ở cả hai chế độ: footer, trình phát video */
+  --ss-accent-soft: #a9c0fb; /* viền nhấn, trạng thái chọn */
+  --ss-surface-soft: #e9effd; /* nền khối nhấn, khung chat */
+  --ss-bg: #ffffff; /* nền trang */
+  --ss-bg-deep: #f2f5fd; /* nền section xen kẽ */
   --ss-surface: #ffffff; /* nền thẻ, form */
-  --ss-text: #1f2633;
-  --ss-text-muted: #5b6475;
-  --ss-text-on-primary: #ffffff; /* chữ trên nền navy */
-  --ss-text-on-primary-muted: #c3cfe0;
-  --ss-border: #dde3ec;
-  --ss-border-strong: #c5cfdd;
+  --ss-text: #0b1a44;
+  --ss-text-muted: #4c5a80;
+  --ss-text-on-primary: #ffffff;
+  --ss-text-on-primary-muted: #c9d6f7;
+  --ss-border: #d3dcf0;
+  --ss-border-strong: #8497c4;
 
   /* Màu trạng thái */
-  --ss-success: #2e7d4f;
-  --ss-success-soft: #e3f1e8;
-  --ss-warning: #b7791f;
-  --ss-warning-soft: #f8eedb;
-  --ss-danger: #b4232c; /* đỏ trầm: lỗi, giá giảm, hết vé */
-  --ss-danger-soft: #f6e1e2;
-  --ss-info: #3d5a80;
+  --ss-success: #1b7048;
+  --ss-success-soft: #dff2e8;
+  --ss-warning: #865800;
+  --ss-warning-soft: #fbedcb;
+  --ss-danger: #b4232c;
+  --ss-danger-soft: #fbe3e4;
+  --ss-danger-fill: #b4232c; /* nền nút xoá, chấm thông báo (chữ trắng) */
+  --ss-info: #1238e8;
+
+  /* Áp phích: 4 tông nền, mỗi tông có chữ và 4 màu cho hình (a: chính, b: phụ, c: nhấn, d: nền hình) */
+  --ss-poster-1: #1238e8;
+  --ss-poster-1-ink: #ffffff;
+  --ss-poster-1-a: #ffffff;
+  --ss-poster-1-b: #8faaff;
+  --ss-poster-1-c: #0a1540;
+  --ss-poster-1-d: #2f55f5;
+  --ss-poster-2: #c9daff;
+  --ss-poster-2-ink: #0b1a44;
+  --ss-poster-2-a: #1238e8;
+  --ss-poster-2-b: #7f9ffa;
+  --ss-poster-2-c: #0b1a44;
+  --ss-poster-2-d: #abc3fb;
+  --ss-poster-3: #0b1a44;
+  --ss-poster-3-ink: #ffffff;
+  --ss-poster-3-a: #4c7bff;
+  --ss-poster-3-b: #93b4ff;
+  --ss-poster-3-c: #ffffff;
+  --ss-poster-3-d: #1b3270;
+  --ss-poster-4: #edf2ff;
+  --ss-poster-4-ink: #0b1a44;
+  --ss-poster-4-a: #1238e8;
+  --ss-poster-4-b: #86a5ff;
+  --ss-poster-4-c: #0b1a44;
+  --ss-poster-4-d: #cfdcfb;
+
+  /* Lịch sự kiện */
+  --ss-cal-onsite: #1238e8; /* buổi tại trường */
+  --ss-cal-onsite-ink: #ffffff;
+  --ss-cal-online: #c9daff; /* buổi trực tuyến */
+  --ss-cal-online-ink: #0b1a44;
 
   /* Chữ */
-  --ss-font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --ss-fs-xs: 0.75rem;
-  --ss-fs-sm: 0.875rem;
-  --ss-fs-base: 1rem;
-  --ss-fs-lg: 1.125rem;
-  --ss-fs-xl: 1.375rem;
-  --ss-fs-display: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  --ss-font: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ss-font-display: 'Phudu', 'Barlow', 'Arial Narrow', sans-serif; /* chỉ có chữ hoa, dùng cho tiêu đề lớn */
+  --ss-fs-xs: 0.8125rem;
+  --ss-fs-sm: 0.9375rem;
+  --ss-fs-base: 1.0625rem;
+  --ss-fs-lg: 1.1875rem;
+  --ss-fs-xl: 1.5rem;
+  --ss-fs-display: clamp(2.75rem, 1.6rem + 4.6vw, 6.25rem);
   --ss-lh-tight: 1.15;
-  --ss-tracking-tight: -0.02em;
+  --ss-tracking-tight: 0;
 
-  /* Hình khối */
-  --ss-radius-sm: 6px;
-  --ss-radius: 10px;
-  --ss-radius-lg: 16px;
-  --ss-radius-pill: 999px;
-  --ss-shadow: 0 1px 2px rgba(27, 42, 74, 0.06), 0 4px 16px rgba(27, 42, 74, 0.06);
-  --ss-shadow-hover: 0 2px 4px rgba(27, 42, 74, 0.08), 0 10px 28px rgba(27, 42, 74, 0.1);
-  --ss-shadow-float: 0 8px 32px rgba(27, 42, 74, 0.18);
-  --ss-focus-ring: 0 0 0 0.25rem rgba(61, 90, 128, 0.35);
-  --ss-overlay: rgba(20, 32, 58, 0.55);
-  --ss-header-bg: rgba(255, 255, 255, 0.92); /* header mờ khi cuộn */
-  --ss-line-on-primary: rgba(255, 255, 255, 0.12); /* đường kẻ trên nền navy */
+  /* Hình khối: toàn site vuông góc */
+  --ss-radius-sm: 0;
+  --ss-radius: 0;
+  --ss-radius-lg: 0;
+  --ss-radius-pill: 0;
+  --ss-shadow: none;
+  --ss-shadow-hover: none;
+  --ss-shadow-float: 0 12px 32px rgba(11, 26, 68, 0.18); /* chỉ cho lớp nổi: menu, modal, chat */
+  --ss-focus-ring: 0 0 0 0.2rem rgba(18, 56, 232, 0.3);
+  --ss-overlay: rgba(11, 26, 68, 0.78);
+  --ss-header-bg: rgba(255, 255, 255, 0.95);
+  --ss-line-on-primary: rgba(255, 255, 255, 0.18);
 
   /* Khoảng cách & kích thước */
   --ss-space-section: 3rem;
-  --ss-space-section-lg: 4.5rem;
-  --ss-header-h: 64px;
+  --ss-space-section-lg: 5rem;
+  --ss-header-h: 68px;
   --ss-sidebar-w: 240px;
   --ss-tap: 44px; /* vùng bấm tối thiểu */
 
@@ -68,25 +108,101 @@
   --ss-dur-fast: 150ms;
   --ss-dur: 250ms;
   --ss-dur-slow: 450ms;
+}
 
-  /* Ánh xạ sang biến Bootstrap 5.3 */
+[data-bs-theme='dark'] {
+  color-scheme: dark;
+
+  --ss-primary: #2d5bff;
+  --ss-primary-hover: #4a72ff;
+  --ss-primary-rgb: 45, 91, 255;
+  --ss-secondary: #86aaff;
+  --ss-secondary-hover: #edf2ff;
+  --ss-secondary-rgb: 134, 170, 255;
+  --ss-heading: #edf2ff;
+  --ss-display: #7ba2ff;
+  --ss-stage: #0a1430;
+  --ss-accent-soft: #3a5bb0;
+  --ss-surface-soft: #14244d;
+  --ss-bg: #060e22;
+  --ss-bg-deep: #0a1430;
+  --ss-surface: #0b1734;
+  --ss-text: #edf2ff;
+  --ss-text-muted: #a5b4d8;
+  --ss-border: #223765;
+  --ss-border-strong: #5a74b3;
+
+  --ss-success: #63d6a0;
+  --ss-success-soft: #0f3328;
+  --ss-warning: #f2c15c;
+  --ss-warning-soft: #3a2c0c;
+  --ss-danger: #ff9494;
+  --ss-danger-soft: #45181f;
+  --ss-danger-fill: #c2303a;
+  --ss-info: #86aaff;
+
+  --ss-poster-2: #1b3472;
+  --ss-poster-2-ink: #ffffff;
+  --ss-poster-2-a: #7fa5ff;
+  --ss-poster-2-b: #4e78e6;
+  --ss-poster-2-c: #ffffff;
+  --ss-poster-2-d: #2a4790;
+  --ss-poster-4: #101f47;
+  --ss-poster-4-ink: #dce7ff;
+  --ss-poster-4-a: #5d8bff;
+  --ss-poster-4-b: #3a5fc4;
+  --ss-poster-4-c: #dce7ff;
+  --ss-poster-4-d: #1d3470;
+
+  --ss-cal-onsite: #1f4be0;
+  --ss-cal-online: #1b3472;
+  --ss-cal-online-ink: #ffffff;
+
+  --ss-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --ss-focus-ring: 0 0 0 0.2rem rgba(134, 170, 255, 0.4);
+  --ss-overlay: rgba(4, 9, 22, 0.8);
+  --ss-header-bg: rgba(6, 14, 34, 0.95);
+}
+
+/* Ánh xạ sang biến Bootstrap 5.3. Viết cho cả hai chế độ để đè khối [data-bs-theme=dark] có sẵn của Bootstrap. */
+:root,
+[data-bs-theme='dark'] {
   --bs-body-font-family: var(--ss-font);
+  --bs-body-font-size: var(--ss-fs-base);
   --bs-body-color: var(--ss-text);
   --bs-body-bg: var(--ss-bg);
   --bs-secondary-color: var(--ss-text-muted);
+  --bs-secondary-bg: var(--ss-surface-soft);
+  --bs-tertiary-bg: var(--ss-bg-deep);
+  --bs-emphasis-color: var(--ss-heading);
+  --bs-heading-color: var(--ss-heading);
   --bs-border-color: var(--ss-border);
   --bs-link-color: var(--ss-secondary);
-  --bs-link-color-rgb: 61, 90, 128;
-  --bs-link-hover-color: var(--ss-primary);
-  --bs-link-hover-color-rgb: 27, 42, 74;
+  --bs-link-color-rgb: var(--ss-secondary-rgb);
+  --bs-link-hover-color: var(--ss-secondary-hover);
+  --bs-link-hover-color-rgb: 11, 26, 68;
   --bs-primary: var(--ss-primary);
-  --bs-primary-rgb: 27, 42, 74;
-  --bs-secondary-rgb: 91, 100, 117;
-  --bs-success-rgb: 46, 125, 79;
-  --bs-warning-rgb: 183, 121, 31;
+  --bs-primary-rgb: var(--ss-primary-rgb);
+  --bs-secondary-rgb: 76, 90, 128;
+  --bs-success-rgb: 27, 112, 72;
+  --bs-warning-rgb: 134, 88, 0;
   --bs-danger-rgb: 180, 35, 44;
-  --bs-border-radius: var(--ss-radius-sm);
-  --bs-border-radius-lg: var(--ss-radius);
-  --bs-border-radius-xl: var(--ss-radius-lg);
-  --bs-focus-ring-color: rgba(61, 90, 128, 0.35);
+  --bs-border-radius: 0;
+  --bs-border-radius-sm: 0;
+  --bs-border-radius-lg: 0;
+  --bs-border-radius-xl: 0;
+  --bs-border-radius-xxl: 0;
+  --bs-border-radius-pill: 0;
+  --bs-form-invalid-color: var(--ss-danger);
+  --bs-form-invalid-border-color: var(--ss-danger);
+  --bs-code-color: var(--ss-secondary);
+  --bs-focus-ring-color: rgba(18, 56, 232, 0.3);
+}
+[data-bs-theme='dark'] {
+  --bs-link-hover-color-rgb: 237, 242, 255;
+  --bs-secondary-rgb: 165, 180, 216;
+  --bs-success-rgb: 99, 214, 160;
+  --bs-warning-rgb: 242, 193, 92;
+  --bs-danger-rgb: 255, 148, 148;
+  --bs-focus-ring-color: rgba(134, 170, 255, 0.4);
 }

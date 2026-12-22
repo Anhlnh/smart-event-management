@@ -6,8 +6,12 @@
   const locked = video.can_watch === false || video.can_watch === 0;
 %>
 <article class="card ss-card ss-video-card h-100">
-  <div class="ss-card-media">
-    <img src="<%= video.thumbnail_url || '/img/video-placeholder.svg' %>" alt="<%= video.title %>" loading="lazy" width="640" height="360">
+  <div class="ss-card-media ss-tone-3">
+    <% if (video.thumbnail_url) { %>
+      <img src="<%= video.thumbnail_url %>" alt="<%= video.title %>" loading="lazy" width="640" height="360">
+    <% } else { %>
+      <span class="ss-card-art"><%- include('art', { name: posterArt(video.event_title || video.title) }) %></span>
+    <% } %>
     <span class="ss-play" aria-hidden="true"><i class="bi <%= locked ? 'bi-lock-fill' : 'bi-play-fill' %>"></i></span>
     <% if (video.duration_seconds) { %><span class="ss-card-overlay"><%= fmtDuration(video.duration_seconds) %></span><% } %>
   </div>
