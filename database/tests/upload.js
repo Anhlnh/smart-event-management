@@ -31,16 +31,18 @@ async function testMulter() {
     return { status: r.status, body: await r.json() };
   };
   try {
-    let r = await send('/img', 1000, 'image/png', 'a.png');
+    let r = await send('/img', 2 * 1024 * 1024, 'image/png', 'a.png');
     assert.equal(r.status, 200);
+    assert.equal(r.body.size, 2 * 1024 * 1024);
     r = await send('/img', 2 * 1024 * 1024 + 1, 'image/png', 'big.png');
     assert.equal(r.status, 400);
     assert.match(r.body.message, /tối đa 2 MB/);
     r = await send('/img', 100, 'image/gif', 'a.gif');
     assert.equal(r.body.code, 'VALIDATION_ERROR');
-    r = await send('/doc', 5 * 1024 * 1024, 'application/pdf', 'the-le.pdf');
+    r = await send('/doc', 10 * 1024 * 1024, 'application/pdf', 'the-le.pdf');
     assert.equal(r.status, 200);
-    r = await send('/doc', 11 * 1024 * 1024, 'application/pdf', 'to.pdf');
+    r = await send('/doc', 10 * 1024 * 1024 + 1, 'application/pdf', 'to.pdf');
+    assert.equal(r.status, 400);
     assert.match(r.body.message, /tối đa 10 MB/);
     r = await send('/doc', 100, 'text/plain', 'a.txt');
     assert.match(r.body.message, /PDF hoặc DOCX/);
@@ -49,6 +51,14 @@ async function testMulter() {
     server.close();
   }
   assert.throws(() => upload.uploadDataUrl('khong-phai-anh'), /Ảnh không hợp lệ/);
+}
+
+function testVideoThumbnail() {
+  const id = `${upload.videoFolder(1)}/clip`;
+  const url = new URL(upload.videoThumbnail(id));
+  assert.ok(url.pathname.endsWith(`/${id}.jpg`));
+  assert.match(url.pathname, /[/,]f_jpg[,/]/, 'Yêu cầu Cloudinary trả ảnh JPEG cho video');
+  console.info('  ✔ Ảnh thu nhỏ video yêu cầu định dạng JPEG');
 }
 
 async function testSignature() {
@@ -87,6 +97,7 @@ async function testSignature() {
 async function main() {
   console.info('Kiểm thử upload (Cloudinary giả lập)');
   await testMulter();
+  testVideoThumbnail();
   await testSignature();
   console.info('Tất cả kiểm thử đều qua.');
 }

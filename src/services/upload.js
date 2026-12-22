@@ -140,7 +140,8 @@ function videoThumbnail(publicId) {
     resource_type: 'video',
     format: 'jpg',
     secure: true,
-    transformation: [{ start_offset: 2, width: 640, height: 360, crop: 'fill' }],
+    // Chỉ đổi đuôi URL thành .jpg có thể vẫn nhận video MP4 từ CDN.
+    transformation: [{ start_offset: 2, width: 640, height: 360, crop: 'fill', fetch_format: 'jpg' }],
   });
 }
 
