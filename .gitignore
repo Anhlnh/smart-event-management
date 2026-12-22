@@ -22,3 +22,4 @@ ai-service/data/
 ai-service/output/
 *.safetensors
 *.bin
+ai-service/training/data/

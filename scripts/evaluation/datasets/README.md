@@ -99,3 +99,22 @@ khi đưa số liệu vào báo cáo, cần 2 thành viên cùng đọc lại nh
 - Đây là tập **test trong miền**. Train/dev lấy từ bộ công khai (ví dụ UIT-VSFC) đặt ở `ai-service/training/data/`
   (không commit). Không trộn 300 câu này vào tập train.
 - Nhận xét trong `database/seed.sql` chỉ có 36 câu khác nhau, nên không dùng làm tập đánh giá.
+
+## Chạy đánh giá (P1.12)
+
+Cách nhanh nhất là chạy notebook `scripts/evaluation/SEMS_eval_colab.ipynb` trên Colab có GPU T4
+([mở trên Colab](https://colab.research.google.com/github/Anhlnh/smart-event-management/blob/main/scripts/evaluation/SEMS_eval_colab.ipynb)).
+Notebook dựng MySQL + seed, bật ai-service với mô hình thật, rồi chạy lần lượt các script dưới đây và tải về `results.zip`
+(gồm `summary.md` có sẵn 5 bảng cho báo cáo). Khoá Gemini lấy từ Colab Secrets (`GEMINI_API_KEY`), không dán vào ô code.
+
+| Tính năng | Lệnh                                                                                              | Kết quả                                             |
+| --------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| AI01      | `node scripts/evaluation/build-index.js` rồi `python scripts/evaluation/eval_search.py --token …` | `results/search.csv`                                |
+| AI02      | `node scripts/evaluation/eval-agent.js --delay 6000`                                              | `results/agent.csv`, `agent_summary.json`           |
+| AI03      | `node scripts/evaluation/eval-rag.js`                                                             | `results/rag.csv`, `rag_summary.json`               |
+| AI04      | `node scripts/evaluation/eval-poster.js` rồi `python scripts/evaluation/clip_score.py`            | `results/posters/`, `poster_summary.json`           |
+| AI05      | `prepare_sentiment.py` → `train_sentiment.py` → `eval_sentiment.py`                               | `results/sentiment.csv`, `sentiment_confusion.json` |
+| Tổng hợp  | `python scripts/evaluation/summarize.py`                                                          | `results/summary.md`                                |
+
+Các script Node dùng đúng code của app (`src/ai/...`) nên số liệu phản ánh đúng hành vi trên web. AI03 chế độ `cosine`
+(không rerank) lấy thẳng 5 đoạn có cosine cao nhất, vì ngưỡng `RAG_MIN_SCORE` chỉ áp được lên điểm của reranker.
