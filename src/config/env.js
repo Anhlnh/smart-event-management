@@ -31,6 +31,9 @@ const env = {
     apiKey: process.env.GEMINI_API_KEY || '',
     modelMain: process.env.GEMINI_MODEL_MAIN || '',
     modelLite: process.env.GEMINI_MODEL_LITE || '',
+    // Model dự phòng khi model chính quá tải (503) hoặc quá thời gian. Để trống = dùng GEMINI_MODEL_LITE; "off" = tắt.
+    modelFallback: process.env.GEMINI_MODEL_FALLBACK || '',
+    timeoutMs: Number(process.env.GEMINI_TIMEOUT_MS || 45000),
     // Để trống khi chạy thật. Chỉ đặt khi kiểm thử với Gemini giả hoặc đi qua proxy.
     baseUrl: (process.env.GEMINI_BASE_URL || '').replace(/\/$/, ''),
   },
