@@ -34,7 +34,12 @@ def main() -> None:
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    ds = load_dataset(args.dataset)
+    try:
+        ds = load_dataset(args.dataset)
+    except RuntimeError as err:
+        # Bản datasets mới bỏ hỗ trợ "dataset script"; Hugging Face có sẵn bản Parquet chuyển đổi ở nhánh này.
+        print(f"Tải bản gốc lỗi ({err}); thử bản Parquet refs/convert/parquet")
+        ds = load_dataset(args.dataset, revision="refs/convert/parquet")
     for split, name in SPLITS.items():
         df = ds[split].to_pandas()
         text_col = pick(list(df.columns), ["sentence", "text"])
