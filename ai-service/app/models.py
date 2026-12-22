@@ -155,9 +155,16 @@ def _decode_latents(pipe, latents):
         latents = latents * std / vae.config.scaling_factor + mean
     else:
         latents = latents / vae.config.scaling_factor
+    if latents.is_cuda:
+        torch.cuda.empty_cache()
+    # Giải mã từng ảnh: 4 ảnh 1024×576 ở fp32 cùng lúc cần hơn 2 GB VRAM, T4 15 GB đã gần đầy vì các mô hình khác.
+    out = []
     with torch.no_grad():
-        images = vae.decode(latents, return_dict=False)[0]
-    return pipe.image_processor.postprocess(images, output_type="pil")
+        for i in range(latents.shape[0]):
+            out.append(vae.decode(latents[i : i + 1], return_dict=False)[0].cpu())
+    if latents.is_cuda:
+        torch.cuda.empty_cache()
+    return pipe.image_processor.postprocess(torch.cat(out), output_type="pil")
 
 
 def _to_data_url(image) -> str:
