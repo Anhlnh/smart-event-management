@@ -12,6 +12,8 @@ const env = {
   isDev: (process.env.NODE_ENV || 'development') === 'development',
   port: Number(process.env.PORT || 3000),
   appUrl: process.env.APP_URL || 'http://localhost:3000',
+  // Phiên bản file tĩnh (?v=) — Render tự đặt RENDER_GIT_COMMIT; nơi khác dùng thời điểm khởi động server.
+  assetVersion: (process.env.RENDER_GIT_COMMIT || '').slice(0, 8) || Date.now().toString(36),
   sessionSecret: required('SESSION_SECRET'),
 
   db: {
