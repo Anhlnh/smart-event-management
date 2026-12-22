@@ -1,0 +1,516 @@
+[
+  {
+    "query": "buổi học AI cho người chưa biết gì về lập trình",
+    "relevant": ["event:1"],
+    "types": ["event"]
+  },
+  {
+    "query": "làm chatbot trả lời câu hỏi dựa trên tài liệu bằng LLM",
+    "relevant": ["event:2"],
+    "types": ["event"]
+  },
+  {
+    "query": "tìm hiểu stable diffusion sinh ảnh từ chữ",
+    "relevant": ["event:3"],
+    "types": ["event"]
+  },
+  {
+    "query": "đếm số lượng đồ vật trong hình bằng deep learning",
+    "relevant": ["event:4"],
+    "types": ["event"]
+  },
+  {
+    "query": "học vẽ biểu đồ và làm sạch dữ liệu bằng python cho dân không chuyên",
+    "relevant": ["event:5"],
+    "types": ["event"]
+  },
+  {
+    "query": "cuộc thi làm sản phẩm AI cho giáo dục thâu đêm",
+    "relevant": ["event:6"],
+    "types": ["event"]
+  },
+  {
+    "query": "ôn thuật toán đồ thị và quy hoạch động cho đội tuyển",
+    "relevant": ["event:7"],
+    "types": ["event"]
+  },
+  {
+    "query": "thiết kế UI responsive và accessibility cho mobile",
+    "relevant": ["event:8"],
+    "types": ["event"]
+  },
+  {
+    "query": "tự động deploy đồ án bằng docker và github actions",
+    "relevant": ["event:9"],
+    "types": ["event"]
+  },
+  {
+    "query": "cựu sinh viên kể chuyện biến đồ án thành công ty khởi nghiệp",
+    "relevant": ["event:10"],
+    "types": ["event"]
+  },
+  {
+    "query": "nhà đầu tư thiên thần đánh giá startup giai đoạn đầu ra sao",
+    "relevant": ["event:11", "event:18"],
+    "types": ["event"]
+  },
+  {
+    "query": "đăng ký nhãn hiệu và chia cổ phần cho startup",
+    "relevant": ["event:12"],
+    "types": ["event"]
+  },
+  {
+    "query": "hội chợ tuyển dụng thực tập công nghệ",
+    "relevant": ["event:13"],
+    "types": ["event"]
+  },
+  {
+    "query": "cách viết CV một trang và luyện phỏng vấn thuật toán",
+    "relevant": ["event:14"],
+    "types": ["event"]
+  },
+  {
+    "query": "đá bóng 7 người giữa các khoa",
+    "relevant": ["event:15", "event:44", "event:63", "event:75", "event:89"],
+    "types": ["event"]
+  },
+  {
+    "query": "học git branch pull request khi làm nhóm",
+    "relevant": ["event:16"],
+    "types": ["event"]
+  },
+  {
+    "query": "xử lý ngôn ngữ tự nhiên cho tiếng Việt tách từ phân loại văn bản",
+    "relevant": ["event:17"],
+    "types": ["event"]
+  },
+  {
+    "query": "các đội startup sinh viên pitching trước hội đồng đầu tư",
+    "relevant": ["event:18"],
+    "types": ["event"]
+  },
+  {
+    "query": "xây chat thời gian thực cho web bằng socket",
+    "relevant": ["event:19"],
+    "types": ["event"]
+  },
+  {
+    "query": "đêm nhạc mộc chào tân sinh viên",
+    "relevant": ["event:20"],
+    "types": ["event"]
+  },
+  {
+    "query": "đưa mô hình machine learning từ notebook lên production",
+    "relevant": ["event:21"],
+    "types": ["event"]
+  },
+  {
+    "query": "làm truyền thông mạng xã hội không tốn tiền quảng cáo",
+    "relevant": ["event:22"],
+    "types": ["event"]
+  },
+  {
+    "query": "chuẩn bị slide và trả lời phản biện khi bảo vệ đồ án",
+    "relevant": ["event:23"],
+    "types": ["event"]
+  },
+  {
+    "query": "workshop AI miễn phí cho sinh viên năm nhất",
+    "relevant": ["event:1"],
+    "types": ["event"]
+  },
+  {
+    "query": "sự kiện về mô hình ngôn ngữ lớn và RAG",
+    "relevant": ["event:2"],
+    "types": ["event"]
+  },
+  {
+    "query": "học thị giác máy tính có thu phí",
+    "relevant": ["event:4"],
+    "types": ["event"]
+  },
+  {
+    "query": "hội trại truyền thống của khoa khoa học máy tính",
+    "relevant": ["event:36", "event:56", "event:68", "event:82", "event:98"],
+    "types": ["event"]
+  },
+  {
+    "query": "hội trại CS2 năm 2024",
+    "relevant": ["event:68"],
+    "types": ["event"]
+  },
+  {
+    "query": "chiến dịch tình nguyện mùa hè của sinh viên KHMT",
+    "relevant": ["event:33", "event:54", "event:66", "event:80", "event:93"],
+    "types": ["event"]
+  },
+  {
+    "query": "mùa hè xanh đội hình thường trực Tân Nhựt",
+    "relevant": ["event:80", "event:93"],
+    "types": ["event"]
+  },
+  {
+    "query": "mùa hè xanh 2023 ở phường Hiệp Phú",
+    "relevant": ["event:54"],
+    "types": ["event"]
+  },
+  {
+    "query": "tình nguyện dịp Tết đội hình vì đàn em",
+    "relevant": ["event:42", "event:62", "event:73", "event:87", "event:102"],
+    "types": ["event"]
+  },
+  {
+    "query": "xuân tình nguyện 2025 xuân công nghệ",
+    "relevant": ["event:73"],
+    "types": ["event"]
+  },
+  {
+    "query": "chương trình đào tạo thành viên mới cá voi của liên chi hội",
+    "relevant": ["event:37", "event:57", "event:71", "event:84", "event:96"],
+    "types": ["event"]
+  },
+  {
+    "query": "trainee program 2024",
+    "relevant": ["event:71"],
+    "types": ["event"]
+  },
+  {
+    "query": "ngày gặp mặt cựu sinh viên khoa",
+    "relevant": ["event:40", "event:59", "event:101"],
+    "types": ["event"]
+  },
+  {
+    "query": "cựu sinh viên chia sẻ AI trong doanh nghiệp và chuyển đổi nghề nghiệp",
+    "relevant": ["event:100"],
+    "types": ["event"]
+  },
+  {
+    "query": "đại hội đại biểu đoàn khoa",
+    "relevant": ["event:32", "event:65"],
+    "types": ["event"]
+  },
+  {
+    "query": "hội nghị đại biểu đoàn khoa 2025",
+    "relevant": ["event:83"],
+    "types": ["event"]
+  },
+  {
+    "query": "đại hội hội sinh viên khoa khoa học máy tính",
+    "relevant": ["event:49", "event:78"],
+    "types": ["event"]
+  },
+  {
+    "query": "hội nghị sinh viên của khoa hằng năm",
+    "relevant": ["event:51", "event:76", "event:90"],
+    "types": ["event"]
+  },
+  {
+    "query": "viếng nghĩa trang tri ân anh hùng liệt sĩ",
+    "relevant": ["event:50", "event:86", "event:99"],
+    "types": ["event"]
+  },
+  {
+    "query": "hoạt động về nguồn 30/4 năm 2023",
+    "relevant": ["event:50"],
+    "types": ["event"]
+  },
+  {
+    "query": "chiến dịch trải nghiệm quân sự của sinh viên",
+    "relevant": ["event:39", "event:60"],
+    "types": ["event"]
+  },
+  {
+    "query": "tuyên dương sinh viên 5 tốt cấp khoa",
+    "relevant": ["event:72", "event:88"],
+    "types": ["event"]
+  },
+  {
+    "query": "lễ kỷ niệm ngày nhà giáo 20/11",
+    "relevant": ["event:38"],
+    "types": ["event"]
+  },
+  {
+    "query": "cuộc thi lập trình wecode",
+    "relevant": ["event:47", "event:64", "event:79"],
+    "types": ["event"]
+  },
+  {
+    "query": "cuộc thi lập trình thuật toán của UIT",
+    "relevant": ["event:52", "event:47", "event:64", "event:79", "event:7"],
+    "types": ["event"]
+  },
+  {
+    "query": "cuộc thi trí tuệ nhân tạo UIT AI Challenge",
+    "relevant": ["event:41"],
+    "types": ["event"]
+  },
+  {
+    "query": "gặp mặt tân sinh viên ngành khoa học máy tính",
+    "relevant": ["event:34", "event:94"],
+    "types": ["event"]
+  },
+  {
+    "query": "gian hàng của khoa ở ngày hội chào đón tân sinh viên",
+    "relevant": ["event:35", "event:67", "event:81", "event:95"],
+    "types": ["event"]
+  },
+  {
+    "query": "gian hàng kahomati sawadee",
+    "relevant": ["event:35"],
+    "types": ["event"]
+  },
+  {
+    "query": "seminar hướng dẫn làm nghiên cứu khoa học sinh viên",
+    "relevant": ["event:45"],
+    "types": ["event"]
+  },
+  {
+    "query": "áp dụng trí tuệ nhân tạo vào sản phẩm của doanh nghiệp",
+    "relevant": ["event:48", "event:92"],
+    "types": ["event"]
+  },
+  {
+    "query": "du học thạc sĩ tiến sĩ ở châu Âu",
+    "relevant": ["event:53"],
+    "types": ["event"]
+  },
+  {
+    "query": "định hướng nghề nghiệp cho sinh viên khoa học máy tính",
+    "relevant": ["event:55"],
+    "types": ["event"]
+  },
+  {
+    "query": "quyền lợi của sinh viên khi đi làm thêm theo luật lao động",
+    "relevant": ["event:58"],
+    "types": ["event"]
+  },
+  {
+    "query": "seminar role of AI",
+    "relevant": ["event:69"],
+    "types": ["event"]
+  },
+  {
+    "query": "talkshow AI và công nghệ tăng trưởng theo hàm mũ",
+    "relevant": ["event:77"],
+    "types": ["event"]
+  },
+  {
+    "query": "AI trong quy trình phát triển phần mềm",
+    "relevant": ["event:92"],
+    "types": ["event"]
+  },
+  {
+    "query": "tập huấn kỹ năng cho cán bộ đoàn hội",
+    "relevant": ["event:46"],
+    "types": ["event"]
+  },
+  {
+    "query": "tuần lễ chăm sóc sức khoẻ tinh thần cho sinh viên",
+    "relevant": ["event:70"],
+    "types": ["event"]
+  },
+  {
+    "query": "chương trình trò chơi lớn thiên nguyên kỳ phục",
+    "relevant": ["event:74", "event:91"],
+    "types": ["event"]
+  },
+  {
+    "query": "thi thử TOEIC miễn phí cho sinh viên",
+    "relevant": ["event:85", "event:97"],
+    "types": ["event"]
+  },
+  {
+    "query": "acoustic show gây quỹ xuân tình nguyện",
+    "relevant": ["event:43", "event:61"],
+    "types": ["event"]
+  },
+  {
+    "query": "lễ tốt nghiệp và trao bằng của khoa năm 2022",
+    "relevant": ["event:31"],
+    "types": ["event"]
+  },
+  {
+    "query": "giải bóng đá CS League 2025",
+    "relevant": ["event:75"],
+    "types": ["event"]
+  },
+  {
+    "query": "hoạt động tình nguyện vì cộng đồng của sinh viên",
+    "relevant": [
+      "event:33",
+      "event:54",
+      "event:66",
+      "event:80",
+      "event:93",
+      "event:42",
+      "event:62",
+      "event:73",
+      "event:87",
+      "event:102",
+      "event:50",
+      "event:86",
+      "event:99"
+    ],
+    "types": ["event"]
+  },
+  {
+    "query": "sự kiện văn nghệ ca nhạc sinh viên",
+    "relevant": ["event:20", "event:43", "event:61"],
+    "types": ["event"]
+  },
+  {
+    "query": "hoạt động đầu năm học cho tân sinh viên K21",
+    "relevant": ["event:94", "event:95"],
+    "types": ["event"]
+  },
+  {
+    "query": "sự kiện kết nối cựu sinh viên tháng 12 năm 2026",
+    "relevant": ["event:100", "event:101"],
+    "types": ["event"]
+  },
+  {
+    "query": "xem lại video workshop git",
+    "relevant": ["video:1", "video:2"],
+    "types": ["video"]
+  },
+  {
+    "query": "video hỏi đáp về xử lý ngôn ngữ tự nhiên có phụ đề",
+    "relevant": ["video:4", "video:3"],
+    "types": ["video"]
+  },
+  {
+    "query": "ghi hình buổi demo day startup",
+    "relevant": ["video:5", "video:6"],
+    "types": ["video"]
+  },
+  {
+    "query": "video hướng dẫn socket.io real-time",
+    "relevant": ["video:7"],
+    "types": ["video"]
+  },
+  {
+    "query": "xem lại đêm nhạc acoustic",
+    "relevant": ["video:8", "video:9"],
+    "types": ["video"]
+  },
+  {
+    "query": "video học máy đưa vào sản phẩm thực tế",
+    "relevant": ["video:10", "video:11"],
+    "types": ["video"]
+  },
+  {
+    "query": "video marketing số ngân sách thấp",
+    "relevant": ["video:12", "video:13"],
+    "types": ["video"]
+  },
+  {
+    "query": "xem lại buổi luyện thuyết trình đồ án",
+    "relevant": ["video:14"],
+    "types": ["video"]
+  },
+  {
+    "query": "video có phụ đề đầy đủ",
+    "relevant": ["video:4", "video:11"],
+    "types": ["video"]
+  },
+  {
+    "query": "phần hỏi đáp cùng diễn giả",
+    "relevant": ["video:2", "video:6", "video:9", "video:13"],
+    "types": ["video"]
+  },
+  {
+    "query": "giảng viên khoa học máy tính dạy học máy",
+    "relevant": ["speaker:1"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "kỹ sư học máy nữ",
+    "relevant": ["speaker:2"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "chuyên gia thị giác máy tính",
+    "relevant": ["speaker:3"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "nhà khoa học dữ liệu",
+    "relevant": ["speaker:4"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "nghiên cứu sinh về trí tuệ nhân tạo",
+    "relevant": ["speaker:5"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "huấn luyện viên đội tuyển lập trình thi đấu",
+    "relevant": ["speaker:8"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "kỹ sư devops",
+    "relevant": ["speaker:9"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "người sáng lập startup giáo dục",
+    "relevant": ["speaker:11"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "nhà đầu tư thiên thần",
+    "relevant": ["speaker:12"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "luật sư sở hữu trí tuệ",
+    "relevant": ["speaker:14"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "chuyên gia tuyển dụng nhân sự",
+    "relevant": ["speaker:15"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "product manager ở Be Group",
+    "relevant": ["speaker:16"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "lập trình viên mobile",
+    "relevant": ["speaker:10"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "trưởng nhóm frontend",
+    "relevant": ["speaker:7"],
+    "types": ["speaker"]
+  },
+  {
+    "query": "học máy",
+    "relevant": ["event:1", "event:21", "video:10", "video:11", "speaker:1", "speaker:2"],
+    "types": ["event", "video", "speaker"]
+  },
+  {
+    "query": "khởi nghiệp gọi vốn",
+    "relevant": ["event:10", "event:11", "event:12", "event:18", "video:5", "video:6", "speaker:11", "speaker:12"],
+    "types": ["event", "video", "speaker"]
+  },
+  {
+    "query": "lập trình thi đấu",
+    "relevant": ["event:7", "event:47", "event:52", "event:64", "event:79", "speaker:8"],
+    "types": ["event", "speaker"]
+  },
+  {
+    "query": "sự kiện online miễn phí về thiết kế web",
+    "relevant": ["event:8"],
+    "types": ["event"]
+  },
+  {
+    "query": "marketing",
+    "relevant": ["event:22", "video:12", "video:13", "speaker:13"],
+    "types": ["event", "video", "speaker"]
+  }
+]

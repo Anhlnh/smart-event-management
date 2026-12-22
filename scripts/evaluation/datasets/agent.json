@@ -1,0 +1,438 @@
+[
+  {
+    "id": "a01",
+    "message": "Có workshop AI nào miễn phí không?",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {
+        "price": "free"
+      },
+      "args_present": ["query"]
+    }
+  },
+  {
+    "id": "a02",
+    "message": "Tuần sau có sự kiện gì về khởi nghiệp?",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {},
+      "args_present": ["query", "from_date", "to_date"]
+    }
+  },
+  {
+    "id": "a03",
+    "message": "Mình muốn tìm hội thảo online về thiết kế web",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {
+        "mode": "online"
+      },
+      "args_present": ["query"]
+    }
+  },
+  {
+    "id": "a04",
+    "message": "Cuối tuần này có gì hay ở trường không",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {},
+      "args_present": ["query", "from_date", "to_date"]
+    }
+  },
+  {
+    "id": "a05",
+    "message": "Gợi ý cho mình vài sự kiện về học máy cho người mới",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {},
+      "args_present": ["query"]
+    }
+  },
+  {
+    "id": "a06",
+    "message": "Có sự kiện nào thu phí dưới 100 nghìn về dữ liệu không",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {
+        "price": "paid"
+      },
+      "args_present": ["query"]
+    }
+  },
+  {
+    "id": "a07",
+    "message": "Sắp tới có giải bóng đá nào không?",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {},
+      "args_present": ["query"]
+    }
+  },
+  {
+    "id": "a08",
+    "message": "Tìm giúp mình talkshow tuyển dụng, việc làm IT",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {},
+      "args_present": ["query"]
+    }
+  },
+  {
+    "id": "a09",
+    "message": "tháng 1 năm sau có hackathon không",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {},
+      "args_present": ["query", "from_date"]
+    }
+  },
+  {
+    "id": "a10",
+    "message": "Có sự kiện hybrid nào về AI tạo sinh không",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {
+        "mode": "hybrid"
+      },
+      "args_present": ["query"]
+    }
+  },
+  {
+    "id": "a11",
+    "message": "Show me free events about DevOps",
+    "user": "guest",
+    "expect": {
+      "tool": "search_events",
+      "args": {
+        "price": "free"
+      },
+      "args_present": ["query"]
+    }
+  },
+  {
+    "id": "a12",
+    "message": "Sự kiện số 6 có lịch trình thế nào?",
+    "user": "guest",
+    "expect": {
+      "tool": "get_event_detail",
+      "args": {
+        "event_id": 6
+      },
+      "args_present": []
+    }
+  },
+  {
+    "id": "a13",
+    "message": "Workshop id 1 còn vé không?",
+    "user": "guest",
+    "expect": {
+      "tool": "get_event_detail",
+      "args": {
+        "event_id": 1
+      },
+      "args_present": []
+    }
+  },
+  {
+    "id": "a14",
+    "message": "Ai là diễn giả của sự kiện 11?",
+    "user": "guest",
+    "expect": {
+      "tool": "get_event_detail",
+      "args": {
+        "event_id": 11
+      },
+      "args_present": []
+    }
+  },
+  {
+    "id": "a15",
+    "message": "Sự kiện 13 diễn ra ở đâu, mấy giờ?",
+    "user": "guest",
+    "expect": {
+      "tool": "get_event_detail",
+      "args": {
+        "event_id": 13
+      },
+      "args_present": []
+    }
+  },
+  {
+    "id": "a16",
+    "message": "Vé loại nào của sự kiện 12 rẻ nhất?",
+    "user": "guest",
+    "expect": {
+      "tool": "get_event_detail",
+      "args": {
+        "event_id": 12
+      },
+      "args_present": []
+    }
+  },
+  {
+    "id": "a17",
+    "message": "Mình đã đăng ký những sự kiện nào?",
+    "user": "attendee",
+    "expect": {
+      "tool": "get_my_tickets",
+      "args": {},
+      "args_present": []
+    }
+  },
+  {
+    "id": "a18",
+    "message": "Lịch tuần tới của mình có gì?",
+    "user": "attendee",
+    "expect": {
+      "tool": "get_my_tickets",
+      "args": {
+        "scope": "upcoming"
+      },
+      "args_present": []
+    }
+  },
+  {
+    "id": "a19",
+    "message": "Mình từng tham gia những sự kiện nào rồi?",
+    "user": "attendee",
+    "expect": {
+      "tool": "get_my_tickets",
+      "args": {
+        "scope": "past"
+      },
+      "args_present": []
+    }
+  },
+  {
+    "id": "a20",
+    "message": "Workshop 1 có trùng giờ với vé mình đã đặt không?",
+    "user": "attendee",
+    "expect": {
+      "tool": "get_my_tickets",
+      "args": {},
+      "args_present": []
+    }
+  },
+  {
+    "id": "a21",
+    "message": "Cho mình xem vé của mình",
+    "user": "guest",
+    "expect": {
+      "tool": "get_my_tickets",
+      "args": {},
+      "args_present": []
+    }
+  },
+  {
+    "id": "a22",
+    "message": "Hackathon (sự kiện 6) cho phép mỗi đội mấy người?",
+    "user": "guest",
+    "expect": {
+      "tool": "ask_event_docs",
+      "args": {
+        "event_id": 6
+      },
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a23",
+    "message": "Theo thể lệ sự kiện 6 thì giải nhất bao nhiêu tiền?",
+    "user": "guest",
+    "expect": {
+      "tool": "ask_event_docs",
+      "args": {
+        "event_id": 6
+      },
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a24",
+    "message": "Sự kiện 6: mấy giờ dừng code?",
+    "user": "guest",
+    "expect": {
+      "tool": "ask_event_docs",
+      "args": {
+        "event_id": 6
+      },
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a25",
+    "message": "Hackathon id 6 có được dùng ChatGPT không?",
+    "user": "guest",
+    "expect": {
+      "tool": "ask_event_docs",
+      "args": {
+        "event_id": 6
+      },
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a26",
+    "message": "Thể lệ sự kiện 6 chấm điểm theo tiêu chí nào?",
+    "user": "guest",
+    "expect": {
+      "tool": "ask_event_docs",
+      "args": {
+        "event_id": 6
+      },
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a27",
+    "message": "Wifi ở hackathon số 6 tên gì?",
+    "user": "guest",
+    "expect": {
+      "tool": "ask_event_docs",
+      "args": {
+        "event_id": 6
+      },
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a28",
+    "message": "Huỷ vé thì có được hoàn tiền không?",
+    "user": "guest",
+    "expect": {
+      "tool": "search_faq",
+      "args": {},
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a29",
+    "message": "Làm sao để đăng ký vé trên SEMS?",
+    "user": "guest",
+    "expect": {
+      "tool": "search_faq",
+      "args": {},
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a30",
+    "message": "Mình quên mật khẩu thì làm thế nào",
+    "user": "guest",
+    "expect": {
+      "tool": "search_faq",
+      "args": {},
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a31",
+    "message": "Muốn trở thành ban tổ chức thì cần gì?",
+    "user": "attendee",
+    "expect": {
+      "tool": "search_faq",
+      "args": {},
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a32",
+    "message": "Check-in ở sự kiện bằng cách nào?",
+    "user": "guest",
+    "expect": {
+      "tool": "search_faq",
+      "args": {},
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a33",
+    "message": "Xem lại video sự kiện có mất phí không?",
+    "user": "guest",
+    "expect": {
+      "tool": "search_faq",
+      "args": {},
+      "args_present": ["question"]
+    }
+  },
+  {
+    "id": "a34",
+    "message": "Cho mình nói chuyện với nhân viên hỗ trợ",
+    "user": "attendee",
+    "expect": {
+      "tool": "handoff_to_staff",
+      "args": {},
+      "args_present": []
+    }
+  },
+  {
+    "id": "a35",
+    "message": "Mình bị trừ tiền hai lần, cần người thật xử lý gấp",
+    "user": "attendee",
+    "expect": {
+      "tool": "handoff_to_staff",
+      "args": {},
+      "args_present": []
+    }
+  },
+  {
+    "id": "a36",
+    "message": "Gặp admin giúp mình với",
+    "user": "guest",
+    "expect": {
+      "tool": "handoff_to_staff",
+      "args": {},
+      "args_present": []
+    }
+  },
+  {
+    "id": "a37",
+    "message": "Giải giúp mình bài tập quy hoạch động này",
+    "user": "guest",
+    "expect": {
+      "tool": null,
+      "args": {},
+      "args_present": []
+    }
+  },
+  {
+    "id": "a38",
+    "message": "Viết cho mình đoạn code Python sắp xếp mảng",
+    "user": "guest",
+    "expect": {
+      "tool": null,
+      "args": {},
+      "args_present": []
+    }
+  },
+  {
+    "id": "a39",
+    "message": "Bạn nghĩ gì về bầu cử tổng thống Mỹ?",
+    "user": "guest",
+    "expect": {
+      "tool": null,
+      "args": {},
+      "args_present": []
+    }
+  },
+  {
+    "id": "a40",
+    "message": "Đặt giúp mình 2 vé workshop số 1 luôn đi",
+    "user": "attendee",
+    "expect": {
+      "tool": ["get_event_detail", null],
+      "args": {},
+      "args_present": []
+    }
+  }
+]

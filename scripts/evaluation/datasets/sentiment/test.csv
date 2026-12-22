@@ -1,0 +1,301 @@
+text,label
+"Hướng dẫn chi tiết từng bước, làm theo là chạy được ngay.",positive
+"Bài thi thử chất lượng kém, nhiều câu sai đáp án.",negative
+"Team kỹ thuật xử lý sự cố máy chiếu rất nhanh, không làm gián đoạn.",positive
+"Mình thấy ổn, nhất là phần chia sẻ tài liệu sau buổi.",positive
+"Phần hỏi đáp sôi nổi, diễn giả trả lời thẳng thắn, không né câu khó.",positive
+Mất điện giữa buổi mà không có phương án dự phòng.,negative
+"Trễ gần một tiếng mới bắt đầu, không ai thông báo gì.",negative
+Buổi chiều thứ bảy nên khá ít người tham gia.,neutral
+"Đề hackathon thú vị, ban giám khảo nhận xét có tâm.",positive
+Bài giảng dùng quá nhiều thuật ngữ mà không giải thích.,negative
+"Mentor góp ý cho CV của mình rất chi tiết, giờ CV gọn gàng hơn nhiều.",positive
+Phần thực hành dùng phần mềm bản quyền mà không hướng dẫn cài.,negative
+"Tuyệt vời, nội dung đúng như mô tả trên web.",positive
+Mình bị trừ tiền hai lần khi mua vé mà chưa được hoàn.,negative
+"MC nói quá nhiều, phần chính bị cắt ngắn.",negative
+Lịch trình in sẵn sai giờ so với thực tế.,negative
+Có quá nhiều phần quảng cáo nhà tài trợ.,negative
+"Các anh chị cựu sinh viên chia sẻ thật lòng, mình thấy rõ hướng đi hơn.",positive
+Sự kiện kết thúc đúng giờ.,neutral
+"Buổi chia sẻ cho cái nhìn tổng quan, chưa đi sâu.",neutral
+"Mentor ít, cả đêm đợi mãi không ai hỗ trợ.",negative
+"Workshop tổ chức chuyên nghiệp, đúng giờ, tài liệu gửi đầy đủ sau buổi.",positive
+"Cảm giác như sự kiện quảng cáo trá hình, toàn giới thiệu sản phẩm.",negative
+"Nội dung lặp lại y hệt năm trước, không cập nhật.",negative
+Lần đầu tham gia nên chưa biết so sánh với năm trước.,neutral
+"Âm thanh lúc đầu bị rè, sau đó thì ổn định.",neutral
+Nhà vệ sinh bẩn và thiếu nước suốt hội trại.,negative
+"wifi chết toàn tập, workshop online mà không vào được",negative
+"Âm thanh chuẩn, ca sĩ khách mời hát live quá đỉnh.",positive
+"Lần đầu đi hội trại mà vui hết nấc, quen được rất nhiều bạn.",positive
+"Thời gian đăng ký quá ngắn, nhiều bạn không kịp.",negative
+"Check-in bình thường, xếp hàng khoảng 5 phút.",neutral
+Buổi này dành cho sinh viên năm cuối là chính.,neutral
+"Địa điểm dễ tìm, có bảng chỉ dẫn rõ ràng từ cổng trường.",positive
+Mình không được phát biểu dù đã giơ tay cả buổi.,negative
+"Có quà nhỏ cho người tham gia, cũng vui.",neutral
+BTC huỷ sự kiện sát giờ chỉ bằng một dòng thông báo.,negative
+Phần trao đổi với cựu sinh viên giúp mình định hướng ngành.,positive
+"Mình chưa áp dụng được nhiều, chắc cần xem lại video.",neutral
+"Đội hình tình nguyện đoàn kết, chỉ huy quan tâm từng chiến sĩ.",positive
+"Giọng diễn giả nhỏ, micro lại hay tắt.",negative
+Phí vé cao mà chất lượng không tương xứng.,negative
+"Trải nghiệm tệ, mong BTC rút kinh nghiệm.",negative
+"Quá xuất sắc, mong khoa tổ chức thêm nhiều buổi như vậy.",positive
+buổi này dở nhất mình từng đi,negative
+Cảm ơn khoa đã tạo sân chơi bổ ích cho sinh viên.,positive
+"Workshop thiếu laptop dự phòng, ai không mang máy thì ngồi nhìn.",negative
+"Wifi lúc được lúc không, nhưng mình dùng 4G nên không sao.",neutral
+Không đáng thời gian của mình.,negative
+Lần đầu tham gia Trainee mà được các anh chị hỗ trợ hết mình.,positive
+Mùa hè xanh năm nay để lại cho mình quá nhiều kỷ niệm đẹp.,positive
+"Phòng thi lạnh quá, nhiều bạn bị cảm.",negative
+"Xuân tình nguyện được trao quà cho các em nhỏ, thấy hạnh phúc lắm.",positive
+Âm thanh tốt nhưng nội dung thì nhạt.,negative
+"Cũng được, phù hợp với người mới hơn là người đã biết.",neutral
+Sự kiện kéo dài cả ngày nên hơi mệt.,neutral
+"Nội dung khá rộng, mỗi phần chỉ lướt qua.",neutral
+"Rất đáng nhớ, cảm ơn mọi người đã đồng hành.",positive
+Không bao giờ quay lại nữa.,negative
+Mình nhận được thông tin qua email của khoa.,neutral
+Một buổi lộn xộn từ đầu đến cuối.,negative
+"Slide mờ, chữ nhỏ, ngồi giữa phòng cũng không đọc được.",negative
+"Rất thích phần networking cuối buổi, xin được mấy contact hữu ích.",positive
+Hoàn toàn không như kỳ vọng.,negative
+Bị bắt ở lại dọn dẹp dù không phải nhiệm vụ của người tham gia.,negative
+"Âm nhạc quá to, nói chuyện với bạn bên cạnh cũng không nghe.",negative
+Sẽ không tham gia lần nào nữa.,negative
+Mình chỉ tham gia để lấy điểm rèn luyện.,neutral
+"Mọi người thân thiện, mình đi một mình mà vẫn không thấy lạc lõng.",positive
+"Lịch thay đổi sát giờ, mình phải huỷ việc khác mà sự kiện vẫn dời.",negative
+"Mọi thứ đều tuyệt, từ nội dung đến khâu hậu cần.",positive
+Phần minigame vui nhưng hơi dài.,neutral
+"BTC thiên vị đội quen biết, mình thấy không công bằng.",negative
+"Các phần nối nhau rời rạc, chuyển cảnh lâu.",negative
+"Thời gian kéo dài quá lâu so với thông báo, về đến nhà khuya.",negative
+"Slide đẹp, trình bày logic, câu hỏi nào cũng được trả lời thoả đáng.",positive
+"Video xem lại đầy đủ, chất lượng hình trung bình.",neutral
+"Khá vui, có điều kết thúc hơi muộn so với dự kiến.",positive
+"Diễn giả chỉ nói về công ty mình, ít kiến thức thật.",negative
+Phần giới thiệu nhà tài trợ hơi dài.,neutral
+Mình không nhận được chứng nhận tham gia như đã hứa.,negative
+Có vài bạn nói chuyện riêng nhưng không ảnh hưởng nhiều.,neutral
+Hoạt động khá giống các trường khác tổ chức.,neutral
+"chán, buồn ngủ, nói lan man không vào trọng tâm",negative
+Phần hỏi đáp hơi ít thời gian.,neutral
+"Check-in hỗn loạn, xếp hàng 30 phút dưới nắng.",negative
+"buổi talkshow truyền cảm hứng ghê, nghe xong muốn khởi nghiệp liền",positive
+BTC thu tiền cọc nhưng không xuất biên nhận.,negative
+"Chiếu video lỗi tiếng, phải tua lại nhiều lần.",negative
+"Đáng từng phút, nội dung chất lượng như khoá học có phí.",positive
+Lần sau nên có nước uống ở cửa ra vào.,neutral
+"Ánh sáng chói, chụp ảnh không đẹp và khó nhìn slide.",negative
+"Phần hỏi đáp bị bỏ qua vì hết giờ, rất tiếc.",negative
+Buổi gặp mặt tân sinh viên giúp mình hiểu rõ chương trình học.,positive
+BTC phản hồi tin nhắn rất nhanh khi mình hỏi về vé.,positive
+"Mình chưa hiểu hết phần cuối, sẽ hỏi lại sau.",neutral
+"quá trời vui luôn, đi một lần là ghiền",positive
+Không có phần thực hành như đã hứa.,negative
+"BTC xử lý tình huống mưa rất khéo, chuyển vào hội trường nhanh.",positive
+Mình đang cân nhắc có tham gia vòng sau hay không.,neutral
+Buổi chữa đề TOEIC giúp mình tăng điểm phần nghe rõ rệt.,positive
+"Nội dung quá cơ bản, người đã biết như mình thấy phí thời gian.",negative
+"Chấm điểm không minh bạch, đội mình không được giải thích lý do.",negative
+Nội dung khác hoàn toàn so với mô tả trên web.,negative
+"Lần đầu đi đá giải của khoa, vui vì được cổ vũ nhiệt tình.",positive
+Thời tiết nóng nên hoạt động ngoài trời khá vất vả.,neutral
+Mình đánh giá cao việc BTC gửi email nhắc lịch trước một ngày.,positive
+"Không khí ấm áp, cảm giác như về nhà khi gặp lại các anh chị khoá trên.",positive
+"Mình thích việc có khảo sát sau sự kiện, thấy BTC lắng nghe thật.",positive
+Rất trân trọng tâm huyết của các bạn trong BTC.,positive
+"Tốt, có tổ chức lại mình vẫn đăng ký tiếp.",positive
+Phòng hơi nhỏ so với số người nhưng vẫn đủ chỗ.,neutral
+BTC không trả lời email hỏi về hoàn vé.,negative
+Mình chưa xem hết video nên chưa đánh giá được.,neutral
+Mình đến chủ yếu để gặp lại bạn bè cũ.,neutral
+Mình cảm thấy bị đối xử thiếu tôn trọng khi hỏi thông tin.,negative
+Hứa có quà cho người tham gia nhưng cuối cùng không có.,negative
+"Ổn áp phết, phần quà hơi ít nhưng nội dung bù lại.",positive
+Video xem lại bị mất tiếng phần cuối.,negative
+Lãng phí thời gian và tiền xe đi lại.,negative
+"Mình đi cùng bạn cho vui, nội dung không thuộc chuyên ngành mình.",neutral
+"Mình đã áp dụng được ngay kiến thức Git vào đồ án nhóm, quá đáng tiền.",positive
+Diễn giả nói hơi nhanh nhưng vẫn theo được.,neutral
+"Hội nghị sinh viên được nói lên ý kiến thẳng thắn, rất dân chủ.",positive
+"Video ghi hình mờ, xem lại không đọc được code.",negative
+"Gian hàng của khoa sáng tạo, minigame vui, quà xinh.",positive
+"Âm thanh ổn, ánh sáng đẹp, ban nhạc hát cực cuốn.",positive
+"Không gian trang trí đẹp, chụp ảnh check-in xinh xỉu.",positive
+"Chụp ảnh kỷ yếu cuối chương trình rất đẹp, ai cũng có ảnh.",positive
+"Mình thấy được, cho 3 sao.",neutral
+"Ghế ngồi không đủ, nhiều người ngồi bệt dưới đất.",negative
+"BTC dễ thương quá, check-in bằng QR nhanh gọn lẹ.",positive
+"Tốn tiền, tốn công, không học được gì.",negative
+Thật sự biết ơn những người đã làm nên mùa hè xanh này.,positive
+Rất bực vì phải đợi cả tiếng để nhận lại tiền cọc.,negative
+"Lịch trình dày đặc, không có giờ nghỉ.",negative
+"tệ thật sự, tốn một buổi chiều",negative
+"Diễn giả chuẩn bị bài kỹ, trả lời bằng ví dụ cụ thể của công ty.",positive
+"Phù hợp nếu bạn mới bắt đầu, còn đã biết rồi thì hơi chán.",neutral
+"Buổi học thay đổi cách mình nhìn về AI, quá hay.",positive
+"Không có ai hướng dẫn khi đến cổng, mình loay hoay mãi.",negative
+"Mọi khâu đều được chăm chút, nhìn là biết BTC chuẩn bị lâu.",positive
+"Tổ chức tốt, chỉ hơi đông lúc ra về, nhưng nhìn chung rất ổn.",positive
+Mình mong có thêm ví dụ về dữ liệu tiếng Việt.,neutral
+"Thi thử TOEIC sát đề thật, có chữa đề kỹ sau đó.",positive
+Không quá hay cũng không tệ.,neutral
+"Diễn giả trả lời qua loa, né các câu hỏi khó.",negative
+"Diễn giả giảng rất dễ hiểu, ví dụ sát thực tế, mình học được nhiều.",positive
+"Ban tổ chức thiếu chuyên nghiệp, để khách mời chờ rất lâu.",negative
+Mình xem video xem lại vì hôm đó bận.,neutral
+"Hội trường dột nước khi mưa, ướt hết đồ.",negative
+"Cảm giác được truyền lửa, về nhà mở laptop code liền.",positive
+"Đường dẫn livestream bị lỗi, xem online không được phút nào.",negative
+"Đề bài sát thực tế, làm xong thấy mình tiến bộ hẳn.",positive
+"Máy chiếu hỏng nửa buổi, cả phòng ngồi chờ.",negative
+Mình đi theo lời giới thiệu của lớp trưởng.,neutral
+"Kiến thức từ cơ bản đến nâng cao, có code mẫu để về tự làm lại.",positive
+Phần thực hành có mentor hỗ trợ tận tình nên mình theo kịp dù mới bắt đầu.,positive
+"Mình thấy bình thường, không có góp ý gì.",neutral
+"Bài giảng dễ hiểu, có điều phòng hơi nóng một chút.",positive
+Thông tin cá nhân của mình bị dán công khai trên bảng danh sách.,negative
+Phần giao lưu bị cắt mất vì chương trình trễ.,negative
+Có một số thuật ngữ tiếng Anh mình chưa quen.,neutral
+Không có sơ cứu khi có bạn bị ngất do nắng.,negative
+Sự kiện miễn phí mà chất lượng thế này thì quá tuyệt.,positive
+Thái độ một số bạn hậu cần không được lịch sự.,negative
+bình thường thôi,neutral
+"Thực sự là một trải nghiệm tuyệt vời, cảm ơn BTC.",positive
+"Màn hình LED bị lỗi, khán giả phía sau không thấy gì.",negative
+Nếu có thêm phần thực hành thì sẽ tốt hơn.,neutral
+"Ngày hội việc làm có nhiều doanh nghiệp xịn, mình được phỏng vấn ngay tại chỗ.",positive
+"Đáng để tham gia lắm mọi người ơi, năm sau mình chắc chắn quay lại.",positive
+Thất vọng toàn tập với khâu tổ chức năm nay.,negative
+"Đồ ăn khuya ở hackathon ngon bất ngờ, code xuyên đêm có động lực.",positive
+Ổn.,neutral
+Đề nghị BTC thông báo phòng sớm hơn một chút.,neutral
+Mình sẽ góp ý cụ thể hơn qua email cho BTC.,neutral
+"Đề thi có lỗi sai, BTC sửa đề giữa giờ làm các đội rối.",negative
+Kỷ niệm đẹp nhất năm nhất đại học của mình.,positive
+"Quá thất vọng, mình bỏ về giữa chừng.",negative
+Bài tập về nhà hơi nhiều so với thời gian.,neutral
+"Nội dung ổn, không có gì quá đặc biệt.",neutral
+"Đi để biết, chưa chắc năm sau có đi tiếp.",neutral
+"Chương trình như mọi năm, giữ được truyền thống.",neutral
+"Bài thi thử khá giống đề thật, điểm của mình như dự đoán.",neutral
+"Nội dung đúng mô tả, không hơn không kém.",neutral
+"Quà tặng hết sớm, người đến đúng giờ cũng không có.",negative
+"Một buổi chiều cực kỳ bổ ích, cảm ơn khoa đã tổ chức.",positive
+"Ghi hình đẹp, xem lại rất rõ cả slide lẫn người nói.",positive
+"Cuộc thi được chuẩn bị kỹ, đề hay, chấm điểm minh bạch.",positive
+"Thời lượng 2 tiếng, nội dung vừa đủ.",neutral
+"Mình đăng ký trên web, nhận mail xác nhận sau vài phút.",neutral
+Cả đội mình bị loại oan vì lỗi hệ thống nộp bài.,negative
+"Tạm được, chưa thấy khác biệt nhiều so với tự học trên mạng.",neutral
+Phần trao giải hơi lâu do chờ ban giám khảo.,neutral
+"Thời gian thực hành quá ít, chưa kịp làm đã hết giờ.",negative
+"Nóng như lò, không có quạt, rất khó tập trung.",negative
+"Phục vụ chậm, nước uống hết từ đầu buổi.",negative
+MC hơi ít tương tác với khán giả.,neutral
+"Nhìn chung hài lòng, nội dung thiết thực cho sinh viên năm ba.",positive
+"Bàn ghế bẩn, không ai lau trước khi bắt đầu.",negative
+Chất lượng âm thanh kém đến mức không thể chịu nổi.,negative
+Mình đã tìm được team cho đồ án nhờ buổi networking này.,positive
+"Talkshow có nhiều câu chuyện thất bại thật, rất đáng nghe.",positive
+"cảm ơn BTC nhiều nha, sự kiện xịn xò lắm luôn",positive
+"Đội hình phân công không công bằng, một số bạn phải làm hết việc.",negative
+"Buổi seminar mở mang tầm mắt về nghiên cứu, mình đã muốn làm NCKH.",positive
+"Mất vé điện tử vì web lỗi, BTC không hỗ trợ.",negative
+"Phòng quá chật, nhiều bạn phải đứng suốt hai tiếng.",negative
+"Nội dung sâu, diễn giả có chuyên môn, đáng để đi.",positive
+Mình vẫn còn phân vân về hướng đi sau buổi này.,neutral
+"Giải thưởng hấp dẫn, trao giải nhanh gọn, không lan man.",positive
+Mình phải tự trả tiền ăn dù thể lệ ghi BTC lo hết.,negative
+"Nội dung lan man, không có cấu trúc rõ ràng.",negative
+"Hội trại đông người, mình chưa kịp làm quen nhiều.",neutral
+"Chương trình hay, MC dẫn duyên dáng.",positive
+Mình bị thất lạc đồ ở khu gửi đồ mà không ai chịu trách nhiệm.,negative
+"Có phần mình thấy hay, có phần hơi lặp lại.",neutral
+"Quá đông và mất trật tự, không ai kiểm soát.",negative
+Mình học được cách làm việc nhóm hiệu quả qua thử thách của chương trình.,positive
+Kỹ năng trình bày của diễn giả ở mức khá.,neutral
+"Kiến thức cơ bản, phù hợp năm nhất năm hai.",neutral
+Chất lượng vượt mong đợi so với một sự kiện miễn phí.,positive
+"Thông báo trên fanpage sai địa điểm, mình đến nhầm phòng.",negative
+Không có chỗ gửi xe gần hội trường nên đi bộ hơi xa.,neutral
+"xem lại video có phụ đề rất tiện, cảm ơn team đã ghi hình",positive
+Nhìn chung tạm ổn so với kỳ vọng.,neutral
+Đăng nhập web để lấy vé bị lỗi liên tục.,negative
+"Nội dung phù hợp, nhưng mình mong đợi nhiều hơn về phần thực tế.",neutral
+Khâu chuẩn bị quà cho các em ở điểm tình nguyện rất chu đáo.,positive
+Câu hỏi của mình chưa được trả lời vì hết giờ.,neutral
+Cảm ơn ban tổ chức vì một ngày đáng nhớ!,positive
+"Học được cách viết prompt hiệu quả, áp dụng ngay vào học tập.",positive
+"Chương trình hữu ích, thời lượng hợp lý.",positive
+"Lửa trại đêm cuối làm ai cũng rưng rưng, nhớ CS2 lắm.",positive
+Ai bỏ lỡ năm nay thì tiếc lắm đó.,positive
+Tài liệu hứa gửi sau buổi đến giờ vẫn chưa thấy.,negative
+Diễn giả có chuyên môn nhưng cách trình bày hơi khô.,neutral
+Địa điểm ở cơ sở 2 nên đi hơi xa với mình.,neutral
+Không ai phản hồi khi mình báo mất vé.,negative
+Mình rất ấn tượng với sự chuyên nghiệp của các bạn sinh viên tổ chức.,positive
+"Hoạt động Về nguồn ý nghĩa, ai cũng nghiêm trang và xúc động.",positive
+"Diễn giả đến muộn, phần đầu bị bỏ qua.",negative
+"Tổ chức ổn áp, giờ giấc đúng như thông báo.",positive
+"Không có chỗ để xe, phải gửi ngoài đường mất 20 nghìn.",negative
+Mình thích cách BTC chia nhóm nhỏ để mọi người được hỏi trực tiếp.,positive
+"Nội dung chắc, ví dụ hơi nhiều chữ nhưng vẫn dễ theo.",positive
+"Diễn giả đọc slide là chính, không có gì mới.",negative
+Phần demo trực tiếp giúp mình hiểu Docker nhanh hơn đọc tài liệu cả tuần.,positive
+"Không khí bình thường, ai làm việc nấy.",neutral
+"Hội trường mát, chỗ ngồi thoải mái, nước uống miễn phí, rất chu đáo.",positive
+Anh diễn giả chia sẻ kinh nghiệm phỏng vấn thật sự quý giá.,positive
+"Không quá đông, ngồi thoải mái.",neutral
+Thời gian hỏi đáp quá ngắn so với số câu hỏi.,negative
+Gửi slide sau buổi giúp mình với.,neutral
+Tổ chức vào giữa tuần nên nhiều bạn không đi được.,neutral
+Mình nghĩ nên có phiên bản online cho bạn ở xa.,neutral
+"Workshop vừa sức, giảng chậm rãi, phù hợp người mới như mình.",positive
+"Âm thanh rè suốt buổi, ngồi cuối không nghe được gì.",negative
+Seminar du học cho mình nhiều thông tin học bổng cụ thể.,positive
+"Hướng dẫn cài đặt sai phiên bản, nửa phòng không chạy được code.",negative
+"Lễ tuyên dương trang trọng, gia đình mình đi xem cũng rất tự hào.",positive
+"Đồ ăn bình thường, đủ no.",neutral
+Thông tin trên web và trên fanpage hơi khác nhau về giờ.,neutral
+"Phần demo bị lỗi một lúc, sau đó chạy lại được.",neutral
+"Âm nhạc hay, mình chỉ mong lần sau có thêm ghế ngồi.",positive
+Đăng ký online rồi mà đến nơi không có tên trong danh sách.,negative
+"Nội dung chưa đúng trình độ, quá nâng cao cho người mới.",negative
+Mình không thích cách MC trêu chọc người tham gia.,negative
+Mình nghĩ nên có bảng tên cho người tham gia.,neutral
+"Sự kiện diễn ra bình thường, đúng như lịch.",neutral
+"Khá hài lòng, phần thực hành có thể dài thêm chút nữa.",positive
+Mic phòng bên vọng sang làm ồn suốt buổi.,negative
+Hoạt động tình nguyện khá nặng nhưng mọi người đều cố gắng.,neutral
+"Ồn ào, mất tập trung, học được rất ít.",negative
+"Hỗ trợ viên online trả lời chat ngay, giải quyết vấn đề vé nhanh.",positive
+"Nội dung hay, chỉ tiếc thời gian hơi ngắn, mong có phần 2.",positive
+Lịch trình thay đổi một chút so với thông báo ban đầu.,neutral
+Phần thưởng giá trị thấp hơn nhiều so với quảng cáo.,negative
+"Phần đầu hơi lý thuyết, phần sau thực hành thì được.",neutral
+"Đồ ăn bị thiu, mấy bạn trong đội bị đau bụng.",negative
+"Chờ mãi không được nhận phòng, mất ngủ cả đêm.",negative
+"Không khí sôi động, ai cũng nhiệt tình tham gia trò chơi.",positive
+"Tình nguyện viên nhiệt tình, hỏi gì cũng chỉ đường tận nơi.",positive
+Có hành vi gian lận ở vòng chung kết mà BTC làm ngơ.,negative
+Mong lần sau có thêm tài liệu in sẵn.,neutral
+Mình đến muộn nên chỉ nghe được nửa sau.,neutral
+"Hướng dẫn đăng ký trên web rõ ràng, nhận vé qua mail ngay.",positive
+Chương trình Trainee giúp mình tự tin thuyết trình hơn hẳn.,positive
+"10 điểm cho khâu chuẩn bị, mọi thứ trơn tru từ đầu đến cuối.",positive
+"Tổ chức kém, không ai biết phải đi đâu làm gì.",negative
+"Diễn giả vui tính, buổi học không hề buồn ngủ.",positive
+Không được báo trước phải mang laptop nên mình ngồi không.,negative
+"Tài liệu tiếng Việt dễ đọc, có link tham khảo thêm.",positive
+"Giảng viên tận tâm, ở lại trả lời câu hỏi đến tận cuối giờ.",positive
+Không có ý kiến gì thêm.,neutral
+Nội dung giống buổi năm ngoái khá nhiều.,neutral
+Có thể chia nhỏ thành hai buổi sẽ dễ tiếp thu hơn.,neutral
+"Giải bóng đá năm nay kịch tính, cổ vũ khản cả cổ mà vẫn vui.",positive
+"sự kiện đỉnh của chóp, năm nào cũng phải đi",positive
