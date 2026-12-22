@@ -10,6 +10,7 @@ import hashlib
 import io
 import math
 import re
+import threading
 from functools import lru_cache
 
 import numpy as np
@@ -120,6 +121,9 @@ def sentiment(texts: list[str]) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+_IMAGE_LOCK = threading.Lock()
+
+
 @lru_cache(maxsize=1)
 def _diffusers_pipeline():
     import torch
@@ -180,17 +184,20 @@ def generate_posters(prompt: str, negative_prompt: str | None, n: int, width: in
 
     import torch
 
-    pipe = _diffusers_pipeline()
-    generator = torch.Generator(device=pipe.device).manual_seed(seed) if seed is not None else None
-    result = pipe(
-        prompt=prompt,
-        negative_prompt=negative_prompt,
-        num_images_per_prompt=n,
-        width=width,
-        height=height,
-        num_inference_steps=config.IMAGE_STEPS,
-        guidance_scale=config.IMAGE_GUIDANCE,
-        generator=generator,
-        output_type="latent",
-    )
-    return [_to_data_url(img) for img in _decode_latents(pipe, result.images)]
+    # Một GPU: nạp và sinh lần lượt. Hai request đầu cùng nạp pipeline song song sẽ hỏng ("Cannot copy out of meta tensor").
+    with _IMAGE_LOCK:
+        pipe = _diffusers_pipeline()
+        generator = torch.Generator(device=pipe.device).manual_seed(seed) if seed is not None else None
+        result = pipe(
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            num_images_per_prompt=n,
+            width=width,
+            height=height,
+            num_inference_steps=config.IMAGE_STEPS,
+            guidance_scale=config.IMAGE_GUIDANCE,
+            generator=generator,
+            output_type="latent",
+        )
+        images = _decode_latents(pipe, result.images)
+    return [_to_data_url(img) for img in images]
