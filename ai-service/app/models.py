@@ -184,7 +184,8 @@ def generate_posters(prompt: str, negative_prompt: str | None, n: int, width: in
 
     import torch
 
-    # Một GPU: nạp và sinh lần lượt. Hai request đầu cùng nạp pipeline song song sẽ hỏng ("Cannot copy out of meta tensor").
+    # Một GPU: nạp và sinh lần lượt. Hai request đầu cùng nạp pipeline song song sẽ hỏng
+    # ("Cannot copy out of meta tensor").
     with _IMAGE_LOCK:
         pipe = _diffusers_pipeline()
         generator = torch.Generator(device=pipe.device).manual_seed(seed) if seed is not None else None
