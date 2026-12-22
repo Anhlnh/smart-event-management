@@ -10,6 +10,7 @@ import hashlib
 import io
 import math
 import re
+import threading
 from functools import lru_cache
 
 import numpy as np
@@ -120,6 +121,9 @@ def sentiment(texts: list[str]) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+_IMAGE_LOCK = threading.Lock()
+
+
 @lru_cache(maxsize=1)
 def _diffusers_pipeline():
     import torch
@@ -130,7 +134,30 @@ def _diffusers_pipeline():
     pipe = AutoPipelineForText2Image.from_pretrained(config.IMAGE_MODEL, torch_dtype=dtype)
     if config.IMAGE_LORA:
         pipe.load_lora_weights(config.IMAGE_LORA)
-    return pipe.to(device)
+    pipe = pipe.to(device)
+    # VAE của SDXL tràn số ở fp16 nên diffusers tự nâng VAE lên fp32 lúc giải mã, nhưng có bản lại để latent ở fp16
+    # và báo "Input type (c10::Half) and bias type (float)". Giữ VAE ở fp32 cố định và tự giải mã ở _decode_latents.
+    pipe.vae.to(torch.float32)
+    return pipe
+
+
+def _decode_latents(pipe, latents):
+    """Giải mã latent bằng VAE fp32 (tránh lệch kiểu Half/float và ảnh đen do tràn số fp16)."""
+    import torch
+
+    vae = pipe.vae
+    latents = latents.to(device=vae.device, dtype=torch.float32)
+    mean = getattr(vae.config, "latents_mean", None)
+    std = getattr(vae.config, "latents_std", None)
+    if mean is not None and std is not None:
+        mean = torch.tensor(mean).view(1, -1, 1, 1).to(latents)
+        std = torch.tensor(std).view(1, -1, 1, 1).to(latents)
+        latents = latents * std / vae.config.scaling_factor + mean
+    else:
+        latents = latents / vae.config.scaling_factor
+    with torch.no_grad():
+        images = vae.decode(latents, return_dict=False)[0]
+    return pipe.image_processor.postprocess(images, output_type="pil")
 
 
 def _to_data_url(image) -> str:
@@ -157,16 +184,21 @@ def generate_posters(prompt: str, negative_prompt: str | None, n: int, width: in
 
     import torch
 
-    pipe = _diffusers_pipeline()
-    generator = torch.Generator(device=pipe.device).manual_seed(seed) if seed is not None else None
-    result = pipe(
-        prompt=prompt,
-        negative_prompt=negative_prompt,
-        num_images_per_prompt=n,
-        width=width,
-        height=height,
-        num_inference_steps=config.IMAGE_STEPS,
-        guidance_scale=config.IMAGE_GUIDANCE,
-        generator=generator,
-    )
-    return [_to_data_url(img) for img in result.images]
+    # Một GPU: nạp và sinh lần lượt. Hai request đầu cùng nạp pipeline song song sẽ hỏng
+    # ("Cannot copy out of meta tensor").
+    with _IMAGE_LOCK:
+        pipe = _diffusers_pipeline()
+        generator = torch.Generator(device=pipe.device).manual_seed(seed) if seed is not None else None
+        result = pipe(
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            num_images_per_prompt=n,
+            width=width,
+            height=height,
+            num_inference_steps=config.IMAGE_STEPS,
+            guidance_scale=config.IMAGE_GUIDANCE,
+            generator=generator,
+            output_type="latent",
+        )
+        images = _decode_latents(pipe, result.images)
+    return [_to_data_url(img) for img in images]
