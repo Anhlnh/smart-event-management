@@ -1,10 +1,23 @@
 #!/usr/bin/env node
 // AI02 — Đánh giá agent trên datasets/agent.json: hàm được gọi ĐẦU TIÊN có đúng không, tham số có đúng không.
 // Cần: MySQL đã nạp seed, GEMINI_API_KEY thật, ai-service đang chạy và đã build-index (search_events, ask_event_docs).
-//   node scripts/evaluation/eval-agent.js [--delay 4000] [--only a01,a02]
+//   node scripts/evaluation/eval-agent.js [--delay 4000] [--only a01,a02] [--retry-errors]
+// --retry-errors: chỉ chạy lại các câu bị lỗi dịch vụ (503/429) trong results/agent.csv cũ rồi ghi đè kết quả gộp.
 // Ghi results/agent.csv và results/agent_summary.json.
 const crypto = require('crypto');
-const { db, readJson, sleep, writeCsv, writeJson, sessionUser, withRetry, pct, arg } = require('./_common');
+const {
+  db,
+  readJson,
+  readCsv,
+  mergeRetry,
+  sleep,
+  writeCsv,
+  writeJson,
+  sessionUser,
+  withRetry,
+  pct,
+  arg,
+} = require('./_common');
 const { runAgentTurn } = require('../../src/ai/agent');
 
 const sameValue = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
@@ -26,7 +39,16 @@ function judge(expect, first) {
 
 (async () => {
   const items = readJson('agent.json');
-  const only = (arg('only', '') || '').split(',').filter(Boolean);
+  const retryErrors = process.argv.includes('--retry-errors');
+  const old = retryErrors ? readCsv('agent.csv') : [];
+  const only = retryErrors
+    ? old.filter((r) => r.error).map((r) => r.id)
+    : (arg('only', '') || '').split(',').filter(Boolean);
+  if (retryErrors && !only.length) {
+    console.info('Không có câu nào bị lỗi trong results/agent.csv.');
+    await db.pool.end();
+    return;
+  }
   const delay = Number(arg('delay', 4000));
   const attendee = await sessionUser('attendee@sems.local');
   const rows = [];
@@ -71,24 +93,28 @@ function judge(expect, first) {
     console.info(`${it.id} ${v.toolOk ? '✔' : '✘'} ${first ? first.name : 'null'} ${error}`);
     await sleep(delay);
   }
-  writeCsv('agent.csv', rows);
-  const n = rows.length;
-  const done = rows.filter((r) => !r.error).length;
+  const all = retryErrors ? mergeRetry(old, rows, (r) => r.id) : rows;
+  writeCsv('agent.csv', all);
+  const n = all.length;
+  const answered = all.filter((r) => !r.error);
   const summary = {
     feature: 'AI02',
     model: process.env.GEMINI_MODEL_MAIN,
     items: n,
-    errors: n - done,
-    tool_accuracy: pct(rows.filter((r) => r.tool_ok).length, n),
-    tool_and_args_accuracy: pct(rows.filter((r) => r.args_ok).length, n),
-    avg_ms: Math.round(rows.reduce((s, r) => s + r.ms, 0) / Math.max(n, 1)),
+    errors: n - answered.length,
+    tool_accuracy: pct(all.filter((r) => Number(r.tool_ok)).length, n),
+    tool_and_args_accuracy: pct(all.filter((r) => Number(r.args_ok)).length, n),
+    // Bỏ các câu lỗi dịch vụ (Gemini quá tải): đo đúng khả năng chọn hàm của mô hình.
+    tool_accuracy_answered: pct(answered.filter((r) => Number(r.tool_ok)).length, answered.length),
+    tool_and_args_accuracy_answered: pct(answered.filter((r) => Number(r.args_ok)).length, answered.length),
+    avg_ms: Math.round(all.reduce((s, r) => s + Number(r.ms), 0) / Math.max(n, 1)),
     per_tool: {},
   };
-  for (const r of rows) {
+  for (const r of all) {
     const k = r.expected_tool;
     summary.per_tool[k] = summary.per_tool[k] || { n: 0, ok: 0 };
     summary.per_tool[k].n += 1;
-    summary.per_tool[k].ok += r.tool_ok;
+    summary.per_tool[k].ok += Number(r.tool_ok);
   }
   writeJson('agent_summary.json', summary);
   console.info(summary);

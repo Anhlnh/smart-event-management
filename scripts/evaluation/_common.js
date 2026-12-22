@@ -23,6 +23,45 @@ function writeCsv(name, rows) {
   fs.writeFileSync(path.join(RESULTS, name), `\ufeff${lines.join('\n')}\n`);
 }
 
+/** Đọc results/<name>.csv do writeCsv ghi (mọi giá trị là chuỗi). Không có file thì trả []. */
+function readCsv(name) {
+  const file = path.join(RESULTS, name);
+  if (!fs.existsSync(file)) return [];
+  const text = fs.readFileSync(file, 'utf8').replace(/^\ufeff/, '');
+  const records = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n') {
+      row.push(cell);
+      records.push(row);
+      row = [];
+      cell = '';
+    } else cell += ch;
+  }
+  if (cell || row.length) records.push([...row, cell]);
+  const [cols, ...data] = records;
+  return data.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? ''])));
+}
+
+/** --retry-errors: chạy lại các dòng có lỗi dịch vụ trong file kết quả cũ, giữ nguyên các dòng đã chạy được. */
+function mergeRetry(oldRows, newRows, key) {
+  const fresh = new Map(newRows.map((r) => [key(r), r]));
+  return oldRows.map((r) => fresh.get(key(r)) || r);
+}
+
 function writeJson(name, data) {
   fs.writeFileSync(path.join(RESULTS, name), JSON.stringify(data, null, 2));
 }
@@ -54,4 +93,18 @@ const arg = (name, def) => {
   return i > -1 ? process.argv[i + 1] : def;
 };
 
-module.exports = { HERE, RESULTS, db, readJson, sleep, writeCsv, writeJson, sessionUser, withRetry, pct, arg };
+module.exports = {
+  HERE,
+  RESULTS,
+  db,
+  readJson,
+  readCsv,
+  mergeRetry,
+  sleep,
+  writeCsv,
+  writeJson,
+  sessionUser,
+  withRetry,
+  pct,
+  arg,
+};

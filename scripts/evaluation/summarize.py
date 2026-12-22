@@ -58,6 +58,8 @@ def main() -> None:
                 [
                     ["Chọn đúng hàm ở lần gọi đầu", agent["tool_accuracy"]],
                     ["Đúng cả hàm và tham số", agent["tool_and_args_accuracy"]],
+                    ["Chọn đúng hàm (bỏ câu lỗi API)", agent.get("tool_accuracy_answered", "–")],
+                    ["Đúng cả hàm và tham số (bỏ câu lỗi API)", agent.get("tool_and_args_accuracy_answered", "–")],
                     ["Thời gian trung bình / lượt", f"{agent['avg_ms']} ms"],
                 ],
             )
