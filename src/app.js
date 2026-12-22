@@ -59,6 +59,7 @@ app.use(sessionMiddleware);
 app.set('sessionMiddleware', sessionMiddleware); // Socket.IO dùng lại (src/sockets)
 
 app.use(responseHelpers);
+app.locals.asset = locals.asset; // cả trang lỗi render trước middleware locals cũng dùng được
 app.use(locals);
 app.use(csrf);
 
