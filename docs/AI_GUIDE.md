@@ -73,9 +73,9 @@ const response = await gemini.generate({ feature: 'AI02', userId, tier: 'main', 
 Dự phòng bắt buộc: bọc lời gọi ai-service bằng `try/catch` **chỉ** ở chỗ có phương án thay thế (AI01 → FULLTEXT, AI05 →
 gán theo sao với `sentiment_model = 'rating'`); chỗ khác để `AI_UNAVAILABLE` đi lên error middleware.
 
-Model Gemini mức `main` hay bị Google trả 503 "high demand". `gemini.js` tự xử lý: khi model chính trả lỗi 5xx hoặc chờ quá
+Model Gemini mức `main` hay bị Google trả 503 "high demand" hoặc hết hạn mức miễn phí (429). `gemini.js` tự xử lý: khi model chính trả lỗi 5xx, 429 hoặc chờ quá
 `GEMINI_TIMEOUT_MS` (mặc định 45 giây), nó ghi một dòng lỗi vào `ai_logs` rồi thử lại **một lần** bằng
-`GEMINI_MODEL_FALLBACK` (để trống thì dùng `GEMINI_MODEL_LITE`, đặt `off` để tắt). Lỗi 4xx và 429 không thử lại. Cột `model`
+`GEMINI_MODEL_FALLBACK` (để trống thì dùng `GEMINI_MODEL_LITE`, đặt `off` để tắt). Hạn mức tính riêng từng model nên model dự phòng thường vẫn dùng được; các lỗi 4xx khác (sai yêu cầu, sai khoá) không thử lại. Cột `model`
 của `ai_logs` cho biết câu trả lời đến từ model nào, nên báo cáo đánh giá đọc được tỉ lệ phải dùng model dự phòng.
 
 ## 4. Quy tắc an toàn (bắt buộc)

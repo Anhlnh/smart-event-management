@@ -39,10 +39,14 @@ function fallbackFor(tier, model) {
   return fb && fb !== model ? fb : null;
 }
 
-/** Lỗi phía Google nên thử model khác: quá tải (503 "high demand"), lỗi máy chủ 5xx, hết thời gian chờ. Không gồm 429/400. */
+/**
+ * Lỗi nên thử model khác: quá tải (503 "high demand"), lỗi máy chủ 5xx, hết thời gian chờ, và 429 hết hạn mức
+ * (hạn mức tính riêng từng model nên model dự phòng vẫn còn). Các lỗi 4xx khác (sai yêu cầu, sai khoá) không thử lại.
+ */
 function isOverload(err) {
   const status = Number(err?.status || err?.code || 0);
-  if (status === 429 || (status >= 400 && status < 500)) return false;
+  if (status === 429) return true;
+  if (status >= 400 && status < 500) return false;
   return status >= 500 || /overload|high demand|unavailable|deadline|timed? ?out|aborted/i.test(err?.message || '');
 }
 
