@@ -1,130 +1,72 @@
+<%# C01 — Trang chủ (F06, P3.01): ô tìm, tường áp phích sự kiện sắp diễn ra, video mới, chủ đề. %>
 <%- include('../partials/head', { title }) %>
 <%- include('../partials/header') %>
 <%
-  const catIcons = ['bi-cpu', 'bi-briefcase', 'bi-palette', 'bi-mortarboard', 'bi-people', 'bi-trophy', 'bi-music-note-beamed', 'bi-heart-pulse'];
+  // Cỡ ô theo số sự kiện để tường luôn kín, không hở ô. Ô đầu (nổi bật) chiếm 2×2, hàng dưới chia theo số còn lại.
+  const layouts = {
+    1: ['full'], 2: ['big', 'tall'], 3: ['big', 'wide', 'wide'], 4: ['big', 'wide', '', ''], 5: ['big', '', '', '', ''],
+    6: ['big', '', '', '', '', 'full'], 7: ['big', '', '', '', '', 'wide', 'wide'], 8: ['big', '', '', '', '', 'wide', '', ''],
+  };
+  const sizes = layouts[posters.length] || [];
+  const tones = [1, 2, 3, 4, 2, 3, 1, 4];
+  const accessText = { attendees: 'dành cho người có vé', paid: 'video trả phí' };
 %>
 <main id="main">
-  <section class="container pt-3 pt-md-4">
-    <div class="ss-hero ss-hero-dark ss-home-hero p-4 p-md-5" data-enter>
-      <span class="ss-eyebrow ss-home-eyebrow">Sự kiện trong trường, ở một nơi</span>
-      <h1 class="mb-3">Tìm hội thảo, workshop và xem lại khi lỡ buổi</h1>
-      <p class="lead mb-4">Đăng ký vé trong một phút, nhận QR qua email, xem video các phiên đã qua.</p>
-      <form class="ss-search ss-home-search" action="/search" method="get" role="search">
-        <i class="bi bi-search" aria-hidden="true"></i>
-        <input class="form-control" type="search" name="q" maxlength="300" required
-               placeholder="Ví dụ: workshop AI miễn phí cuối tuần" aria-label="Mô tả sự kiện bạn muốn tìm">
-        <button class="btn btn-secondary" type="submit">Tìm</button>
+  <section class="container ss-home-head">
+    <h1>Cuối tuần này đi đâu?</h1>
+    <div class="ss-home-find">
+      <form class="ss-home-form" action="/search" method="get" role="search">
+        <input type="search" name="q" maxlength="300" required placeholder="Workshop AI cho người mới" aria-label="Mô tả sự kiện bạn muốn tìm">
+        <button type="submit">Tìm</button>
       </form>
-      <div class="ss-home-quick mt-3">
-        <a class="btn btn-outline-light btn-sm" href="/events?price=free">Miễn phí</a>
-        <a class="btn btn-outline-light btn-sm" href="/events?mode=online">Trực tuyến</a>
-        <a class="btn btn-outline-light btn-sm" href="/videos">Video xem lại</a>
-      </div>
+      <p>Hoặc xem ngay sự kiện <a href="/events?price=free">miễn phí</a>, <a href="/events?mode=online">trực tuyến</a>, <a href="/events">cả tờ lịch</a>.</p>
     </div>
   </section>
 
-  <section class="ss-section" aria-labelledby="featuredTitle">
-    <div class="container">
-      <div class="ss-section-head">
-        <div>
-          <span class="ss-eyebrow">Nổi bật</span>
-          <h2 class="ss-section-title" id="featuredTitle">Sự kiện đáng chú ý</h2>
-        </div>
-        <a class="ss-link-arrow" href="/events">Xem tất cả sự kiện <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  <section aria-label="Sự kiện sắp diễn ra">
+    <% if (posters.length === 0) { %>
+      <div class="container"><%- include('../partials/components/empty-state', { message: 'Chưa có sự kiện nào sắp diễn ra. Trong lúc chờ, xem lại các buổi đã qua nhé.', icon: 'bi-calendar-x', actionHref: '/videos', actionText: 'Vào thư viện video' }) %></div>
+    <% } else { %>
+      <div class="ss-wall">
+        <% posters.forEach(function (e, i) { %><%- include('../partials/components/poster', { event: e, tone: tones[i % tones.length], size: sizes[i] || '' }) %><% }) %>
       </div>
-      <% if (featured.length === 0) { %>
-        <%- include('../partials/components/empty-state', { message: 'Chưa có sự kiện nổi bật. Quay lại sau nhé.', icon: 'bi-stars' }) %>
-      <% } else { %>
-        <div class="row g-3 g-lg-4">
-          <% featured.forEach(function (e) { %>
-            <div class="col-12 col-md-6 col-lg-4"><%- include('../partials/components/event-card', { event: e }) %></div>
-          <% }) %>
-        </div>
-      <% } %>
-    </div>
+    <% } %>
   </section>
 
-  <section class="ss-section ss-section-alt" aria-labelledby="upcomingTitle">
+  <section class="ss-section" aria-labelledby="videoTitle">
     <div class="container">
-      <div class="ss-section-head">
-        <div>
-          <span class="ss-eyebrow">Lịch gần nhất</span>
-          <h2 class="ss-section-title" id="upcomingTitle">Sắp diễn ra</h2>
-        </div>
-        <a class="ss-link-arrow" href="/events?sort=upcoming">Xem lịch đầy đủ <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-      </div>
-      <% if (upcoming.length === 0) { %>
-        <%- include('../partials/components/empty-state', { message: 'Chưa có sự kiện nào sắp diễn ra.', icon: 'bi-calendar-x' }) %>
+      <h2 class="ss-home-title" id="videoTitle">Lỡ buổi nào, xem lại buổi đó</h2>
+      <% if (videos.length === 0) { %>
+        <%- include('../partials/components/empty-state', { message: 'Chưa có video xem lại nào.', icon: 'bi-camera-video' }) %>
       <% } else { %>
-        <div class="row g-3">
-          <% upcoming.forEach(function (e) { %>
-            <div class="col-12 col-sm-6 col-lg-3"><%- include('../partials/components/event-card', { event: e }) %></div>
-          <% }) %>
-        </div>
-      <% } %>
-    </div>
-  </section>
-
-  <section class="ss-section" aria-labelledby="categoryTitle">
-    <div class="container">
-      <div class="ss-section-head">
-        <div>
-          <span class="ss-eyebrow">Theo chủ đề</span>
-          <h2 class="ss-section-title" id="categoryTitle">Danh mục sự kiện</h2>
-        </div>
-      </div>
-      <% if (categories.length === 0) { %>
-        <%- include('../partials/components/empty-state', { message: 'Chưa có danh mục nào.', icon: 'bi-grid' }) %>
-      <% } else { %>
-        <ul class="ss-cat-grid list-unstyled mb-0">
-          <% categories.forEach(function (c, i) { %>
+        <ul class="ss-replays list-unstyled">
+          <% videos.forEach(function (v) { %>
             <li>
-              <a class="ss-cat-tile" href="/events?category=<%= c.slug %>">
-                <span class="ss-cat-icon" aria-hidden="true"><i class="bi <%= catIcons[i % catIcons.length] %>"></i></span>
-                <span class="ss-cat-name"><%= c.name %></span>
-                <span class="ss-cat-count"><%= c.event_count > 0 ? c.event_count + ' sự kiện' : 'Chưa có lịch' %></span>
+              <a href="/videos/<%= v.id %>">
+                <span class="ss-replay-art"><%- include('../partials/components/art', { name: posterArt(v.event_title || v.title) }) %></span>
+                <span class="ss-replay-title"><%= v.title.replace(/ ([–-]) /g, '\u00a0$1 ') %></span>
+                <span class="ss-replay-meta"><%= v.duration_seconds ? 'Dài ' + fmtDuration(v.duration_seconds) : 'Video xem lại' %>, <%= v.can_watch === false || v.can_watch === 0 ? (accessText[v.visibility] || 'chưa có quyền xem') : 'xem được ngay' %></span>
               </a>
             </li>
           <% }) %>
         </ul>
+        <a class="btn btn-outline-primary mt-4" href="/videos">Vào thư viện video</a>
       <% } %>
-
-      <% categoryRows.forEach(function (row) { %>
-        <div class="ss-cat-row">
-          <div class="ss-section-head">
-            <h3 class="h5 fw-bold mb-0"><%= row.name %></h3>
-            <a class="ss-link-arrow" href="/events?category=<%= row.slug %>">Xem thêm <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-          </div>
-          <div class="row g-3">
-            <% row.events.forEach(function (e) { %>
-              <div class="col-12 col-md-6 col-lg-4"><%- include('../partials/components/event-card', { event: e }) %></div>
-            <% }) %>
-          </div>
-        </div>
-      <% }) %>
     </div>
   </section>
 
-  <section class="ss-section ss-section-alt" aria-labelledby="videoTitle">
-    <div class="container">
-      <div class="ss-section-head">
-        <div>
-          <span class="ss-eyebrow">Xem lại</span>
-          <h2 class="ss-section-title" id="videoTitle">Video mới</h2>
-        </div>
-        <a class="ss-link-arrow" href="/videos">Vào thư viện video <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-      </div>
-      <% if (videos.length === 0) { %>
-        <%- include('../partials/components/empty-state', { message: 'Chưa có video xem lại nào.', icon: 'bi-camera-video' }) %>
-      <% } else { %>
-        <div class="row g-3">
-          <% videos.forEach(function (v) { %>
-            <div class="col-12 col-sm-6 col-lg-3"><%- include('../partials/components/video-card', { video: v }) %></div>
+  <% if (categories.length) { %>
+    <section class="ss-section ss-section-alt" aria-labelledby="categoryTitle">
+      <div class="container">
+        <h2 class="ss-home-title" id="categoryTitle">Tìm theo chủ đề</h2>
+        <ul class="ss-topics list-unstyled mb-0">
+          <% categories.forEach(function (c) { %>
+            <li><a href="/events?category=<%= c.slug %>"><span><%= c.name %></span><small><%= c.event_count > 0 ? c.event_count + ' sự kiện' : 'Chưa có lịch' %></small></a></li>
           <% }) %>
-        </div>
-      <% } %>
-    </div>
-  </section>
+        </ul>
+      </div>
+    </section>
+  <% } %>
 </main>
 <%- include('../partials/footer') %>
 <%- include('../partials/scripts') %>

@@ -20,6 +20,8 @@ const listRules = [
   query('sort').optional({ values: 'falsy' }).isIn(['upcoming', 'newest']).withMessage('Cách sắp xếp không hợp lệ'),
   query('time').optional({ values: 'falsy' }).isIn(['past']).withMessage('Bộ lọc thời gian không hợp lệ'),
   query('page').optional().isInt({ min: 1 }).withMessage('Trang không hợp lệ'),
+  query('view').optional({ values: 'falsy' }).isIn(['calendar', 'list']).withMessage('Kiểu xem không hợp lệ'),
+  query('week').optional({ values: 'falsy' }).isDate({ format: 'YYYY-MM-DD' }).withMessage('Tuần không hợp lệ'),
 ];
 
 // GET /api/search (AI01, P1.05). Dùng chung luật ngày/danh mục/giá với listRules.

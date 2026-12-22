@@ -4,22 +4,50 @@ const eventsService = require('./events.service');
 const eventsSearch = require('./events.search');
 const AppError = require('../../utils/AppError');
 const { getPaging } = require('../../utils/pagination');
+const { calendarRange, buildCalendar } = require('../../utils/calendar');
 
 function pickFilters(q) {
   const { category, from, to, mode, price, sort, time } = q;
   return { category, from, to, mode, price, sort, time };
 }
 
-/** GET /events — trang C02 */
+/** Mặc định là tờ lịch; link có sẵn bộ lọc (vd /events?category=…) mà không nói rõ kiểu xem thì mở danh sách. */
+function pickView(query, filters) {
+  if (query.view) return query.view === 'list' ? 'list' : 'calendar';
+  return Object.values(filters).some(Boolean) || query.page ? 'list' : 'calendar';
+}
+
+/** GET /events?view=calendar — C02 dạng tờ lịch ba tuần. */
+async function calendarPage(req, res, filters) {
+  const errors = req.validationErrors || {};
+  const range = calendarRange(errors.week ? null : req.query.week);
+  const [events, categories] = await Promise.all([
+    req.validationErrors ? [] : eventsService.listCalendar(filters, range.from, range.to),
+    eventsService.listCategories(),
+  ]);
+  const { category, mode, price } = filters;
+  res.render('pages/events/calendar', {
+    title: 'Lịch sự kiện',
+    ...buildCalendar(events, range),
+    range,
+    total: events.length,
+    categories,
+    filters: { category, mode, price },
+    errors,
+  });
+}
+
+/** GET /events — trang C02: tờ lịch hoặc danh sách */
 async function listPage(req, res) {
   const filters = pickFilters(req.query);
+  if (pickView(req.query, filters) === 'calendar') return calendarPage(req, res, filters);
   const paging = getPaging(req.query, 12);
   const [{ items, meta }, categories, favoriteIds] = await Promise.all([
     req.validationErrors ? { items: [], meta: null } : eventsService.listPublished(filters, paging),
     eventsService.listCategories(),
     eventsService.favoriteIds(req.session.user),
   ]);
-  res.render('pages/events/list', {
+  return res.render('pages/events/list', {
     favoriteIds,
     title: 'Sự kiện',
     events: items,

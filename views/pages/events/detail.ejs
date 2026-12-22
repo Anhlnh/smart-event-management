@@ -26,9 +26,11 @@
     <div class="container">
       <div class="row g-4 align-items-center">
         <div class="col-lg-6 order-lg-2" data-enter>
-          <div class="ss-event-cover">
-            <img src="<%= event.cover_url || '/img/event-placeholder.svg' %>" alt="<%= event.title %>" width="1024" height="576">
-          </div>
+          <% if (event.cover_url) { %>
+            <div class="ss-event-cover"><img src="<%= event.cover_url %>" alt="<%= event.title %>" width="1024" height="576"></div>
+          <% } else { %>
+            <div class="ss-event-cover ss-event-cover-art ss-tone-<%= posterTone(event.id) %>"><%- include('../../partials/components/art', { name: posterArt(event.title, event.category) }) %></div>
+          <% } %>
         </div>
         <div class="col-lg-6" data-enter>
           <nav aria-label="Đường dẫn" class="mb-2">
@@ -56,7 +58,7 @@
           </ul>
           <div class="d-flex flex-wrap gap-2 mt-3">
             <% if (canRegister) { %>
-              <a class="btn btn-primary btn-lg" href="/events/<%= event.slug %>/register"><i class="bi bi-ticket-perforated me-1" aria-hidden="true"></i>Đăng ký vé</a>
+              <a class="btn btn-primary btn-lg" href="/events/<%= event.slug %>/register">Đăng ký vé</a>
             <% } else if (event.finished || event.status === 'ended') { %>
               <span class="ss-badge ss-badge-lg">Sự kiện đã kết thúc</span>
             <% } else if (event.status === 'cancelled') { %>
@@ -66,7 +68,7 @@
             <% } else { %>
               <span class="ss-badge ss-badge-lg ss-badge-warning">Chưa mở bán hoặc đã hết vé</span>
             <% } %>
-            <a class="btn btn-outline-primary btn-lg" href="#ask"><i class="bi bi-stars me-1" aria-hidden="true"></i>Hỏi trợ lý</a>
+            <a class="btn btn-outline-primary btn-lg" href="#ask">Hỏi trợ lý</a>
           </div>
         </div>
       </div>
@@ -238,7 +240,7 @@
           </section>
 
           <section class="card ss-card p-3 ss-ask" id="ask" aria-labelledby="askTitle">
-            <h2 class="h6 fw-bold mb-1" id="askTitle"><i class="bi bi-stars me-1" aria-hidden="true"></i>Hỏi trợ lý về sự kiện</h2>
+            <h2 class="h6 fw-bold mb-1" id="askTitle">Hỏi trợ lý về sự kiện</h2>
             <p class="small text-secondary mb-2">Trợ lý trả lời dựa trên tài liệu ban tổ chức đã tải lên, kèm nguồn trích dẫn.</p>
             <form data-ask-form novalidate>
               <label class="visually-hidden" for="askQuestion">Câu hỏi của bạn</label>

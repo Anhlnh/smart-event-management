@@ -1,3 +1,4 @@
+const dayjs = require('dayjs');
 const eventsService = require('../events/events.service');
 const pagesService = require('./pages.service');
 
@@ -6,25 +7,18 @@ function health(req, res) {
   res.ok({ status: 'up' });
 }
 
-/** GET / — trang chủ C01 (F06): nổi bật, sắp diễn ra, theo danh mục, video mới. Chỉ sự kiện published. */
+/** GET / — trang chủ C01 (F06): tường áp phích (nổi bật + sắp diễn ra), chủ đề, video mới. Chỉ sự kiện published. */
 async function home(req, res) {
-  const [featured, categories, videos, favoriteIds] = await Promise.all([
-    eventsService.listFeatured(3),
+  const [featured, categories, videos] = await Promise.all([
+    eventsService.listFeatured(6),
     eventsService.listCategoryCounts(),
     pagesService.listLatestVideos(req.session.user, 4),
-    eventsService.favoriteIds(req.session.user),
   ]);
-  // Hai danh mục có nhiều sự kiện nhất được hiện thành hàng riêng.
-  const topCategories = categories
-    .filter((c) => c.event_count > 0)
-    .sort((a, b) => b.event_count - a.event_count)
-    .slice(0, 2);
-  const [upcoming, ...rows] = await Promise.all([
-    eventsService.listUpcoming(4, featured.map((e) => e.id)),
-    ...topCategories.map((c) => eventsService.listByCategory(c.id, 3)),
-  ]);
-  const categoryRows = topCategories.map((c, i) => ({ ...c, events: rows[i] }));
-  res.render('pages/home', { title: 'Trang chủ', featured, upcoming, categories, categoryRows, videos, favoriteIds });
+  // Ô lớn là sự kiện nổi bật nhất còn đăng ký được (chưa bắt đầu), 7 ô còn lại là các buổi gần nhất.
+  const lead = featured.find((e) => dayjs(e.start_at).isAfter(dayjs())) || featured[0];
+  const upcoming = await eventsService.listUpcoming(7, lead ? [lead.id] : []);
+  const posters = lead ? [lead, ...upcoming] : upcoming;
+  res.render('pages/home', { title: 'Trang chủ', posters, categories, videos });
 }
 
 /** GET /about — giới thiệu (C26). */

@@ -1,0 +1,123 @@
+<%# C02 dạng tờ lịch: ba tuần từ thứ Hai. Bấm một ngày thì chi tiết hiện ở khung bên cạnh (public/js/pages/events-list.js).
+    Dữ liệu: days, selected (utils/calendar.js), range, filters, categories. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<%
+  const weekLink = function (week) {
+    const params = new URLSearchParams({ view: 'calendar' });
+    if (week) params.set('week', week);
+    Object.entries(filters).forEach(function ([k, v]) { if (v) params.set(k, v); });
+    return '/events?' + params.toString();
+  };
+  const errorMessages = Object.values(errors);
+  const placeOf = function (e) { return e.mode === 'online' ? 'Trực tuyến' : (e.venue || 'Đang cập nhật địa điểm') + (e.mode === 'hybrid' ? ', có trực tuyến' : ''); };
+  const priceOf = function (e) { return e.price_from === null ? 'Chưa mở bán vé' : (Number(e.price_from) === 0 ? 'Miễn phí' : 'Từ ' + fmtMoney(e.price_from)); };
+%>
+<main id="main" class="container pb-5">
+  <div class="ss-page-head"><h1 class="mb-0"><%= range.is_current ? 'Ba tuần tới ở trường có gì' : 'Lịch ' + fmtDayMonth(range.from) + ' đến ' + fmtDayMonth(range.to) %></h1></div>
+  <%- include('_view-tabs', { view: 'calendar', filters }) %>
+
+  <div class="ss-cal-bar">
+    <form class="ss-cal-filters" method="get" action="/events" id="eventFilters">
+      <input type="hidden" name="view" value="calendar">
+      <input type="hidden" name="week" value="<%= range.from %>">
+      <select class="form-select" name="category" aria-label="Danh mục">
+        <option value="">Mọi chủ đề</option>
+        <% categories.forEach(function (c) { %>
+          <option value="<%= c.slug %>" <%= filters.category === c.slug ? 'selected' : '' %>><%= c.name %></option>
+        <% }) %>
+      </select>
+      <select class="form-select" name="mode" aria-label="Hình thức">
+        <option value="">Mọi hình thức</option>
+        <option value="offline" <%= filters.mode === 'offline' ? 'selected' : '' %>>Trực tiếp</option>
+        <option value="online" <%= filters.mode === 'online' ? 'selected' : '' %>>Trực tuyến</option>
+        <option value="hybrid" <%= filters.mode === 'hybrid' ? 'selected' : '' %>>Kết hợp</option>
+      </select>
+      <select class="form-select" name="price" aria-label="Giá vé">
+        <option value="">Mọi mức giá</option>
+        <option value="free" <%= filters.price === 'free' ? 'selected' : '' %>>Miễn phí</option>
+        <option value="paid" <%= filters.price === 'paid' ? 'selected' : '' %>>Có phí</option>
+      </select>
+      <noscript><button class="btn btn-primary" type="submit">Lọc</button></noscript>
+    </form>
+    <nav class="ss-cal-nav" aria-label="Chuyển tờ lịch">
+      <a class="btn btn-outline-secondary" href="<%= weekLink(range.prev) %>">Ba tuần trước</a>
+      <% if (!range.is_current) { %><a class="btn btn-outline-secondary" href="<%= weekLink('') %>">Hôm nay</a><% } %>
+      <a class="btn btn-outline-secondary" href="<%= weekLink(range.next) %>">Ba tuần sau</a>
+    </nav>
+  </div>
+
+  <% if (errorMessages.length) { %>
+    <div class="alert alert-danger" role="alert">Bộ lọc chưa hợp lệ: <%= errorMessages.join('; ') %>.</div>
+  <% } %>
+
+  <div class="ss-cal" data-calendar>
+    <div class="ss-cal-sheet">
+      <div class="ss-cal-week" aria-hidden="true">
+        <% [['Thứ Hai', 'T2'], ['Thứ Ba', 'T3'], ['Thứ Tư', 'T4'], ['Thứ Năm', 'T5'], ['Thứ Sáu', 'T6'], ['Thứ Bảy', 'T7'], ['Chủ nhật', 'CN']].forEach(function (w) { %>
+          <span><span class="d-none d-md-inline"><%= w[0] %></span><span class="d-md-none"><%= w[1] %></span></span>
+        <% }) %>
+      </div>
+      <div class="ss-cal-grid">
+        <% days.forEach(function (d) {
+          const day = Number(d.date.slice(8));
+          const num = day === 1 ? '1/' + Number(d.date.slice(5, 7)) : String(day);
+          const first = d.events[0];
+        %>
+          <% if (first) { %>
+            <button class="ss-cal-day ss-cal-has <%= d.events.every(function (e) { return e.mode === 'online'; }) ? 'ss-cal-online' : '' %> <%= d.is_past ? 'ss-cal-past' : '' %> <%= d.is_today ? 'ss-cal-today' : '' %>"
+                    type="button" data-cal-day="<%= d.date %>" aria-controls="day-<%= d.date %>" aria-pressed="<%= d.date === selected ? 'true' : 'false' %>"
+                    aria-label="<%= fmtWeekday(d.date) %> <%= fmtDayMonth(d.date) %>, <%= d.events.length %> sự kiện: <%= d.events.map(function (e) { return e.title; }).join('; ') %>">
+              <span class="ss-cal-num"><%= num %></span>
+              <span class="ss-cal-text">
+                <span class="ss-cal-title"><%= first.title %></span>
+                <span class="ss-cal-time"><%= d.events.length > 1 ? 'và ' + (d.events.length - 1) + ' buổi khác' : fmtTimeRange(first.start_at, first.end_at) %></span>
+              </span>
+            </button>
+          <% } else { %>
+            <div class="ss-cal-day <%= d.is_past ? 'ss-cal-past' : '' %> <%= d.is_today ? 'ss-cal-today' : '' %>">
+              <span class="ss-cal-num"><%= num %></span>
+              <% if (d.is_today) { %><span class="ss-cal-text"><span class="ss-cal-time">Hôm nay</span></span><% } %>
+            </div>
+          <% } %>
+        <% }) %>
+      </div>
+    </div>
+
+    <aside class="ss-cal-panel" aria-label="Sự kiện trong ngày đang chọn" aria-live="polite">
+      <% days.filter(function (d) { return d.events.length; }).forEach(function (d) { %>
+        <div class="ss-cal-detail" id="day-<%= d.date %>" data-cal-detail="<%= d.date %>" <%= d.date === selected ? '' : 'hidden' %>>
+          <% d.events.forEach(function (e, i) { %>
+            <article class="ss-cal-event">
+              <% if (i === 0) { %>
+                <% if (e.cover_url) { %>
+                  <img class="ss-cal-cover" src="<%= e.cover_url %>" alt="" loading="lazy" width="640" height="360">
+                <% } else { %>
+                  <div class="ss-cal-art"><%- include('../../partials/components/art', { name: posterArt(e.title, e.category) }) %></div>
+                <% } %>
+              <% } %>
+              <h2 class="ss-cal-event-title"><a href="/events/<%= e.slug %>"><%= e.title %></a></h2>
+              <% if (e.summary && d.events.length < 3) { %><p class="text-secondary mb-0"><%= e.summary %></p><% } %>
+              <p class="fw-semibold mb-0"><%= fmtWeekday(e.start_at) %> <%= fmtDayMonth(e.start_at) %>, <%= fmtTimeRange(e.start_at, e.end_at) %><br><%= placeOf(e) %></p>
+              <div class="ss-cal-act">
+                <a class="btn <%= e.finished ? 'btn-outline-primary' : 'btn-primary' %>" href="/events/<%= e.slug %>"><%= e.finished ? 'Xem lại sự kiện' : 'Xem và giữ vé' %></a>
+                <span><% if (e.finished) { %>Đã diễn ra<% } else { %><%= priceOf(e) %><% if (e.remaining !== null) { %>, <%= e.remaining > 0 ? 'còn ' + e.remaining + ' vé' : 'đã hết vé' %><% } %><% } %></span>
+              </div>
+            </article>
+          <% }) %>
+        </div>
+      <% }) %>
+      <% if (!selected) { %>
+        <div class="ss-cal-detail">
+          <h2 class="ss-cal-event-title mb-0">Ba tuần này chưa có sự kiện nào khớp</h2>
+          <p class="text-secondary mb-0">Thử bỏ bớt bộ lọc hoặc xem ba tuần sau.</p>
+          <div><a class="btn btn-primary" href="/events?view=list">Xem tất cả sự kiện</a></div>
+        </div>
+      <% } %>
+    </aside>
+  </div>
+
+  <p class="ss-cal-legend"><span class="ss-cal-key">Tại trường</span><span class="ss-cal-key ss-cal-key-online">Trực tuyến</span><span class="ss-cal-key ss-cal-key-past">Đã diễn ra</span></p>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/events-list.js'] }) %>

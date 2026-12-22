@@ -17,6 +17,22 @@ const CARD_COLUMNS = `
   c.name AS category, v.name AS venue, o.name AS organizer_name,
   (SELECT MIN(tt.price) FROM ticket_types tt WHERE tt.event_id = e.id) AS price_from`;
 
+/** Thêm điều kiện danh mục, hình thức, giá vào where/params (dùng chung cho danh sách và tờ lịch). */
+function addCardFilters(filters, where, params) {
+  if (filters.category) {
+    where.push('c.slug = ?');
+    params.push(filters.category);
+  }
+  if (filters.mode) {
+    where.push('e.mode = ?');
+    params.push(filters.mode);
+  }
+  if (filters.price === 'free')
+    where.push('NOT EXISTS (SELECT 1 FROM ticket_types t WHERE t.event_id = e.id AND t.price > 0)');
+  if (filters.price === 'paid')
+    where.push('EXISTS (SELECT 1 FROM ticket_types t WHERE t.event_id = e.id AND t.price > 0)');
+}
+
 /**
  * Danh sách sự kiện đã công bố (F07). filters: { category, from, to, mode, price: 'free'|'paid', sort, time }.
  * time = 'past' → sự kiện đã kết thúc (published hoặc ended), mặc định xếp gần nhất trước. Bỏ trống → như cũ.
@@ -27,10 +43,7 @@ async function listPublished(filters, paging) {
   const where = past ? ["e.status IN ('published', 'ended')", 'e.end_at < NOW()'] : ["e.status = 'published'"];
   const params = [];
 
-  if (filters.category) {
-    where.push('c.slug = ?');
-    params.push(filters.category);
-  }
+  addCardFilters(filters, where, params);
   if (filters.from) {
     where.push('e.start_at >= ?');
     params.push(`${filters.from} 00:00:00`);
@@ -39,14 +52,6 @@ async function listPublished(filters, paging) {
     where.push('e.start_at <= ?');
     params.push(`${filters.to} 23:59:59`);
   }
-  if (filters.mode) {
-    where.push('e.mode = ?');
-    params.push(filters.mode);
-  }
-  if (filters.price === 'free')
-    where.push('NOT EXISTS (SELECT 1 FROM ticket_types t WHERE t.event_id = e.id AND t.price > 0)');
-  if (filters.price === 'paid')
-    where.push('EXISTS (SELECT 1 FROM ticket_types t WHERE t.event_id = e.id AND t.price > 0)');
 
   const from = `
     FROM events e
@@ -87,6 +92,26 @@ const CARD_FROM = `
   JOIN categories c ON c.id = e.category_id
   JOIN organizer_profiles o ON o.id = e.organizer_id
   LEFT JOIN venues v ON v.id = e.venue_id`;
+
+/**
+ * Sự kiện công khai bắt đầu trong khoảng ngày (tờ lịch C02), cả buổi đã qua. filters: { category, mode, price }.
+ * Trả EventCard kèm summary, finished, remaining (tổng vé còn lại; null nếu chưa mở bán).
+ */
+async function listCalendar(filters, from, to) {
+  const where = ["e.status IN ('published', 'ended')", 'e.start_at >= ?', 'e.start_at <= ?'];
+  const params = [`${from} 00:00:00`, `${to} 23:59:59`];
+  addCardFilters(filters, where, params);
+  // where[] chỉ gồm các mảnh do chính code viết; mọi giá trị người dùng đi qua `?`.
+  const sql = `SELECT ${CARD_COLUMNS}, e.summary, e.end_at < NOW() AS finished,
+      (SELECT SUM(tt.quantity - tt.sold) FROM ticket_types tt WHERE tt.event_id = e.id) AS remaining
+    ${CARD_FROM} WHERE ${where.join(' AND ')} ORDER BY e.start_at ASC, e.id LIMIT 200`;
+  const rows = await db.query(sql, params);
+  return rows.map((r) => ({
+    ...r,
+    finished: Boolean(r.finished),
+    remaining: r.remaining === null ? null : Number(r.remaining),
+  }));
+}
 
 /** Sự kiện sắp diễn ra (chưa bắt đầu), bỏ các id đã hiện ở phần nổi bật. Trang chủ F06. */
 async function listUpcoming(limit = 8, excludeIds = []) {
@@ -342,6 +367,7 @@ async function listCategories() {
 
 module.exports = {
   listPublished,
+  listCalendar,
   listFeatured,
   listUpcoming,
   listCategoryCounts,

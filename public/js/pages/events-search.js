@@ -61,6 +61,15 @@
     return el;
   }
 
+  /** Chưa có ảnh bìa: thay ảnh mẫu bằng hình minh hoạ theo nội dung (public/js/poster-art.js). */
+  function useArt(node, img, tone, title, category) {
+    const art = document.createElement('span');
+    art.className = 'ss-card-art';
+    art.append(window.ssPosterArt.element(title, category));
+    img.replaceWith(art);
+    node.querySelector('[data-f="media"]').classList.add(`ss-tone-${tone}`);
+  }
+
   function setMatch(node, score, maxScore) {
     const ratio = maxScore > 0 ? Math.max(0, Math.min(1, score / maxScore)) : 0;
     const pct = Math.round(ratio * 100);
@@ -73,6 +82,7 @@
     const node = tpl.event.content.cloneNode(true);
     const img = node.querySelector('[data-f="cover"]');
     if (e.cover_url) img.src = e.cover_url;
+    else useArt(node, img, window.ssPosterArt.posterTone(e.id), e.title, e.category);
     img.alt = e.title;
     const p = parts(e.start_at);
     fill(node, 'day', p ? p.d : '');
@@ -88,7 +98,11 @@
     const price = fill(
       node,
       'price',
-      e.price_from === null || e.price_from === undefined ? 'Chưa mở bán' : free ? 'Miễn phí' : `Từ ${fmtMoney(e.price_from)}`,
+      e.price_from === null || e.price_from === undefined
+        ? 'Chưa mở bán'
+        : free
+          ? 'Miễn phí'
+          : `Từ ${fmtMoney(e.price_from)}`,
     );
     if (free) price.classList.add('ss-price-free');
     setMatch(node, e.score, maxScore);
@@ -99,6 +113,7 @@
     const node = tpl.video.content.cloneNode(true);
     const img = node.querySelector('[data-f="thumb"]');
     if (v.thumbnail_url) img.src = v.thumbnail_url;
+    else useArt(node, img, 3, v.event_title || v.title);
     img.alt = v.title;
     const locked = !v.can_watch;
     node.querySelector('[data-f="playIcon"]').className = `bi ${locked ? 'bi-lock-fill' : 'bi-play-fill'}`;

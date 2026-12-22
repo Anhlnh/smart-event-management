@@ -1,11 +1,13 @@
 <%# Trang mẫu C02 — viết các trang khác theo khuôn này. %>
 <%- include('../../partials/head', { title }) %>
 <%- include('../../partials/header') %>
-<main id="main" class="container py-4">
-  <h1 class="h4 mb-3">Sự kiện</h1>
+<main id="main" class="container pb-5">
+  <div class="ss-page-head"><h1 class="mb-0">Tất cả sự kiện</h1></div>
+  <%- include('_view-tabs', { view: 'list', filters }) %>
 
   <%# Bộ lọc F07: mọi giá trị nằm trên URL (GET), phân trang giữ nguyên bộ lọc. %>
   <form class="row g-2 mb-3" method="get" action="/events" id="eventFilters" novalidate>
+    <input type="hidden" name="view" value="list">
     <div class="col-6 col-md-3">
       <label class="form-label small" for="fCategory">Danh mục</label>
       <select class="form-select <%= errors.category ? 'is-invalid' : '' %>" id="fCategory" name="category">
@@ -57,8 +59,8 @@
       <% if (errors.to) { %><div class="invalid-feedback"><%= errors.to %></div><% } %>
     </div>
     <div class="col-12 col-md-3 d-flex gap-2 align-self-start ss-filter-actions">
-      <button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-funnel"></i> Lọc</button>
-      <a class="btn btn-outline-primary" href="/events">Xoá lọc</a>
+      <button class="btn btn-primary flex-fill" type="submit">Lọc</button>
+      <a class="btn btn-outline-primary" href="/events?view=list">Xoá lọc</a>
     </div>
   </form>
 
@@ -72,14 +74,14 @@
   <% } %>
 
   <% if (events.length === 0) { %>
-    <%- include('../../partials/components/empty-state', { message: 'Không có sự kiện phù hợp với bộ lọc.', actionHref: '/events', actionText: 'Xoá bộ lọc' }) %>
+    <%- include('../../partials/components/empty-state', { message: 'Không có sự kiện phù hợp với bộ lọc.', actionHref: '/events?view=list', actionText: 'Xoá bộ lọc' }) %>
   <% } else { %>
     <div class="row g-3">
       <% events.forEach(function (e) { %>
         <div class="col-12 col-sm-6 col-lg-4"><%- include('../../partials/components/event-card', { event: e }) %></div>
       <% }) %>
     </div>
-    <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+    <%- include('../../partials/components/pagination', { meta, query: Object.assign({ view: 'list' }, filters) }) %>
   <% } %>
 </main>
 <%- include('../../partials/footer') %>

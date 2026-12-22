@@ -77,7 +77,7 @@
       <span class="ss-state-icon" aria-hidden="true"><i class="bi bi-chat-square-text"></i></span>
       <p class="fw-semibold mb-1 ss-text-primary">Chưa thấy kết quả phù hợp</p>
       <p class="mb-0 text-secondary">Thử mô tả khác, bỏ bớt bộ lọc, hoặc hỏi trợ lý để được gợi ý.</p>
-      <button class="btn btn-primary mt-3" type="button" data-chat-open><i class="bi bi-stars me-1" aria-hidden="true"></i>Hỏi trợ lý</button>
+      <button class="btn btn-primary mt-3" type="button" data-chat-open>Hỏi trợ lý</button>
     </div>
     <div class="row g-3" data-list="event" hidden></div>
     <div class="row g-3" data-list="video" hidden></div>
@@ -86,12 +86,12 @@
   <template data-tpl="event">
     <div class="col-12 col-sm-6 col-lg-4">
       <article class="card ss-card ss-event-card h-100">
-        <div class="ss-card-media">
+        <div class="ss-card-media" data-f="media">
           <img src="/img/event-placeholder.svg" alt="" loading="lazy" width="640" height="360" data-f="cover">
           <span class="ss-date-chip" aria-hidden="true"><span class="ss-date-chip-day" data-f="day"></span><span class="ss-date-chip-month" data-f="month"></span></span>
         </div>
         <div class="card-body d-flex flex-column gap-2">
-          <span class="ss-badge" data-f="category"></span>
+          <span class="ss-card-cat" data-f="category"></span>
           <h3 class="ss-card-title mb-0"><a class="stretched-link text-reset text-decoration-none" href="#" data-f="link"></a></h3>
           <div class="ss-card-meta"><i class="bi bi-calendar-event" aria-hidden="true"></i><span data-f="start"></span></div>
           <div class="ss-card-meta"><i class="bi bi-geo-alt" aria-hidden="true"></i><span data-f="venue"></span></div>
@@ -108,7 +108,7 @@
   <template data-tpl="video">
     <div class="col-12 col-sm-6 col-lg-4">
       <article class="card ss-card ss-video-card h-100">
-        <div class="ss-card-media">
+        <div class="ss-card-media" data-f="media">
           <img src="/img/video-placeholder.svg" alt="" loading="lazy" width="640" height="360" data-f="thumb">
           <span class="ss-play" aria-hidden="true"><i class="bi bi-play-fill" data-f="playIcon"></i></span>
           <span class="ss-card-overlay" data-f="duration"></span>

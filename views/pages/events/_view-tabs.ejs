@@ -1,0 +1,12 @@
+<%# Chuyển giữa tờ lịch và danh sách ở trang /events, giữ danh mục, hình thức, giá đang lọc. %>
+<%
+  const tabLink = function (v) {
+    const params = new URLSearchParams({ view: v });
+    ['category', 'mode', 'price'].forEach(function (k) { if (filters[k]) params.set(k, filters[k]); });
+    return '/events?' + params.toString();
+  };
+%>
+<nav class="ss-tabs mb-4" aria-label="Kiểu xem">
+  <a class="ss-tab <%= view === 'calendar' ? 'active' : '' %>" href="<%= tabLink('calendar') %>" <% if (view === 'calendar') { %>aria-current="page"<% } %>>Tờ lịch</a>
+  <a class="ss-tab <%= view === 'list' ? 'active' : '' %>" href="<%= tabLink('list') %>" <% if (view === 'list') { %>aria-current="page"<% } %>>Danh sách</a>
+</nav>
