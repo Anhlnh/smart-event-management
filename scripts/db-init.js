@@ -2,7 +2,9 @@
 // Khởi tạo database lần đầu khi deploy (P6.10): npm run db:init
 // Database còn trống → chạy schema.sql, procedures.sql, seed.sql. Đã có bảng events → bỏ qua (không xoá dữ liệu thật).
 // Muốn nạp lại từ đầu trên server: đặt biến DB_RESET=true cho MỘT lần deploy rồi xoá biến đó đi.
+// Database đã có dữ liệu → chỉ chạy các file trong database/migrations (viết để chạy lại nhiều lần không lỗi).
 const { execFileSync } = require('child_process');
+const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
 const env = require('../src/config/env');
@@ -28,15 +30,29 @@ async function hasTables() {
   }
 }
 
+const runSql = (file) =>
+  execFileSync(process.execPath, [path.join(__dirname, 'db-run.js'), file], { stdio: 'inherit' });
+
+function runMigrations() {
+  const dir = path.join(__dirname, '..', 'database', 'migrations');
+  const files = fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir)
+        .filter((f) => f.endsWith('.sql'))
+        .sort()
+    : [];
+  for (const f of files) runSql(path.join('database', 'migrations', f));
+  if (files.length) console.info(`[db:init] Đã chạy ${files.length} migration.`);
+}
+
 async function main() {
   const reset = process.env.DB_RESET === 'true';
   if (!reset && (await hasTables())) {
-    console.info('[db:init] Database đã có dữ liệu, bỏ qua (đặt DB_RESET=true nếu muốn nạp lại).');
+    console.info('[db:init] Database đã có dữ liệu, không nạp lại (đặt DB_RESET=true nếu muốn nạp lại).');
+    runMigrations();
     return;
   }
-  for (const file of ['database/schema.sql', 'database/procedures.sql', 'database/seed.sql']) {
-    execFileSync(process.execPath, [path.join(__dirname, 'db-run.js'), file], { stdio: 'inherit' });
-  }
+  for (const file of ['database/schema.sql', 'database/procedures.sql', 'database/seed.sql']) runSql(file);
   console.info('[db:init] Đã tạo bảng, procedure và dữ liệu demo.');
 }
 

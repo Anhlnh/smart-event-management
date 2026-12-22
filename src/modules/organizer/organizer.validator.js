@@ -218,7 +218,28 @@ const posterChooseRules = [
     .withMessage('Ảnh không hợp lệ'),
 ];
 
+// Album ảnh (O15). Nhập từ liên kết: 1–20 URL https mỗi lần; host được kiểm tra lại ở service.
+const photoImportRules = [
+  ...idParam,
+  body('urls').isArray({ min: 1, max: 20 }).withMessage('Gửi 1–20 liên kết ảnh mỗi lần'),
+  body('urls.*')
+    .isString()
+    .trim()
+    .isLength({ min: 10, max: 2000 })
+    .withMessage('Liên kết ảnh không hợp lệ')
+    .bail()
+    .isURL({ protocols: ['https'], require_protocol: true })
+    .withMessage('Liên kết ảnh phải bắt đầu bằng https://'),
+  body('set_cover').optional().isBoolean().withMessage('set_cover phải là true/false').toBoolean(),
+];
+const photoUploadRules = [
+  ...idParam,
+  body('caption').optional({ values: 'falsy' }).trim().isLength({ max: 200 }).withMessage('Chú thích tối đa 200 ký tự'),
+];
+
 module.exports = {
+  photoImportRules,
+  photoUploadRules,
   posterRules,
   posterChooseRules,
   qaSessionRules,

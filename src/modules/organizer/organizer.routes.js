@@ -18,6 +18,8 @@ const {
   qaQuestionRules,
   posterRules,
   posterChooseRules,
+  photoImportRules,
+  photoUploadRules,
 } = require('./organizer.validator');
 const { imageUpload, documentUpload } = require('../../services/upload');
 const validate = require('../../middlewares/validate');
@@ -45,6 +47,8 @@ router.get('/organizer/events/:id/feedback', organizerOnly, idParam, validate, c
 router.get('/organizer/events/:id/announcements', organizerOnly, idParam, validate, controller.announcementsPage);
 router.get('/organizer/events/:id/qa', organizerOnly, idParam, validate, controller.qaListPage); // P5.10
 router.get('/organizer/qa/:id', organizerOnly, idParam, validate, controller.qaMcPage); // O10
+router.get('/organizer/events/:id/photos', organizerOnly, idParam, validate, controller.photosPage); // O15
+router.get('/organizer/photos/import', organizerOnly, controller.photoImportPage);
 
 // API
 router.post(
@@ -66,6 +70,24 @@ router.post(
   controller.uploadDocumentApi,
 );
 router.delete('/api/organizer/documents/:id', organizerOnly, idParam, validate, controller.deleteDocumentApi);
+// O15 album ảnh: tải từ máy (multer chạy trước để đọc caption trong form), nhập từ liên kết, xoá, đặt làm ảnh bìa
+router.post(
+  '/api/organizer/events/:id/photos',
+  organizerOnly,
+  imageUpload('file'),
+  photoUploadRules,
+  validate,
+  controller.uploadPhotoApi,
+);
+router.post(
+  '/api/organizer/events/:id/photos/import',
+  organizerOnly,
+  photoImportRules,
+  validate,
+  controller.importPhotosApi,
+);
+router.delete('/api/organizer/photos/:id', organizerOnly, idParam, validate, controller.deletePhotoApi);
+router.post('/api/organizer/photos/:id/cover', organizerOnly, idParam, validate, controller.setCoverPhotoApi);
 router.post('/api/organizer/events/:id/videos', organizerOnly, createVideoRules, validate, controller.createVideoApi);
 router.put('/api/organizer/videos/:id', organizerOnly, updateVideoRules, validate, controller.updateVideoApi);
 router.post('/api/organizer/checkin', organizerOnly, checkinRules, validate, controller.checkinApi);

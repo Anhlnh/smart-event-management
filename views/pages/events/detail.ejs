@@ -1,5 +1,5 @@
 <%# C04 — Chi tiết sự kiện (F09, P3.04). Dữ liệu từ events.service.getDetail: event, sessions, speakers, ticketTypes,
-    videos, canRegister. Ô "Hỏi trợ lý" (AI03) do public/js/pages/events-detail.js gọi POST /api/events/:id/ask. %>
+    videos, photos, canRegister. Ô "Hỏi trợ lý" (AI03) do public/js/pages/events-detail.js gọi POST /api/events/:id/ask. %>
 <%- include('../../partials/head', { title }) %>
 <%- include('../../partials/header') %>
 <%
@@ -148,6 +148,44 @@
               <% }) %>
             </div>
           </section>
+        <% } %>
+
+        <% if (photos.length) { %>
+          <section class="ss-detail-block" aria-labelledby="photoTitle">
+            <h2 class="ss-section-title" id="photoTitle">Ảnh kỷ niệm <span class="text-secondary fw-normal fs-6">(<%= photos.length %>)</span></h2>
+            <div class="ss-photo-grid">
+              <% photos.forEach(function (p, i) { %>
+                <button class="ss-photo-thumb" type="button" data-bs-toggle="modal" data-bs-target="#photoModal" data-photo-index="<%= i %>"
+                        aria-label="Xem ảnh <%= i + 1 %>/<%= photos.length %>">
+                  <img src="<%= p.url %>" alt="<%= p.caption || 'Ảnh ' + (i + 1) + ' của ' + event.title %>" loading="lazy">
+                </button>
+              <% }) %>
+            </div>
+          </section>
+          <div class="modal fade" id="photoModal" tabindex="-1" aria-label="Ảnh kỷ niệm" aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+              <div class="modal-content ss-photo-modal">
+                <button class="btn-close btn-close-white ss-photo-close" type="button" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                <div id="photoCarousel" class="carousel slide">
+                  <div class="carousel-inner">
+                    <% photos.forEach(function (p, i) { %>
+                      <div class="carousel-item <%= i === 0 ? 'active' : '' %>">
+                        <img class="d-block mx-auto" src="<%= p.url %>" alt="<%= p.caption || 'Ảnh ' + (i + 1) + ' của ' + event.title %>" loading="lazy">
+                      </div>
+                    <% }) %>
+                  </div>
+                  <% if (photos.length > 1) { %>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#photoCarousel" data-bs-slide="prev" aria-label="Ảnh trước">
+                      <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#photoCarousel" data-bs-slide="next" aria-label="Ảnh sau">
+                      <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                    </button>
+                  <% } %>
+                </div>
+              </div>
+            </div>
+          </div>
         <% } %>
 
         <section class="ss-detail-block" aria-labelledby="placeTitle">

@@ -6,8 +6,8 @@ const AppError = require('../../utils/AppError');
 const { getPaging } = require('../../utils/pagination');
 
 function pickFilters(q) {
-  const { category, from, to, mode, price, sort } = q;
-  return { category, from, to, mode, price, sort };
+  const { category, from, to, mode, price, sort, time } = q;
+  return { category, from, to, mode, price, sort, time };
 }
 
 /** GET /events — trang C02 */

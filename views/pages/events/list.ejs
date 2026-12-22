@@ -35,8 +35,15 @@
     <div class="col-6 col-md-3">
       <label class="form-label small" for="fSort">Sắp xếp</label>
       <select class="form-select <%= errors.sort ? 'is-invalid' : '' %>" id="fSort" name="sort">
-        <option value="upcoming" <%= filters.sort !== 'newest' ? 'selected' : '' %>>Sắp diễn ra</option>
+        <option value="upcoming" <%= filters.sort !== 'newest' ? 'selected' : '' %>><%= filters.time === 'past' ? 'Gần đây nhất' : 'Sắp diễn ra' %></option>
         <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Mới đăng</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-3">
+      <label class="form-label small" for="fTime">Thời gian</label>
+      <select class="form-select <%= errors.time ? 'is-invalid' : '' %>" id="fTime" name="time">
+        <option value="">Sắp diễn ra</option>
+        <option value="past" <%= filters.time === 'past' ? 'selected' : '' %>>Đã diễn ra</option>
       </select>
     </div>
     <div class="col-6 col-md-3">
@@ -49,7 +56,7 @@
       <input class="form-control <%= errors.to ? 'is-invalid' : '' %>" type="date" id="fTo" name="to" value="<%= filters.to || '' %>" min="<%= filters.from || '' %>">
       <% if (errors.to) { %><div class="invalid-feedback"><%= errors.to %></div><% } %>
     </div>
-    <div class="col-12 col-md-6 d-flex gap-2 align-self-start ss-filter-actions">
+    <div class="col-12 col-md-3 d-flex gap-2 align-self-start ss-filter-actions">
       <button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-funnel"></i> Lọc</button>
       <a class="btn btn-outline-primary" href="/events">Xoá lọc</a>
     </div>

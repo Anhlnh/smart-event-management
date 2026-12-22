@@ -107,6 +107,7 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 | `npm run test:upload`, `test:sockets`   | Kiểm thử upload/chữ ký Cloudinary, Socket.IO + thông báo + job                             |
 | `npm run test:tickets`, `test:account`  | Kiểm thử vé, email QR + .ics, huỷ vé; hồ sơ, làm BTC, phản hồi, thông báo                  |
 | `npm run test:ai`                       | Kiểm thử agent AI02, trợ lý tài liệu AI03, poster AI04 (Gemini và ai-service giả)          |
+| `npm run test:photos`                   | Kiểm thử album ảnh kỷ niệm (O15), nhập ảnh từ link, bộ lọc "Đã diễn ra"                    |
 | `npm run test:security`                 | Rà bảo mật: ma trận quyền mọi route, CSRF, IDOR, rate limit, XSS (docs/SECURITY_REVIEW.md) |
 | `npm run ai:check`                      | Kiểm tra khoá Gemini, tên model và ai-service trên máy thật                                |
 | `npm test`                              | Chạy tất cả kiểm thử (cần MySQL đã nạp schema, procedure, seed)                            |

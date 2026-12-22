@@ -25,11 +25,12 @@
     "test:auth": "node database/tests/auth-flow.js",
     "test:upload": "node database/tests/upload.js",
     "test:sockets": "node database/tests/sockets.js",
-    "test": "npm run test:race && npm run test:auth && npm run test:upload && npm run test:sockets && npm run test:rag && npm run test:tickets && npm run test:account && npm run test:ai && npm run test:security",
+    "test": "npm run test:race && npm run test:auth && npm run test:upload && npm run test:sockets && npm run test:rag && npm run test:tickets && npm run test:account && npm run test:ai && npm run test:photos && npm run test:security",
     "test:tickets": "node database/tests/tickets-flow.js",
     "test:account": "node database/tests/account-flow.js",
     "test:ai": "node database/tests/ai-flow.js",
-    "test:security": "node database/tests/security.js"
+    "test:security": "node database/tests/security.js",
+    "test:photos": "node database/tests/photos-flow.js"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

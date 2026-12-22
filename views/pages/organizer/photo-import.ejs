@@ -1,0 +1,28 @@
+<%# Nhập ảnh hàng loạt cho nhiều sự kiện của ban tổ chức (O15). Dữ liệu JSON dán vào ô, hoặc truyền sẵn trong phần #… của
+    đường dẫn (không gửi lên server cho tới khi bấm Nhập). Mỗi mục: { "event_id": 31, "urls": ["https://…"], "set_cover": true }.
+    Trang gọi POST /api/organizer/events/:id/photos/import lần lượt, tối đa 20 liên kết mỗi lần. %>
+<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/header') %>
+<main id="main" class="container pb-5">
+  <div class="ss-shell">
+    <%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %>
+    <div class="ss-shell-main" id="photoImportPage">
+      <div class="ss-page-head">
+        <span class="ss-eyebrow"><a class="text-reset" href="/organizer/events">Sự kiện của tôi</a></span>
+        <h1>Nhập ảnh hàng loạt</h1>
+        <p class="text-secondary mb-0">Thêm ảnh kỷ niệm cho nhiều sự kiện cùng lúc từ liên kết ảnh (Facebook, Instagram, Google Photos, Cloudinary). Ảnh trùng sẽ được bỏ qua.</p>
+      </div>
+
+      <form class="ss-panel mb-3" id="bulkForm" novalidate>
+        <label class="form-label" for="bulkData">Dữ liệu (JSON)</label>
+        <textarea class="form-control font-monospace small mb-2" id="bulkData" rows="8" placeholder='[{"event_id": 31, "urls": ["https://…"], "set_cover": true}]'></textarea>
+        <p class="small text-secondary" id="bulkSummary">Chưa có dữ liệu.</p>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Nhập ảnh</button>
+      </form>
+
+      <ul class="list-unstyled mb-0" id="bulkLog" aria-live="polite"></ul>
+    </div>
+  </div>
+</main>
+<%- include('../../partials/footer') %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-photo-import.js'] }) %>

@@ -1,5 +1,6 @@
 // Controller khu ban tổ chức: organizer_id luôn lấy từ session.
 const organizerService = require('./organizer.service');
+const photosService = require('./organizer.photos');
 const dayjs = require('dayjs');
 const { getPaging } = require('../../utils/pagination');
 
@@ -150,6 +151,24 @@ const uploadDocumentApi = async (req, res) =>
   res.created(await organizerService.uploadDocument(orgId(req), req.session.user.id, req.params.id, req.file));
 const deleteDocumentApi = async (req, res) => res.ok(await organizerService.deleteDocument(orgId(req), req.params.id));
 
+/** GET /organizer/events/:id/photos — O15 album ảnh kỷ niệm */
+async function photosPage(req, res) {
+  const data = await photosService.listForOrganizer(orgId(req), req.params.id);
+  res.render('pages/organizer/photos', { title: `Ảnh: ${data.event.title}`, ...data });
+}
+/** GET /organizer/photos/import — nhập ảnh hàng loạt từ liên kết cho nhiều sự kiện (dữ liệu dán vào ô hoặc trong #hash) */
+const photoImportPage = (req, res) => res.render('pages/organizer/photo-import', { title: 'Nhập ảnh hàng loạt' });
+const uploadPhotoApi = async (req, res) =>
+  res.created(await photosService.uploadPhoto(orgId(req), req.session.user.id, req.params.id, req.file, req.body));
+const importPhotosApi = async (req, res) =>
+  res.ok(
+    await photosService.importFromUrls(orgId(req), req.session.user.id, req.params.id, req.body.urls, {
+      setCover: req.body.set_cover === true,
+    }),
+  );
+const deletePhotoApi = async (req, res) => res.ok(await photosService.deletePhoto(orgId(req), req.params.id));
+const setCoverPhotoApi = async (req, res) => res.ok(await photosService.setCover(orgId(req), req.params.id));
+
 /** GET /organizer/stats?event_id= — O11 (P5.11) */
 async function statsPage(req, res) {
   const eventId = Number.parseInt(req.query.event_id, 10) > 0 ? Number.parseInt(req.query.event_id, 10) : null;
@@ -282,6 +301,12 @@ module.exports = {
   feedbackPage,
   feedbackApi,
   statsPage,
+  photosPage,
+  photoImportPage,
+  uploadPhotoApi,
+  importPhotosApi,
+  deletePhotoApi,
+  setCoverPhotoApi,
   documentsPage,
   listDocumentsApi,
   uploadDocumentApi,
