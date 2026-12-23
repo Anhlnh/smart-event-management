@@ -23,11 +23,32 @@ Cần: Node.js ≥ 22, MySQL 8 (cài máy hoặc dùng chung Aiven), Git.
 ```bash
 git clone https://github.com/Anhlnh/smart-event-management.git && cd smart-event-management
 npm install
-cp .env.example .env            # Windows: copy .env.example .env  — rồi điền DB_*, SESSION_SECRET
-# Tạo database rỗng tên sems (MySQL Workbench hoặc: CREATE DATABASE sems CHARACTER SET utf8mb4;)
-npm run db:schema               # tạo 33 bảng
+```
+
+Nếu chưa có `.env`, chạy `cp .env.example .env` (Windows dùng `copy .env.example .env`).
+Điền `SESSION_SECRET` và các biến `DB_*`, sau đó chọn **một** trong hai cách sau.
+
+### A. Kiểm tra Aiven dùng chung (P6.02)
+
+1. Nhận riêng `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` của nhóm. Đặt `DB_SSL=true`.
+2. Chạy `npm run db:check` từ thư mục gốc. Lệnh kiểm tra phiên MySQL có dùng TLS, múi giờ `+07:00`, bảng mã
+   `utf8mb4`, tên bảng và thủ tục, rồi đọc thử danh sách sự kiện qua service của SEMS. Lệnh không ghi dữ liệu,
+   gọi thủ tục hay chạy tác vụ nền. Kiểm tra TLS ở đây chỉ xác nhận đường truyền được mã hóa.
+3. Khi cả bốn bước đạt, gửi kết quả cho nhóm để xác nhận máy đã kết nối được. Nếu lỗi, gửi tên bước hoặc mã lỗi,
+   giữ kín `.env`. Thiếu tên bảng hoặc thủ tục có thể do chọn sai DB hoặc thiếu quyền xem. Nhờ người quản lý DB kiểm tra.
+
+**Dừng tại đây nếu chỉ cần kiểm tra kết nối.** Tránh chạy các lệnh khởi tạo, nạp dữ liệu hoặc `npm test` trên Aiven chung.
+`npm run dev` khởi động cả tác vụ hủy đơn quá hạn và nhắc lịch. Dùng DB riêng khi phát triển và kiểm thử có ghi dữ liệu.
+
+### B. Khởi tạo MySQL riêng trên máy
+
+Kiểm tra `DB_HOST=localhost`, `DB_SSL=false` và `DB_NAME` trỏ tới DB thử riêng có thể xóa dữ liệu.
+Tạo DB rỗng bằng MySQL Workbench với `CREATE DATABASE sems CHARACTER SET utf8mb4;` nếu chưa có.
+
+```bash
+npm run db:schema               # tạo lại bảng, xoá dữ liệu cũ
 npm run db:procedures           # 3 procedure vé (đăng ký, huỷ, check-in)
-npm run db:seed                 # dữ liệu demo: 30 sự kiện, 15 diễn giả, vé, video, phản hồi
+npm run db:seed                 # nạp sự kiện, diễn giả, vé, video và phản hồi mẫu
 npm run dev                     # http://localhost:3000
 ```
 
@@ -46,7 +67,7 @@ smart-event-management/
 ├── src/          # Backend Express: config, middlewares, modules/<nghiệp vụ>, ai/, sockets/
 ├── views/        # Giao diện EJS: partials/, pages/<module>/, emails/, errors/
 ├── public/       # CSS (tokens.css), JS dùng chung và JS từng trang, ảnh
-├── database/     # schema.sql (33 bảng), seed.sql; procedures.sql và tests/ do P1 bổ sung
+├── database/     # schema.sql, seed.sql, procedures.sql và tests/
 ├── docs/         # Đặc tả, API contract, quy ước, hướng dẫn Git/UI/AI, prompts/ mẫu
 ├── scripts/      # npm run check, nạp DB, evaluation/ (bộ đánh giá AI)
 ├── ai-service/   # Python FastAPI chạy mô hình AI tự dựng (xem ai-service/README.md)
@@ -66,7 +87,7 @@ Các file cấu hình còn lại ở thư mục gốc (`package.json`, `eslint.c
 | `CLAUDE.md`, `.cursor/rules/sems.mdc`, `.github/copilot-instructions.md` | Trỏ Claude Code / Cursor / Copilot về AGENTS.md, để AI **tự nạp luật** khi mở repo          | Công cụ AI                  |
 | `docs/SPEC.md`                                                           | Đặc tả tính năng F01–F42, AI01–AI05 kèm tiêu chí chấp nhận                                  | Mọi người                   |
 | `docs/API_CONTRACT.md`                                                   | Route, format JSON, mã lỗi, sự kiện Socket.IO — **nguồn sự thật** để FE/BE khớp nhau        | Mọi người                   |
-| `database/schema.sql`                                                    | 33 bảng — **nguồn sự thật** tên bảng/cột                                                    | Mọi người                   |
+| `database/schema.sql`                                                    | Định nghĩa bảng và cột để đối chiếu khi viết SQL                                           | Mọi người                   |
 | `docs/CONVENTIONS.md`                                                    | Đặt tên, khuôn một tính năng, Git, cách làm việc với AI                                     | Mọi người                   |
 | `docs/UI_GUIDE.md`                                                       | Màu, font, component, thư viện frontend                                                     | P2, P3, P4, P5              |
 | `docs/AI_GUIDE.md`                                                       | Kiến trúc AI, cách gọi Gemini và ai-service, bộ đánh giá                                    | P1 (và ai đụng AI)          |
@@ -99,6 +120,7 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 | `npm run lint`                          | ESLint                                                                                     |
 | `npm run check`                         | Kiểm tra luật dự án                                                                        |
 | `npm run format`                        | Prettier cho file JS/CSS/JSON                                                              |
+| `npm run db:check`                      | Kiểm tra kết nối Aiven qua TLS và đọc thử danh sách sự kiện                                |
 | `npm run db:schema` / `npm run db:seed` | Tạo bảng / nạp seed vào DB trong `.env` (xoá dữ liệu cũ!)                                  |
 | `npm run db:procedures`                 | Nạp lại procedure vé (chạy sau mỗi lần `db:schema`)                                        |
 | `npm run test:race`                     | Kiểm thử procedure vé: 100 người tranh 50 chỗ, huỷ, check-in                               |
@@ -119,6 +141,9 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 - Procedure vé thuộc việc P1.02 (file `database/procedures.sql`), nạp bằng `npm run db:procedures`.
 
 ## 7. Lỗi cài đặt thường gặp
+
+Nếu đang dùng Aiven, đối chiếu cấu hình với mục 1A trước. Các cách tạo lại DB hoặc nạp lại dữ liệu bên dưới
+chỉ dành cho DB thử riêng trên máy.
 
 | Hiện tượng                                                                 | Nguyên nhân và cách sửa                                                                                                                                                                                |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
