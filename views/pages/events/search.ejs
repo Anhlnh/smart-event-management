@@ -18,8 +18,19 @@
       <button class="btn btn-primary" type="submit">Tìm</button>
     </div>
     <input type="hidden" name="type" value="<%= filters.type %>" data-type-input>
-    <div class="row g-2">
-      <div class="col-6 col-md-3">
+    <div class="ss-search-suggest mb-3" role="group" aria-label="Gợi ý tìm kiếm">
+      <% ['Workshop AI miễn phí', 'Sự kiện tháng này', 'Khởi nghiệp', 'Bóng đá', 'Đêm nhạc', 'Tình nguyện', 'Hội trại CS2'].forEach(function (s) { %>
+        <a class="ss-chip" href="/search?q=<%= encodeURIComponent(s) %>"><%= s %></a>
+      <% }) %>
+    </div>
+    <% const hasFilter = Boolean(filters.category || filters.time || filters.price || filters.from || filters.to); %>
+    <button class="btn btn-outline-primary btn-sm d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#searchFilters"
+            aria-controls="searchFilters" aria-expanded="<%= hasFilter %>">
+      <i class="bi bi-sliders me-1" aria-hidden="true"></i>Bộ lọc
+    </button>
+    <div class="collapse d-md-block <%= hasFilter ? 'show' : '' %>" id="searchFilters">
+    <div class="row g-2 pt-2 pt-md-0">
+      <div class="col-12 col-sm-6 col-lg">
         <label class="form-label small" for="sCategory">Danh mục</label>
         <select class="form-select <%= errors.category ? 'is-invalid' : '' %>" id="sCategory" name="category">
           <option value="">Tất cả</option>
@@ -28,7 +39,15 @@
           <% }) %>
         </select>
       </div>
-      <div class="col-6 col-md-3">
+      <div class="col-6 col-lg">
+        <label class="form-label small" for="sTime">Thời điểm</label>
+        <select class="form-select <%= errors.time ? 'is-invalid' : '' %>" id="sTime" name="time">
+          <option value="">Tất cả</option>
+          <option value="upcoming" <%= filters.time === 'upcoming' ? 'selected' : '' %>>Sắp diễn ra</option>
+          <option value="past" <%= filters.time === 'past' ? 'selected' : '' %>>Đã diễn ra</option>
+        </select>
+      </div>
+      <div class="col-6 col-lg">
         <label class="form-label small" for="sPrice">Giá</label>
         <select class="form-select <%= errors.price ? 'is-invalid' : '' %>" id="sPrice" name="price">
           <option value="">Tất cả</option>
@@ -36,14 +55,15 @@
           <option value="paid" <%= filters.price === 'paid' ? 'selected' : '' %>>Có phí</option>
         </select>
       </div>
-      <div class="col-6 col-md-3">
+      <div class="col-6 col-lg">
         <label class="form-label small" for="sFrom">Từ ngày</label>
         <input class="form-control <%= errors.from ? 'is-invalid' : '' %>" type="date" id="sFrom" name="from" value="<%= filters.from || '' %>">
       </div>
-      <div class="col-6 col-md-3">
+      <div class="col-6 col-lg">
         <label class="form-label small" for="sTo">Đến ngày</label>
         <input class="form-control <%= errors.to ? 'is-invalid' : '' %>" type="date" id="sTo" name="to" value="<%= filters.to || '' %>" min="<%= filters.from || '' %>">
       </div>
+    </div>
     </div>
   </form>
 
@@ -60,14 +80,12 @@
     </a>
   </nav>
 
-  <div class="ss-search-status mt-3" data-engine-note hidden>
-    <div class="alert alert-info d-flex gap-2 align-items-start mb-0" role="status">
-      <i class="bi bi-info-circle mt-1" aria-hidden="true"></i>
-      <span>Trợ lý tìm kiếm AI đang tạm nghỉ, kết quả dưới đây tìm theo từ khoá nên có thể chưa sát ý bạn.</span>
-    </div>
+  <div class="ss-search-status mt-3" data-summary hidden role="status">
+    <p class="mb-0" data-summary-text></p>
+    <div class="ss-search-notes" data-summary-notes></div>
   </div>
 
-  <section class="mt-3" aria-live="polite" data-results>
+  <section class="mt-3" data-results>
     <div data-state-idle <%= q && !errorMessages.length ? 'hidden' : '' %>>
       <%- include('../../partials/components/empty-state', { message: 'Nhập mô tả rồi bấm Tìm để xem sự kiện và video phù hợp.', icon: 'bi-search' }) %>
     </div>
@@ -77,7 +95,11 @@
       <span class="ss-state-icon" aria-hidden="true"><i class="bi bi-chat-square-text"></i></span>
       <p class="fw-semibold mb-1 ss-text-primary">Chưa thấy kết quả phù hợp</p>
       <p class="mb-0 text-secondary">Thử mô tả khác, bỏ bớt bộ lọc, hoặc hỏi trợ lý để được gợi ý.</p>
-      <button class="btn btn-primary mt-3" type="button" data-chat-open><i class="bi bi-stars me-1" aria-hidden="true"></i>Hỏi trợ lý</button>
+      <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+        <button class="btn btn-outline-primary" type="button" data-action="other-tab" hidden></button>
+        <button class="btn btn-outline-primary" type="button" data-action="clear-filters" hidden>Bỏ bộ lọc</button>
+        <button class="btn btn-primary" type="button" data-chat-open><i class="bi bi-stars me-1" aria-hidden="true"></i>Hỏi trợ lý</button>
+      </div>
     </div>
     <div class="row g-3" data-list="event" hidden></div>
     <div class="row g-3" data-list="video" hidden></div>
@@ -85,13 +107,14 @@
 
   <template data-tpl="event">
     <div class="col-12 col-sm-6 col-lg-4">
-      <article class="card ss-card ss-event-card h-100">
+      <article class="card ss-card ss-event-card h-100" data-f="card">
         <div class="ss-card-media">
           <img src="/img/event-placeholder.svg" alt="" loading="lazy" width="640" height="360" data-f="cover">
           <span class="ss-date-chip" aria-hidden="true"><span class="ss-date-chip-day" data-f="day"></span><span class="ss-date-chip-month" data-f="month"></span></span>
+          <span class="ss-card-overlay" data-f="past">Đã diễn ra</span>
         </div>
         <div class="card-body d-flex flex-column gap-2">
-          <span class="ss-badge" data-f="category"></span>
+          <span class="ss-badge ss-badge-topic" data-f="category"></span>
           <h3 class="ss-card-title mb-0"><a class="stretched-link text-reset text-decoration-none" href="#" data-f="link"></a></h3>
           <div class="ss-card-meta"><i class="bi bi-calendar-event" aria-hidden="true"></i><span data-f="start"></span></div>
           <div class="ss-card-meta"><i class="bi bi-geo-alt" aria-hidden="true"></i><span data-f="venue"></span></div>

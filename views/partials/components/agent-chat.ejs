@@ -2,7 +2,7 @@
     Gọi POST /api/agent/chat → AgentReply { session_id, reply, cards[] }; nút "Gặp nhân viên" gọi POST /api/agent/handoff.
     API chưa có (404) thì JS chạy chế độ thử, trả lời đúng dạng AgentReply bằng dữ liệu thật từ GET /api/events. %>
 <div class="ss-chat" data-agent-chat data-logged-in="<%= currentUser ? '1' : '0' %>">
-  <button class="ss-chat-fab btn btn-primary" type="button" data-chat-toggle aria-controls="ssChatPanel" aria-expanded="false">
+  <button class="ss-chat-fab btn btn-primary" type="button" data-chat-toggle aria-controls="ssChatPanel" aria-expanded="false" aria-label="Hỏi trợ lý">
     <i class="bi bi-chat-dots-fill" aria-hidden="true"></i><span class="ss-chat-fab-text">Hỏi trợ lý</span>
   </button>
 

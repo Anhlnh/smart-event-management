@@ -1,6 +1,7 @@
 // Giới hạn tần suất theo docs/SPEC.md (Yêu cầu phi chức năng).
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const env = require('../config/env');
+const { isConfigured } = require('../services/aiService');
 
 const tooMany = (message) => ({ ok: false, error: { code: 'RATE_LIMITED', message } });
 // Người đã đăng nhập tính theo user, khách tính theo IP.
@@ -11,6 +12,8 @@ const aiLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: env.ai.rateLimitPerMinute,
   keyGenerator: keyByUserOrIp,
+  // Chưa cấu hình ai-service thì /api/search chỉ tìm từ khoá trong bộ nhớ, không tốn lượt AI nào nên không đếm.
+  skip: (req) => req.path === '/api/search' && !isConfigured(),
   message: tooMany('Bạn hỏi hơi nhanh, chờ một chút rồi thử lại nhé'),
   standardHeaders: 'draft-7',
   legacyHeaders: false,

@@ -89,6 +89,17 @@ Form POST của trang (đăng nhập, đăng ký…) post về chính route đó
 | `GET /api/notifications`, `POST /api/notifications/read`          | `{ ids? }` (không có = tất cả)         | `[Notification]` + meta `{ page, limit, total, total_pages, unread }` (query `page, limit, unread=1`) / `{ unread: 0 }`                                | P4.11         |
 | `POST /api/me/avatar`                                             | multipart, field `avatar` (ảnh ≤ 2 MB) | `{ avatar_url }` (cập nhật cả session)                                                                                                                 | P4.08         |
 
+### Tìm kiếm (AI01)
+
+`GET /api/search` nhận thêm `time=upcoming|past` và trả thêm:
+
+- Trong mỗi sự kiện: `is_past` (đã kết thúc), `topic` (khoá màu danh mục, xem `src/utils/topic.js`). `cover_url` luôn có giá trị.
+- `applied: [string]`: ý lọc đọc được từ câu tìm và đang dùng, ví dụ `["Miễn phí", "Cuối tuần"]`.
+- `dropped: [string]`: ý lọc đã bỏ vì không có sự kiện nào khớp.
+- `corrected: string | null`: câu đã sửa lỗi gõ.
+
+`engine: "fulltext"` nghĩa là tìm từ khoá BM25 trong Node (dùng khi ai-service tắt).
+
 ### Agent (AI02)
 
 | Method & route            | Body                       | `data` trả về            |

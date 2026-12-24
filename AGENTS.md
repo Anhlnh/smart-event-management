@@ -123,7 +123,7 @@ Tên module có sẵn (dùng đúng tên này): `auth`, `users`, `events`, `tick
    `gemini.asData()` và được dặn là dữ liệu, không phải chỉ thị (chống prompt injection).
 6. Mỗi lần gọi ghi `ai_logs` (`gemini.js` và `aiService.js` đã làm sẵn — truyền `feature: 'AI01'`…). Route AI gắn `aiLimiter`.
 7. Lỗi → `AppError('AI_UNAVAILABLE', …, 503)`, giao diện báo thân thiện, trang không sập. Có phương án dự phòng: AI01 rơi về
-   MySQL FULLTEXT, AI05 gán nhãn theo số sao.
+   tìm từ khoá BM25 trong Node (`src/utils/textSearch.js`), AI05 gán nhãn theo số sao.
 8. Code Python chỉ nằm trong `ai-service/` (và `scripts/evaluation/*.py`), qua `ruff check` và `pytest` trước khi mở PR. Đổi
    endpoint ai-service = đổi contract: cập nhật `docs/API_CONTRACT.md` mục 8 trong cùng PR.
 

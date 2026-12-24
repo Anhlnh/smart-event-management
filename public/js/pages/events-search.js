@@ -1,7 +1,8 @@
 /* events-search.js — trang C03 (P3.03, F08). Gọi GET /api/search (AI01) rồi vẽ thẻ từ <template> trong view.
    - Hai tab Sự kiện / Video dùng chung một lần gọi API (không lọc type) để đếm được cả hai; tab chỉ đổi phần hiện.
-   - Mức độ phù hợp: điểm chia cho điểm cao nhất cùng loại (điểm của semantic và FULLTEXT khác thang đo).
-   - engine = "fulltext" → hiện ghi chú đang tìm theo từ khoá. Không có kết quả → gợi ý mở trợ lý (data-chat-open).
+   - Mức độ phù hợp: so với kết quả tốt nhất cùng loại, chỉ hiện bằng chữ (điểm không phải phần trăm đúng).
+   - Dòng tóm tắt nói rõ máy đã hiểu gì: ý lọc đang dùng (applied), ý lọc đã bỏ (dropped), câu đã sửa (corrected).
+   - Không có kết quả → gợi ý bỏ bộ lọc, sang tab kia hoặc hỏi trợ lý (data-chat-open).
    - Bộ lọc và tab giữ trên URL (history.replaceState) để chia sẻ link được. Chữ chèn bằng textContent. */
 (function (window, document) {
   'use strict';
@@ -11,7 +12,11 @@
 
   const form = page.querySelector('[data-search-form]');
   const typeInput = form.querySelector('[data-type-input]');
-  const engineNote = page.querySelector('[data-engine-note]');
+  const summary = page.querySelector('[data-summary]');
+  const otherTab = page.querySelector('[data-action="other-tab"]');
+  const clearFilters = page.querySelector('[data-action="clear-filters"]');
+  const FILTERS = ['category', 'time', 'price', 'from', 'to'];
+  const NOUN = { event: 'sự kiện', video: 'video' };
   const states = {
     idle: page.querySelector('[data-state-idle]'),
     loading: page.querySelector('[data-state-loading]'),
@@ -49,8 +54,8 @@
     return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
   }
   function matchLabel(ratio) {
-    if (ratio >= 0.8) return 'Rất phù hợp';
-    if (ratio >= 0.5) return 'Phù hợp';
+    if (ratio >= 0.75) return 'Rất phù hợp';
+    if (ratio >= 0.45) return 'Phù hợp';
     return 'Có liên quan';
   }
 
@@ -61,16 +66,22 @@
     return el;
   }
 
-  function setMatch(node, score, maxScore) {
-    const ratio = maxScore > 0 ? Math.max(0, Math.min(1, score / maxScore)) : 0;
-    const pct = Math.round(ratio * 100);
-    node.querySelector('[data-f="bar"]').style.width = `${Math.max(pct, 8)}%`;
-    fill(node, 'matchText', `${matchLabel(ratio)} · ${pct}%`);
-    node.querySelector('[data-f="match"]').setAttribute('aria-label', `Mức độ phù hợp ${pct}%`);
+  /** Mọi kết quả cùng điểm (chỉ liệt kê theo ngày) thì không có gì để so, bỏ thanh mức độ. */
+  function setMatch(node, score, range) {
+    const box = node.querySelector('[data-f="match"]');
+    if (range.max <= 0 || (range.count > 1 && range.max === range.min)) {
+      box.remove();
+      return;
+    }
+    const ratio = Math.max(0, Math.min(1, score / range.max));
+    node.querySelector('[data-f="bar"]').style.width = `${Math.max(Math.round(ratio * 100), 8)}%`;
+    fill(node, 'matchText', matchLabel(ratio));
   }
 
-  function eventCard(e, maxScore) {
+  function eventCard(e, range) {
     const node = tpl.event.content.cloneNode(true);
+    if (e.topic) node.querySelector('[data-f="card"]').classList.add(`ss-topic-${e.topic}`);
+    if (!e.is_past) node.querySelector('[data-f="past"]').remove();
     const img = node.querySelector('[data-f="cover"]');
     if (e.cover_url) img.src = e.cover_url;
     img.alt = e.title;
@@ -88,14 +99,18 @@
     const price = fill(
       node,
       'price',
-      e.price_from === null || e.price_from === undefined ? 'Chưa mở bán' : free ? 'Miễn phí' : `Từ ${fmtMoney(e.price_from)}`,
+      e.price_from === null || e.price_from === undefined
+        ? 'Chưa mở bán'
+        : free
+          ? 'Miễn phí'
+          : `Từ ${fmtMoney(e.price_from)}`,
     );
     if (free) price.classList.add('ss-price-free');
-    setMatch(node, e.score, maxScore);
+    setMatch(node, e.score, range);
     return node;
   }
 
-  function videoCard(v, maxScore) {
+  function videoCard(v, range) {
     const node = tpl.video.content.cloneNode(true);
     const img = node.querySelector('[data-f="thumb"]');
     if (v.thumbnail_url) img.src = v.thumbnail_url;
@@ -109,7 +124,7 @@
     fill(node, 'event', v.event_title || '');
     const badge = fill(node, 'access', locked ? LOCK_TEXT[v.visibility] || 'Chưa có quyền xem' : 'Xem ngay');
     badge.classList.add(locked ? 'ss-badge-warning' : 'ss-badge-success');
-    setMatch(node, v.score, maxScore);
+    setMatch(node, v.score, range);
     return node;
   }
 
@@ -125,12 +140,43 @@
     return typeInput.value === 'video' ? 'video' : 'event';
   }
 
+  function note(icon, text) {
+    const el = document.createElement('span');
+    const i = document.createElement('i');
+    i.className = `bi ${icon}`;
+    i.setAttribute('aria-hidden', 'true');
+    el.append(i, ` ${text}`);
+    return el;
+  }
+
+  function renderSummary(type, count) {
+    summary.hidden = false;
+    summary.querySelector('[data-summary-text]').textContent = count
+      ? `${count} ${NOUN[type]} cho “${result.q}”`
+      : `Chưa có ${NOUN[type]} nào cho “${result.q}”`;
+    const notes = [];
+    if (result.corrected) notes.push(note('bi-spellcheck', `Đã tìm theo “${result.corrected}”`));
+    if (type === 'event' && result.applied.length)
+      notes.push(note('bi-funnel', `Hiểu từ câu tìm: ${result.applied.join(', ')}`));
+    if (type === 'event' && result.dropped.length && count)
+      notes.push(
+        note('bi-info-circle', `Không có kết quả cho “${result.dropped.join(', ')}”, đây là các sự kiện gần nhất`),
+      );
+    summary.querySelector('[data-summary-notes]').replaceChildren(...notes);
+  }
+
   function render() {
     if (!result) return;
     const type = currentType();
-    const items = type === 'video' ? result.videos : result.events;
-    engineNote.hidden = result.engine !== 'fulltext';
+    const other = type === 'video' ? 'event' : 'video';
+    const items = result[`${type}s`];
+    renderSummary(type, items.length);
     if (!items.length) {
+      const n = result[`${other}s`].length;
+      otherTab.hidden = !n;
+      otherTab.textContent = `Xem ${n} ${NOUN[other]}`;
+      otherTab.dataset.target = other;
+      clearFilters.hidden = !FILTERS.some((k) => form.elements[k].value);
       show('empty');
       return;
     }
@@ -138,9 +184,9 @@
     Object.entries(lists).forEach(([key, el]) => {
       el.hidden = key !== type;
     });
-    const list = lists[type];
-    const maxScore = Math.max(...items.map((i) => Number(i.score) || 0));
-    list.replaceChildren(...items.map((i) => (type === 'video' ? videoCard(i, maxScore) : eventCard(i, maxScore))));
+    const scores = items.map((i) => Number(i.score) || 0);
+    const range = { max: Math.max(...scores), min: Math.min(...scores), count: items.length };
+    lists[type].replaceChildren(...items.map((i) => (type === 'video' ? videoCard(i, range) : eventCard(i, range))));
   }
 
   function setCounts() {
@@ -155,7 +201,7 @@
   function filtersFromForm() {
     const data = new FormData(form);
     const query = {};
-    ['q', 'category', 'price', 'from', 'to'].forEach((k) => {
+    ['q', ...FILTERS].forEach((k) => {
       const v = String(data.get(k) || '').trim();
       if (v) query[k] = v;
     });
@@ -174,24 +220,32 @@
     if (!query.q) {
       result = null;
       setCounts();
-      engineNote.hidden = true;
+      summary.hidden = true;
       show('idle');
       return;
     }
     const id = ++requestId;
+    summary.hidden = true;
     show('loading');
     try {
       // Không gửi type: lấy cả sự kiện và video trong một lần để đếm cho hai tab.
       const data = await window.api.get('/api/search', query);
       if (id !== requestId) return;
-      result = { events: data.events || [], videos: data.videos || [], engine: data.engine };
+      result = {
+        q: query.q,
+        events: data.events || [],
+        videos: data.videos || [],
+        applied: data.applied || [],
+        dropped: data.dropped || [],
+        corrected: data.corrected,
+      };
       setCounts();
       render();
     } catch (err) {
       if (id !== requestId) return;
       result = null;
       setCounts();
-      engineNote.hidden = true;
+      summary.hidden = true;
       if (err.code === 'VALIDATION_ERROR' || err.code === 'RATE_LIMITED') window.ui.toast(err.message, 'error');
       show('error');
     }
@@ -208,20 +262,31 @@
       if (form.querySelector('[name="q"]').value.trim()) run();
     }),
   );
+  function selectTab(type) {
+    typeInput.value = type;
+    page.querySelectorAll('[data-tab]').forEach((t) => {
+      const active = t.dataset.tab === type;
+      t.classList.toggle('active', active);
+      if (active) t.setAttribute('aria-current', 'page');
+      else t.removeAttribute('aria-current');
+    });
+    syncUrl(filtersFromForm());
+    render();
+  }
   page.querySelectorAll('[data-tab]').forEach((tab) =>
     tab.addEventListener('click', (e) => {
       e.preventDefault();
-      typeInput.value = tab.dataset.tab;
-      page.querySelectorAll('[data-tab]').forEach((t) => {
-        const active = t === tab;
-        t.classList.toggle('active', active);
-        if (active) t.setAttribute('aria-current', 'page');
-        else t.removeAttribute('aria-current');
-      });
-      syncUrl(filtersFromForm());
-      render();
+      selectTab(tab.dataset.tab);
     }),
   );
+  otherTab.addEventListener('click', () => selectTab(otherTab.dataset.target));
+  clearFilters.addEventListener('click', () => {
+    FILTERS.forEach((k) => {
+      form.elements[k].value = '';
+    });
+    form.elements.to.min = '';
+    run();
+  });
   states.error.querySelector('[data-action="retry"]').addEventListener('click', run);
 
   if (!page.querySelector('.is-invalid') && form.querySelector('[name="q"]').value.trim()) run();

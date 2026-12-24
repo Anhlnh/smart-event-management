@@ -2,16 +2,24 @@
 //
 // Luồng: Node gom kho tìm kiếm từ MySQL (sự kiện đã công bố, video, diễn giả) → gửi ai-service POST /search/index
 // khi khởi động và sau mỗi lần công bố/sửa. Lúc tìm: ai-service POST /search trả danh sách id đã xếp hạng
-// → Node lấy chi tiết từ MySQL, lọc lại trạng thái và bộ lọc. ai-service lỗi → tự chuyển sang MySQL FULLTEXT.
+// → Node lấy chi tiết từ MySQL, lọc lại trạng thái và bộ lọc. ai-service lỗi → tìm theo từ khoá (BM25) ngay trong Node
+// trên cùng kho tài liệu (src/utils/textSearch.js). Câu tìm có ý lọc ("miễn phí", "cuối tuần"…) → events.intent.js.
+const dayjs = require('dayjs');
 const db = require('../../config/db');
 const aiService = require('../../services/aiService');
+const { buildIndex, hasKeywords, isGeneric, searchIndex } = require('../../utils/textSearch');
+const { topicOf, coverOf } = require('../../utils/topic');
+const { parseIntent } = require('./events.intent');
 
 const TOP_K = 50; // số ứng viên xin ai-service; lọc xong mỗi loại trả tối đa MAX_PER_TYPE
-const MAX_PER_TYPE = 10;
+const MAX_PER_TYPE = 12;
+const INDEX_TTL_MS = 5 * 60 * 1000; // kho từ khoá tự dựng lại sau 5 phút, hoặc ngay khi scheduleReindex được gọi
+const AI_RETRY_MS = 60 * 1000; // ai-service vừa lỗi thì tìm bằng từ khoá trong 1 phút, không bắt người dùng chờ hết timeout
 
 const EVENT_CARD = `
   e.id, e.slug, e.title, e.cover_url, e.mode, e.start_at, e.end_at,
-  c.name AS category, v.name AS venue, o.name AS organizer_name,
+  c.name AS category, c.slug AS category_slug, v.name AS venue, o.name AS organizer_name,
+  (e.end_at < NOW()) AS is_past,
   (SELECT MIN(tt.price) FROM ticket_types tt WHERE tt.event_id = e.id) AS price_from`;
 const EVENT_FROM = `
   FROM events e
@@ -115,12 +123,32 @@ async function rebuildIndex() {
   return indexed;
 }
 
+// Chỉ mục từ khoá trong bộ nhớ: { index, builtAt }. Vài trăm tài liệu, dựng mất vài chục mili giây.
+let lexical = null;
+
+async function lexicalIndex() {
+  if (lexical && Date.now() - lexical.builtAt < INDEX_TTL_MS) return lexical.index;
+  const documents = await buildDocuments();
+  const index = buildIndex(
+    documents.map((d) => ({
+      id: d.id,
+      fields: [
+        { text: d.title, weight: 3 },
+        { text: d.text, weight: 1 },
+      ],
+    })),
+  );
+  lexical = { index, builtAt: Date.now() };
+  return index;
+}
+
 let reindexTimer = null;
 /**
  * Gọi sau khi công bố/sửa/ẩn sự kiện, video, diễn giả (P5.03, P5.05, P5.08, P6.08).
  * Gộp nhiều lần gọi sát nhau thành một lần nạp lại sau 3 giây; lỗi chỉ ghi log, không làm hỏng thao tác chính.
  */
 function scheduleReindex(delayMs = 3000) {
+  lexical = null;
   clearTimeout(reindexTimer);
   reindexTimer = setTimeout(() => {
     rebuildIndex().catch((err) => console.error('[AI01] nạp lại kho tìm kiếm thất bại:', err.message));
@@ -130,16 +158,27 @@ function scheduleReindex(delayMs = 3000) {
 
 // ------------------------------------------------------------------ truy vấn chi tiết + bộ lọc
 
-function eventFilterSql(filters) {
-  // Chỉ sự kiện đã công bố và chưa kết thúc mới hiện ở kết quả "Sự kiện".
-  const where = ["e.status = 'published'", 'e.end_at >= NOW()'];
+function eventFilterSql(filters, includePast) {
+  // Trang tìm kiếm hiện cả sự kiện đã diễn ra (có nhãn riêng); trợ lý AI02 chỉ gợi ý sự kiện còn tham gia được.
+  const upcoming = "(e.status = 'published' AND e.end_at >= NOW())";
+  const where = [includePast ? "e.status IN ('published', 'ended')" : upcoming];
   const params = [];
+  if (filters.time === 'upcoming') where.push(upcoming);
+  if (filters.time === 'past') where.push('e.end_at < NOW()');
+  if (filters.mode) {
+    where.push(filters.mode === 'online' ? "e.mode IN ('online', 'hybrid')" : "e.mode IN ('offline', 'hybrid')");
+  }
+  if (filters.year) {
+    where.push('YEAR(e.start_at) = ?');
+    params.push(filters.year);
+  }
   if (filters.category) {
     where.push('c.slug = ?');
     params.push(filters.category);
   }
+  // Sự kiện nhiều ngày tính là khớp khi có phần nằm trong khoảng chọn.
   if (filters.from) {
-    where.push('e.start_at >= ?');
+    where.push('e.end_at >= ?');
     params.push(`${filters.from} 00:00:00`);
   }
   if (filters.to) {
@@ -153,19 +192,30 @@ function eventFilterSql(filters) {
   return { where, params };
 }
 
-/** Lấy EventCard theo danh sách id, giữ đúng thứ tự xếp hạng, gắn score. */
-async function eventsByIds(ranked, filters) {
+/** Dòng SQL → thẻ sự kiện: thêm màu danh mục và ảnh bìa mặc định để trang tìm kiếm giống các trang khác. */
+const eventCard = (r) => ({ ...r, is_past: Boolean(r.is_past), topic: topicOf(r.category), cover_url: coverOf(r) });
+
+/** Khớp ngang nhau thì sự kiện còn tham gia được đứng trước, rồi tới sự kiện mới diễn ra. */
+function freshness(event) {
+  if (!event.is_past) return 1.2;
+  const years = dayjs().diff(dayjs(event.start_at), 'year', true);
+  return 1 - Math.min(0.1, Math.max(0, years) * 0.02);
+}
+
+/** Lấy EventCard theo danh sách id, xếp theo điểm khớp × độ mới, gắn score. */
+async function eventsByIds(ranked, filters, includePast) {
   if (!ranked.length) return [];
-  const { where, params } = eventFilterSql(filters);
+  const { where, params } = eventFilterSql(filters, includePast);
   const ids = ranked.map((r) => r.id);
   // SQL ghép chỉ từ mảnh do code viết (EVENT_CARD, EVENT_FROM, where[]); giá trị người dùng nằm trong params.
   const sql = `SELECT ${EVENT_CARD} ${EVENT_FROM} WHERE ${where.join(' AND ')} AND e.id IN (?)`;
   const rows = await db.query(sql, [...params, ids]);
-  const byId = new Map(rows.map((r) => [r.id, r]));
+  const byId = new Map(rows.map((r) => [r.id, eventCard(r)]));
   return ranked
     .filter((r) => byId.has(r.id))
-    .slice(0, MAX_PER_TYPE)
-    .map((r) => ({ ...byId.get(r.id), score: r.score }));
+    .map((r) => ({ ...byId.get(r.id), score: Number((r.score * freshness(byId.get(r.id))).toFixed(4)) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_PER_TYPE);
 }
 
 async function videosByIds(ranked, filters, userId) {
@@ -211,79 +261,105 @@ function mergeRanked(...lists) {
 
 // ------------------------------------------------------------------ hai cách tìm
 
-async function semanticSearch(q, filters, userId, mode) {
-  const types = filters.type === 'event' ? ['event', 'speaker'] : filters.type === 'video' ? ['video'] : undefined;
-  const results = await aiService.search({ query: q, types, topK: TOP_K, mode }, { userId });
+const typesOf = (type) => (type === 'event' ? ['event', 'speaker'] : type === 'video' ? ['video'] : undefined);
+
+/** Cách 1 (chính): ai-service, hiểu nghĩa câu. */
+async function rankSemantic(q, type, userId, mode) {
+  const results = await aiService.search({ query: q, types: typesOf(type), topK: TOP_K, mode }, { userId });
+  return { hits: results, corrected: null, engine: 'semantic' };
+}
+
+/** Cách 2 (dự phòng khi ai-service tắt): BM25 trong Node. engine giữ tên "fulltext" theo API_CONTRACT. */
+async function rankLexical(q, type) {
+  const types = typesOf(type);
+  const { results, corrected } = searchIndex(await lexicalIndex(), q);
+  const hits = results
+    .map((r) => ({ ...r, type: r.id.split(':')[0] }))
+    .filter((r) => !types || types.includes(r.type))
+    .map(({ id, type: t, score }) => ({ id, type: t, score }));
+  return { hits, corrected, engine: 'fulltext' };
+}
+
+let aiDownUntil = 0;
+async function rank(q, type, userId, mode) {
+  if (aiService.isConfigured() && Date.now() >= aiDownUntil) {
+    try {
+      return await rankSemantic(q, type, userId, mode);
+    } catch (err) {
+      if (err.code !== 'AI_UNAVAILABLE') throw err;
+      aiDownUntil = Date.now() + AI_RETRY_MS;
+    }
+  }
+  return rankLexical(q, type);
+}
+
+async function hydrate(hits, filters, userId, includePast) {
   const pick = (type) =>
-    results
+    hits
       .filter((r) => r.type === type)
       .map((r) => ({ id: Number(String(r.id).split(':')[1]), score: Number(r.score.toFixed(4)) }));
   const eventRanked = mergeRanked(pick('event'), await eventsOfSpeakers(pick('speaker')));
   const [events, videos] = await Promise.all([
-    filters.type === 'video' ? [] : eventsByIds(eventRanked, filters),
+    filters.type === 'video' ? [] : eventsByIds(eventRanked, filters, includePast),
     filters.type === 'event' ? [] : videosByIds(pick('video'), filters, userId),
   ]);
-  return { events, videos, engine: 'semantic' };
+  return { events, videos };
 }
 
-/** Dự phòng khi ai-service tắt: MySQL FULLTEXT (NATURAL LANGUAGE MODE), thêm LIKE cho truy vấn ngắn. */
-async function fulltextSearch(q, filters, userId) {
-  const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
-  const tasks = [];
-  if (filters.type !== 'video') {
-    const { where, params } = eventFilterSql(filters);
-    tasks.push(
-      db.query(
-        `SELECT ${EVENT_CARD},
-                MATCH (e.title, e.summary, e.description) AGAINST (? IN NATURAL LANGUAGE MODE) AS score
-           ${EVENT_FROM}
-          WHERE ${where.join(' AND ')}
-            AND (MATCH (e.title, e.summary, e.description) AGAINST (? IN NATURAL LANGUAGE MODE) OR e.title LIKE ?)
-          ORDER BY score DESC, e.start_at ASC
-          LIMIT ?`,
-        [q, ...params, q, like, MAX_PER_TYPE],
-      ),
-    );
-  } else tasks.push([]);
-  if (filters.type !== 'event') {
-    const params = [userId || null, userId || null, q];
-    let extra = '';
-    if (filters.category) {
-      extra = 'AND ev.category_id = (SELECT id FROM categories WHERE slug = ?)';
-      params.push(filters.category);
-    }
-    tasks.push(
-      db.query(
-        `SELECT ${VIDEO_CARD('?')}, MATCH (vd.title, vd.description) AGAINST (? IN NATURAL LANGUAGE MODE) AS score
-           ${VIDEO_FROM} ${extra}
-            AND (MATCH (vd.title, vd.description) AGAINST (? IN NATURAL LANGUAGE MODE) OR vd.title LIKE ?)
-          ORDER BY score DESC
-          LIMIT ?`,
-        [...params, q, like, MAX_PER_TYPE],
-      ),
-    );
-  } else tasks.push([]);
-  const [events, videos] = await Promise.all(tasks);
-  const round = (r) => ({ ...r, score: Number(Number(r.score).toFixed(4)) });
-  return {
-    events: events.map(round),
-    videos: videos.map((r) => round({ ...r, can_watch: Boolean(r.can_watch) })),
-    engine: 'fulltext',
-  };
+/** Câu tìm chỉ có ý lọc ("sự kiện miễn phí tuần này"): liệt kê sự kiện theo ngày, sắp diễn ra trước. */
+async function browse(filters, includePast) {
+  if (filters.type === 'video') return { events: [], videos: [] };
+  const { where, params } = eventFilterSql(filters, includePast);
+  // SQL ghép chỉ từ mảnh do code viết; giá trị người dùng nằm trong params.
+  const sql = `SELECT ${EVENT_CARD} ${EVENT_FROM} WHERE ${where.join(' AND ')}
+    ORDER BY is_past, ABS(TIMESTAMPDIFF(MINUTE, NOW(), e.start_at)) LIMIT ?`;
+  const rows = await db.query(sql, [...params, MAX_PER_TYPE]);
+  return { events: rows.map((r) => ({ ...eventCard(r), score: 1 })), videos: [] };
 }
 
 /**
- * GET /api/search. filters: { type: 'event'|'video'|undefined, category, price: 'free'|'paid', from, to }.
- * Trả { events: [EventCard & { score }], videos: [VideoCard & { score }], engine: 'semantic'|'fulltext' }.
- * mode chỉ dùng khi đánh giá (mặc định hybrid_rerank).
+ * GET /api/search. filters: { type: 'event'|'video'|undefined, category, price: 'free'|'paid', from, to,
+ * time: 'upcoming'|'past' }.
+ * Trả { events: [EventCard & { score, is_past, topic }], videos: [VideoCard & { score }], engine: 'semantic'|'fulltext',
+ *       applied: [chuỗi], dropped: [chuỗi], corrected }.
+ *   applied   ý lọc đọc được từ câu tìm và đang dùng ("Miễn phí", "Cuối tuần").
+ *   dropped   ý lọc đã bỏ vì không có gì khớp, để người dùng vẫn thấy kết quả gần đúng.
+ *   corrected câu đã sửa lỗi gõ, null nếu không sửa.
+ * includePast = false: chỉ sự kiện còn tham gia được (AI02). mode chỉ dùng khi đánh giá (mặc định hybrid_rerank).
  */
-async function search(q, filters = {}, { userId, mode = 'hybrid_rerank' } = {}) {
-  try {
-    return await semanticSearch(q, filters, userId, mode);
-  } catch (err) {
-    if (err.code !== 'AI_UNAVAILABLE') throw err;
-    return fulltextSearch(q, filters, userId);
+async function search(q, filters = {}, { userId, mode = 'hybrid_rerank', includePast = true } = {}) {
+  const { text, intent, labels } = parseIntent(q, filters);
+  const applied = labels.map((l) => l.label);
+  if (!hasKeywords(text) && (labels.length || isGeneric(q))) {
+    const found = await browse({ ...filters, ...intent }, includePast);
+    return { ...found, engine: 'fulltext', applied, dropped: [], corrected: null };
   }
+  const { hits, corrected, engine } = await rank(text || q, filters.type, userId, mode);
+  // Không có gì khớp thì nới dần: bỏ ý về thời gian trước, rồi mới bỏ ý về giá và hình thức.
+  const { price, mode: eventMode } = intent;
+  const isDate = (l) => !['price', 'mode'].includes(l.key);
+  const attempts = [
+    { narrowed: { ...filters, ...intent }, keep: () => true },
+    {
+      narrowed: { ...filters, ...(price && { price }), ...(eventMode && { mode: eventMode }) },
+      keep: (l) => !isDate(l),
+    },
+    { narrowed: filters, keep: () => false },
+  ];
+  let found = null;
+  let kept = labels;
+  for (const { narrowed, keep } of attempts) {
+    const stay = labels.filter(keep);
+    if (found && stay.length === kept.length) continue;
+    const next = await hydrate(hits, narrowed, userId, includePast);
+    if (!found || next.events.length) {
+      found = next;
+      kept = stay;
+    }
+    if (found.events.length || filters.type === 'video') break;
+  }
+  const dropped = labels.filter((l) => !kept.includes(l)).map((l) => l.label);
+  return { ...found, engine, applied: kept.map((l) => l.label), dropped, corrected };
 }
 
 module.exports = { buildDocuments, rebuildIndex, scheduleReindex, search };
