@@ -2891,3 +2891,34 @@ h6,
     transform: none;
   }
 }
+
+/* Trang tìm kiếm: dòng tóm tắt kết quả */
+.ss-search-status > p {
+  font-weight: 600;
+}
+.ss-search-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--ss-text-muted);
+  font-size: var(--ss-fs-sm);
+}
+.ss-search-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+@media (max-width: 767.98px) {
+  .ss-search-suggest {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ss-search-suggest .ss-chip {
+    flex: none;
+  }
+}
+/* Chữ ẩn cho trình đọc màn hình nằm trong bảng cuộn ngang không được đẩy rộng cả trang trên điện thoại */
+.table-responsive {
+  position: relative;
+}

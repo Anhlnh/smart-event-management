@@ -49,7 +49,7 @@ async function search_events(args) {
   if (['free', 'paid'].includes(args.price)) filters.price = args.price;
   const mode = ['offline', 'online', 'hybrid'].includes(args.mode) ? args.mode : null;
 
-  const { events: found, engine } = await eventSearch.search(query, filters);
+  const { events: found, engine } = await eventSearch.search(query, filters, { includePast: false });
   const list = found.filter((e) => !mode || e.mode === mode).slice(0, limit);
   return {
     result: { engine, count: list.length, events: list.map(brief) },

@@ -36,10 +36,14 @@ async function listApi(req, res) {
   res.ok(items, meta);
 }
 
-/** GET /api/search — AI01 tìm kiếm ngữ nghĩa, tự chuyển sang FULLTEXT khi ai-service tắt (P1.05) */
+/** GET /api/search — AI01 tìm kiếm ngữ nghĩa, tự chuyển sang tìm theo từ khoá khi ai-service tắt (P1.05) */
 async function searchApi(req, res) {
-  const { q, type, category, price, from, to } = req.query;
-  const result = await eventsSearch.search(q, { type, category, price, from, to }, { userId: req.session.user?.id });
+  const { q, type, category, price, from, to, time } = req.query;
+  const result = await eventsSearch.search(
+    q,
+    { type, category, price, from, to, time },
+    { userId: req.session.user?.id },
+  );
   res.ok(result);
 }
 
@@ -48,12 +52,12 @@ async function searchApi(req, res) {
  * vì tìm kiếm ngữ nghĩa có thể mất ~1–2 giây.
  */
 async function searchPage(req, res) {
-  const { q = '', type, category, price, from, to } = req.query;
+  const { q = '', type, category, price, from, to, time } = req.query;
   const categories = await eventsService.listCategories();
   res.render('pages/events/search', {
     title: q ? `Tìm: ${q}` : 'Tìm kiếm',
     q,
-    filters: { type: type === 'video' ? 'video' : 'event', category, price, from, to },
+    filters: { type: type === 'video' ? 'video' : 'event', category, price, from, to, time },
     categories,
     errors: req.validationErrors || {},
   });
