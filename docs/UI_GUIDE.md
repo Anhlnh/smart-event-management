@@ -1,28 +1,48 @@
 # UI GUIDE — Giao diện SEMS
 
-Phong cách: sạch, nhiều khoảng trắng, ít màu. Nền trắng ngà, chữ và nút chính navy, nhấn bằng xanh thép. Không gradient,
-không bóng đổ đậm, không icon nhiều màu. Phụ trách: P2. Thay đổi token phải qua P2.
+Phong cách (bố cục mới 24/12): vuông góc, nền trắng, vùng chia bằng đường kẻ 1 px, không bóng đổ, không gradient. Xanh cobalt
+cho hành động chính, vàng cho điểm nhấn trên nền xanh, tím chỉ dành cho trợ lý AI. Mỗi danh mục sự kiện có một màu dùng giống nhau
+ở mọi trang. Phụ trách: P2. Thay đổi token phải qua P2.
 
 ## Token (định nghĩa ở `public/css/tokens.css`)
 
 | Token | Giá trị | Dùng cho |
 | --- | --- | --- |
-| `--ss-primary` | #1B2A4A navy | Nút chính, tiêu đề, logo, nền phần nhấn đậm |
-| `--ss-secondary` | #3D5A80 xanh thép | Link, icon, nút phụ, badge chữ |
-| `--ss-accent-soft` | #A9C1DE | Viền nhấn, trạng thái chọn |
-| `--ss-surface-soft` | #E6ECF4 | Nền hero, nền khung chat agent, badge |
-| `--ss-bg` | #F7F5EF trắng ngà | Nền trang |
-| `--ss-surface` | #FFFFFF | Thẻ, form, modal |
-| `--ss-danger` | #B4232C đỏ trầm | Lỗi, hết vé, nút huỷ |
-| `--ss-success` / `--ss-warning` | #2E7D4F / #B7791F | Trạng thái thành công / cảnh báo |
+| `--ss-primary` | #1F4FD8 xanh cobalt | Nút chính, trạng thái chọn, nền khối đầu trang chủ |
+| `--ss-secondary` | #163BA6 xanh đậm | Link, icon, badge chữ |
+| `--ss-ink` | #0F1B33 navy đậm | Tiêu đề, logo chữ, footer |
+| `--ss-highlight` | #FFC933 vàng | Nút tìm kiếm trên nền xanh, viền khung vé |
+| `--ss-ai` | #6B3FD4 tím | Khung chat, ô hỏi tài liệu |
+| `--ss-surface-soft` / `--ss-bg-deep` | #E8EEFC / #F2F5FD | Badge, nền section xen kẽ |
+| `--ss-bg`, `--ss-surface` | #FFFFFF | Nền trang, thẻ, form |
+| `--ss-danger` / `--ss-success` / `--ss-warning` | #B4232C / #0A6844 / #7A5200 | Lỗi / thành công, miễn phí / cảnh báo |
 | Font | Be Vietnam Pro 400/500/600/700 | Toàn site |
-| Bo góc | 6 px (nút, input), 10 px (thẻ), 16 px (khối lớn) | |
+| Bo góc, bóng đổ | 0, none | Vẫn dùng `var(--ss-radius…)`, `var(--ss-shadow…)`, không viết số trực tiếp |
+
+## Màu theo danh mục
+
+Gắn `<%= topicClass(danh mục) %>` (tên hoặc slug) lên khối cha, bên trong dùng `var(--tp)` (đậm), `var(--tp-soft)` (nền),
+`var(--tp-deep)` (chữ trên nền nhạt) hoặc class `ss-badge-topic`. Ảnh bìa luôn lấy qua `coverOf(event)`: sự kiện chưa có ảnh dùng
+hình minh hoạ của danh mục ở `public/img/covers/`. Quy tắc chọn màu ở `src/utils/topic.js`; danh mục mới tự nhận một màu.
+
+| Danh mục | Khoá | Màu |
+| --- | --- | --- |
+| Công nghệ | `tech` | xanh cobalt |
+| Khởi nghiệp | `start` | cam |
+| Kỹ năng | `skill` | xanh ngọc |
+| Văn hoá – Thể thao | `culture` | hồng |
+| Học thuật | `acad` | tím |
+| Tuyển dụng – Nghề nghiệp | `career` | vàng |
+| Tình nguyện – Cộng đồng | `volunteer` | lục |
+| Đoàn – Hội | `union` | đỏ |
 
 ## Thành phần dùng chung (`views/partials/components/`)
 
 | Partial | Tham số | Dùng ở |
 | --- | --- | --- |
 | `event-card` | `event` (EventCard) | Trang chủ, danh sách, tìm kiếm, yêu thích |
+| `event-row` | `event` (EventCard) | Trang chủ, mục Sắp diễn ra |
+| `topic-strip` | — | Dải màu dưới header: trang chủ, danh sách, chi tiết |
 | `pagination` | `meta`, `query` | Mọi danh sách |
 | `empty-state` | `message`, `actionHref?`, `actionText?` | Mọi danh sách |
 | `video-card` (P2.03) | `video` (VideoCard) | Thư viện VOD, trang sự kiện |

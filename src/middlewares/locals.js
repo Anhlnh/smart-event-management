@@ -1,6 +1,8 @@
-// Biến và helper dùng được trong MỌI view EJS: currentUser, flash, path, fmtDate, fmtDateTime, fmtMoney, fmtDuration, asset.
+// Biến và helper dùng được trong MỌI view EJS: currentUser, flash, path, fmtDate, fmtDateTime, fmtMoney, fmtDuration, asset,
+// TOPICS, topicClass(danh mục), coverOf(sự kiện).
 const dayjs = require('dayjs');
 const env = require('../config/env');
+const { TOPICS, topicClass, coverOf } = require('../utils/topic');
 
 const fmtDate = (v) => (v ? dayjs(v).format('DD/MM/YYYY') : '');
 const fmtDateTime = (v) => (v ? dayjs(v).format('HH:mm DD/MM/YYYY') : '');
@@ -26,7 +28,7 @@ function locals(req, res, next) {
 
   res.locals.currentUser = req.session.user || null;
   res.locals.path = req.path;
-  Object.assign(res.locals, { fmtDate, fmtDateTime, fmtMoney, fmtDuration, asset });
+  Object.assign(res.locals, { fmtDate, fmtDateTime, fmtMoney, fmtDuration, asset, TOPICS, topicClass, coverOf });
   next();
 }
 
