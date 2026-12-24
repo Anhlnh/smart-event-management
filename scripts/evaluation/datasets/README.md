@@ -1,8 +1,9 @@
 # Bộ dữ liệu đánh giá AI (P7.01)
 
-Dùng cho P1.12 (bảng kết quả 5 tính năng trong báo cáo). Mọi id khớp `database/seed.sql` hiện tại: nạp lại seed trước
-khi chạy (`npm run db:schema && npm run db:procedures && npm run db:seed`). Kết quả chạy ghi vào `scripts/evaluation/results/`
-(không commit).
+Dùng cho P1.12 (bảng kết quả 5 tính năng trong báo cáo). Các ID lấy từ `database/seed.sql`.
+Chỉ nạp lại seed trên **DB thử riêng có thể xóa dữ liệu**. Kiểm tra đích trong `.env` trước khi chạy
+`npm run db:schema && npm run db:procedures && npm run db:seed`. Không chạy các lệnh này trên Aiven dùng chung.
+Kết quả đánh giá nằm trong `scripts/evaluation/results/` (không commit).
 
 **Quy tắc:** bộ test viết trước khi chỉnh mô hình; không sửa câu hỏi hay nhãn sau khi đã thấy kết quả. Thấy nhãn sai thì
 mở Issue, sửa trong một PR riêng có ghi lý do, và chạy lại **tất cả** các cấu hình.
@@ -15,7 +16,7 @@ khi đưa số liệu vào báo cáo, cần 2 thành viên cùng đọc lại nh
 | `search.json`         | AI01      | 100 truy vấn                        | `scripts/evaluation/eval_search.py`      |
 | `agent.json`          | AI02      | 40 câu                              | chấm tỉ lệ chọn đúng hàm, đúng tham số   |
 | `rag.json`            | AI03      | 41 câu (35 có đáp án, 6 không)      | có / không rerank                        |
-| `docs/`               | AI03      | thể lệ PDF 3 trang, lịch trình DOCX | tải lên sự kiện 6 (Hackathon)            |
+| `docs/`               | AI03      | 3 PDF và 3 DOCX cho 3 sự kiện       | chấm sự kiện 6, thử thêm sự kiện 7 và 8  |
 | `poster_prompts.json` | AI04      | 20 mô tả                            | CLIPScore, khảo sát 1–5, giây/ảnh        |
 | `sentiment/test.csv`  | AI05      | 300 nhận xét                        | `ai-service/training/train_sentiment.py` |
 
@@ -53,6 +54,33 @@ khi đưa số liệu vào báo cáo, cần 2 thành viên cùng đọc lại nh
 - Chỉ số: tỉ lệ đúng hàm (40 câu) và tỉ lệ đúng cả hàm lẫn tham số. Phân bố: search_events 11, get_event_detail 5,
   get_my_tickets 5, ask_event_docs 6, search_faq 6, handoff_to_staff 3, từ chối 3, đặt vé hộ 1.
 
+## Tài liệu theo sự kiện (AI03)
+
+Chạy `node scripts/evaluation/check-docs.js` từ thư mục gốc sau khi cài thư viện Node. Lệnh dùng chính bộ tách chữ
+và chia đoạn của SEMS để kiểm tra dung lượng, tiếng Việt, số trang và nguồn trích dẫn trong `rag.json`.
+Không cần `.env`, DB hay dịch vụ AI. Lệnh này không chấm chất lượng câu trả lời.
+
+| ID trong seed | Sự kiện | PDF | DOCX |
+| --- | --- | --- | --- |
+| 6 | Hackathon 24 giờ | [Thể lệ](docs/the-le-hackathon.pdf) | [Lịch trình](docs/lich-trinh-hackathon.docx) |
+| 7 | Luyện thi lập trình thi đấu | [Lịch trình](docs/event-7/lich-trinh-luyen-thi.pdf) | [Phiếu tìm đường đi](docs/event-7/phieu-duong-di.docx) |
+| 8 | Thiết kế giao diện web trên điện thoại | [Lịch trình](docs/event-8/lich-trinh-giao-dien.pdf) | [Phiếu rà soát](docs/event-8/phieu-ra-soat.docx) |
+
+Lịch trình 7 và 8 dựa trên giờ, phòng, diễn giả và loại vé trong [dữ liệu mẫu](../../../database/seed.sql).
+Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành là tình huống mô phỏng soạn riêng cho SEMS.
+
+**Thử qua giao diện** trên DB thử có seed và ai-service đang chạy. Đăng nhập `organizer2@sems.local`, mở
+`/organizer/events/<id>/documents` (O09), tải đúng hai tệp của từng sự kiện và chờ trạng thái `ready`.
+Ở trang chi tiết (C04), đối chiếu câu trả lời và nguồn. Các câu dưới đây dùng để thử thêm, không tính vào điểm AI03.
+
+| Sự kiện | Câu hỏi thử | Kết quả mong đợi |
+| --- | --- | --- |
+| 7 | Phiên luyện thuật toán diễn ra ở đâu, bắt đầu lúc nào? | Phòng 2, 18:27. PDF trang 1. |
+| 7 | Khi đi được cả năm chặng trong bảng, đường nhanh nhất từ A tới D mất bao lâu? | 6 phút qua B và C. Phiếu tìm đường đi, `page: null`. |
+| 8 | Ai phụ trách hỏi đáp lúc 20:30? | Bùi Thanh Tùng. PDF trang 1. |
+| 8 | Bài thử đăng ký vé yêu cầu màn hình rộng bao nhiêu? | 360 px. Phiếu rà soát, `page: null`. |
+| 8 | Theo phiếu tìm đường đi, đường nhanh nhất từ A tới D mất bao lâu? | Từ chối vì tài liệu của sự kiện 8 không có bài này. Không trích nguồn từ sự kiện 7. |
+
 ## rag.json (AI03)
 
 ```json
@@ -66,7 +94,8 @@ khi đưa số liệu vào báo cáo, cần 2 thành viên cùng đọc lại nh
 }
 ```
 
-- Trước khi chạy: đăng nhập `organizer2@sems.local` (BTC của sự kiện 6), tải 2 file trong `docs/` vào tài liệu của sự kiện 6, chờ trạng thái `ready`.
+- Khi chấm 41 câu Hackathon, dùng DB thử có seed sạch. `eval-rag.js` tự nạp hai tệp của sự kiện 6.
+  Không tải tay trước vì tên tài liệu lưu qua O09 bỏ đuôi tệp, dễ tạo bản trùng khi chạy script.
 - `answer_keys`: mọi ý phải xuất hiện trong câu trả lời (không phân biệt hoa thường). `source`: tài liệu (và trang với PDF)
   phải nằm trong `citations`. DOCX không có số trang nên `page` là `null`.
 - `found: false` (6 câu): tài liệu không có thông tin, trợ lý phải trả `found: false`, không bịa.
