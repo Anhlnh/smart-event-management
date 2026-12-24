@@ -13,7 +13,26 @@
   });
 
   const page = document.querySelector('[data-event-detail]');
-  if (!page || !window.api) return;
+  if (!page) return;
+
+  // Thanh mục trong trang: tô mục đang đọc.
+  const tabs = [...page.querySelectorAll('.ss-page-tabs a')];
+  if (tabs.length && window.IntersectionObserver) {
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.find((en) => en.isIntersecting);
+        if (!hit) return;
+        tabs.forEach((a) => a.classList.toggle('active', a.hash === `#${hit.target.id}`));
+      },
+      { rootMargin: '-25% 0px -65% 0px' },
+    );
+    tabs.forEach((a) => {
+      const target = document.getElementById(a.hash.slice(1));
+      if (target) watcher.observe(target);
+    });
+  }
+
+  if (!window.api) return;
   const form = page.querySelector('[data-ask-form]');
   if (!form) return;
 

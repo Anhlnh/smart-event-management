@@ -7,9 +7,9 @@
   const isFree = event.price_from !== null && event.price_from !== undefined && Number(event.price_from) === 0;
   const isFav = typeof favoriteIds !== 'undefined' && Array.isArray(favoriteIds) && favoriteIds.indexOf(event.id) !== -1;
 %>
-<article class="card ss-card ss-event-card h-100">
+<article class="card ss-card ss-event-card h-100 <%= topicClass(event.category) %>">
   <div class="ss-card-media">
-    <img src="<%= event.cover_url || '/img/event-placeholder.svg' %>" alt="<%= event.title %>" loading="lazy" width="640" height="360">
+    <img src="<%= coverOf(event) %>" alt="<%= event.title %>" loading="lazy" width="640" height="360">
     <% if (start && !isNaN(start)) { %>
       <span class="ss-date-chip" aria-hidden="true">
         <span class="ss-date-chip-day"><%= String(start.getDate()).padStart(2, '0') %></span>
@@ -25,7 +25,7 @@
     <% } %>
   </div>
   <div class="card-body d-flex flex-column gap-2">
-    <% if (event.category) { %><span class="ss-badge"><%= event.category %></span><% } %>
+    <% if (event.category) { %><span class="ss-badge ss-badge-topic"><%= event.category %></span><% } %>
     <h3 class="ss-card-title mb-0">
       <a class="stretched-link text-reset text-decoration-none" href="/events/<%= event.slug %>"><%= event.title %></a>
     </h3>

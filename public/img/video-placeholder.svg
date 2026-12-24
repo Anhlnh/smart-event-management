@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Ảnh video">
-  <rect width="640" height="360" fill="#1b2a4a"/>
-  <rect x="0" y="0" width="640" height="360" fill="#3d5a80" opacity="0.25"/>
-  <rect x="210" y="110" width="220" height="140" rx="16" fill="none" stroke="#a9c1de" stroke-width="6" opacity="0.6"/>
-  <path d="M232 250h176" stroke="#a9c1de" stroke-width="6" stroke-linecap="round" opacity="0.6"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="640" height="400" preserveAspectRatio="xMidYMid slice"><rect x="0" y="0" width="320" height="200" fill="#FFE1ED"/><rect x="36" y="40" width="70" height="34" fill="#D6296F"/><rect x="114" y="40" width="104" height="34" fill="#6B3FD4"/><rect x="226" y="40" width="56" height="34" fill="#FFC933"/><rect x="36" y="84" width="120" height="34" fill="#1F4FD8"/><rect x="164" y="84" width="64" height="34" fill="#E8590C"/><rect x="36" y="128" width="84" height="34" fill="#12915F"/><rect x="128" y="128" width="154" height="34" fill="#0B8A9E"/></svg>

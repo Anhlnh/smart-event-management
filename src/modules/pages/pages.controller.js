@@ -9,7 +9,7 @@ function health(req, res) {
 /** GET / — trang chủ C01 (F06): nổi bật, sắp diễn ra, theo danh mục, video mới. Chỉ sự kiện published. */
 async function home(req, res) {
   const [featured, categories, videos, favoriteIds] = await Promise.all([
-    eventsService.listFeatured(3),
+    eventsService.listFeatured(1),
     eventsService.listCategoryCounts(),
     pagesService.listLatestVideos(req.session.user, 4),
     eventsService.favoriteIds(req.session.user),
@@ -20,7 +20,10 @@ async function home(req, res) {
     .sort((a, b) => b.event_count - a.event_count)
     .slice(0, 2);
   const [upcoming, ...rows] = await Promise.all([
-    eventsService.listUpcoming(4, featured.map((e) => e.id)),
+    eventsService.listUpcoming(
+      6,
+      featured.map((e) => e.id),
+    ),
     ...topCategories.map((c) => eventsService.listByCategory(c.id, 3)),
   ]);
   const categoryRows = topCategories.map((c, i) => ({ ...c, events: rows[i] }));
