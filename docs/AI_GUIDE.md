@@ -70,7 +70,7 @@ const { model, results } = await aiService.sentiment([comment], { userId });
 const response = await gemini.generate({ feature: 'AI02', userId, tier: 'main', systemInstruction, contents, tools });
 ```
 
-Dự phòng bắt buộc: bọc lời gọi ai-service bằng `try/catch` **chỉ** ở chỗ có phương án thay thế (AI01 → FULLTEXT, AI05 →
+Dự phòng bắt buộc: bọc lời gọi ai-service bằng `try/catch` **chỉ** ở chỗ có phương án thay thế (AI01 → từ khoá trong Node, AI05 →
 gán theo sao với `sentiment_model = 'rating'`); chỗ khác để `AI_UNAVAILABLE` đi lên error middleware.
 
 Model Gemini mức `main` hay bị Google trả 503 "high demand" hoặc hết hạn mức miễn phí (429). `gemini.js` tự xử lý: khi model chính trả lỗi 5xx, 429 hoặc chờ quá

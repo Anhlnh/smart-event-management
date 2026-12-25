@@ -32,6 +32,7 @@ const searchRules = [
     .isLength({ max: 300 })
     .withMessage('Nội dung tìm kiếm tối đa 300 ký tự'),
   query('type').optional({ values: 'falsy' }).isIn(['event', 'video']).withMessage('Loại kết quả không hợp lệ'),
+  query('time').optional({ values: 'falsy' }).isIn(['upcoming', 'past']).withMessage('Bộ lọc thời gian không hợp lệ'),
   ...listRules.filter((rule) => ['category', 'from', 'to', 'price'].includes(rule.builder.fields[0])),
 ];
 

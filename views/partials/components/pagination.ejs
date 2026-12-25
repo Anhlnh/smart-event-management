@@ -18,7 +18,11 @@
   <nav aria-label="Phân trang" class="mt-4">
     <ul class="pagination justify-content-center flex-wrap">
       <li class="page-item <%= cur <= 1 ? 'disabled' : '' %>">
-        <a class="page-link" href="<%= link(cur - 1) %>" aria-label="Trang trước" <% if (cur <= 1) { %>tabindex="-1" aria-disabled="true"<% } %>><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        <% if (cur <= 1) { %>
+          <span class="page-link" aria-hidden="true"><i class="bi bi-chevron-left" aria-hidden="true"></i></span>
+        <% } else { %>
+          <a class="page-link" href="<%= link(cur - 1) %>" aria-label="Trang trước"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        <% } %>
       </li>
       <% pages.forEach(function (p) { %>
         <% if (p === '…') { %>
@@ -30,7 +34,11 @@
         <% } %>
       <% }) %>
       <li class="page-item <%= cur >= last ? 'disabled' : '' %>">
-        <a class="page-link" href="<%= link(cur + 1) %>" aria-label="Trang sau" <% if (cur >= last) { %>tabindex="-1" aria-disabled="true"<% } %>><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        <% if (cur >= last) { %>
+          <span class="page-link" aria-hidden="true"><i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+        <% } else { %>
+          <a class="page-link" href="<%= link(cur + 1) %>" aria-label="Trang sau"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        <% } %>
       </li>
     </ul>
   </nav>

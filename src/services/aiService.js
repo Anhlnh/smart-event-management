@@ -2,7 +2,7 @@
 //   AI01 tìm kiếm ngữ nghĩa, embedding + rerank cho AI03, AI04 sinh poster, AI05 phân loại cảm xúc.
 // Hợp đồng HTTP: docs/API_CONTRACT.md mục "ai-service". Mọi hàm nhận { feature, userId } để ghi ai_logs.
 // ai-service tắt/lỗi → AppError('AI_UNAVAILABLE', …, 503); nơi gọi tự quyết định phương án dự phòng
-// (AI01 → MySQL FULLTEXT, AI05 → gán theo số sao).
+// (AI01 → tìm từ khoá trong Node, AI05 → gán theo số sao).
 const env = require('../config/env');
 const { log } = require('../ai/gemini');
 const AppError = require('../utils/AppError');
@@ -33,6 +33,9 @@ async function call(path, body, { feature, userId, kind, timeoutMs = env.aiServi
     throw new AppError('AI_UNAVAILABLE', 'Dịch vụ AI đang bận hoặc chưa bật, vui lòng thử lại sau', 503);
   }
 }
+
+/** Đã khai báo địa chỉ ai-service chưa (chưa thì nơi có phương án dự phòng dùng luôn phương án đó). */
+const isConfigured = () => Boolean(env.aiService.url);
 
 /** Kiểm tra ai-service còn sống (dùng cho trang admin/khởi động). */
 async function health() {
@@ -135,4 +138,4 @@ async function sentiment(texts, { userId } = {}) {
   );
 }
 
-module.exports = { health, embed, rerank, indexSearch, search, generatePoster, sentiment };
+module.exports = { isConfigured, health, embed, rerank, indexSearch, search, generatePoster, sentiment };

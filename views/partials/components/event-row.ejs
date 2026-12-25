@@ -1,0 +1,26 @@
+<%# Sự kiện dạng một hàng: ngày · tên · giờ và nơi · giá · nút. Dùng: include('../../partials/components/event-row', { event: e })
+    event là EventCard. Màn nhỏ chỉ còn ngày, tên, nơi; cả hàng bấm được. %>
+<%
+  const start = new Date(event.start_at);
+  const weekday = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][start.getDay()];
+  const hasPrice = event.price_from !== null && event.price_from !== undefined;
+  const isFree = hasPrice && Number(event.price_from) === 0;
+%>
+<li class="ss-event-row <%= topicClass(event.category) %>">
+  <span class="ss-row-date">
+    <span class="ss-row-day"><%= String(start.getDate()).padStart(2, '0') %></span>
+    <span class="ss-row-month">Th<%= start.getMonth() + 1 %> · <%= weekday %></span>
+  </span>
+  <div>
+    <h3 class="ss-row-title"><a class="stretched-link text-reset text-decoration-none" href="/events/<%= event.slug %>"><%= event.title %></a></h3>
+    <div class="ss-row-meta">
+      <span class="ss-badge ss-badge-topic"><%= event.category %></span>
+      <span><%= event.organizer_name %></span>
+    </div>
+  </div>
+  <span class="ss-row-place"><%= String(event.start_at).slice(11, 16) %> · <%= event.mode === 'online' ? 'Trực tuyến' : (event.venue || 'Đang cập nhật địa điểm') %></span>
+  <span class="ss-row-price ss-price <%= isFree ? 'ss-price-free' : '' %>"><%= !hasPrice ? 'Chưa mở bán' : (isFree ? 'Miễn phí' : 'Từ ' + fmtMoney(event.price_from)) %></span>
+  <% if (hasPrice) { %>
+    <a class="btn btn-primary btn-sm ss-row-cta" href="/events/<%= event.slug %>/register" aria-label="Đăng ký vé: <%= event.title %>">Đăng ký vé</a>
+  <% } %>
+</li>

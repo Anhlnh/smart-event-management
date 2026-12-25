@@ -34,7 +34,24 @@ khi đưa số liệu vào báo cáo, cần 2 thành viên cùng đọc lại nh
   video không ẩn, diễn giả). Thứ tự trong `relevant` không quan trọng.
 - `types`: loại kết quả mà truy vấn nhắm tới (dùng để lọc khi gọi `/search`).
 - Câu hỏi được viết bằng từ khác tên sự kiện (diễn đạt lại, không dấu, viết tắt, tiếng Anh) để thử khả năng hiểu nghĩa.
-  Có 9 truy vấn nhiều đáp án (cả chuỗi sự kiện qua các năm) và 4 truy vấn hỗn hợp sự kiện + video + diễn giả.
+  Trong 100 truy vấn có 62 câu một đáp án và 38 câu nhiều đáp án. Bốn câu có đáp án thuộc nhiều loại
+  (câu 96, 97, 98 và 100). Tổng cộng có 192 lượt gắn nhãn cho 124 ID riêng biệt.
+
+Chạy từ thư mục gốc trước khi đánh giá AI01.
+
+```sh
+node scripts/evaluation/check-search.js --offline
+node --test scripts/evaluation/check-search.test.js
+node scripts/evaluation/check-search.js
+```
+
+Hai lệnh đầu không cần `.env`. Lệnh đầu kiểm tra số lượng, câu trùng, độ dài, định dạng ID, đáp án lặp và
+bộ lọc `types`. Lệnh thứ hai thử các ca đúng và sai trên dữ liệu giả. Lệnh cuối dùng MySQL trong `.env` và
+`buildDocuments()` của SEMS để đối chiếu thêm từng ID. Lệnh chỉ đọc, không nạp lại seed hay gọi ai-service.
+Nếu báo lỗi, số câu tính từ 1 theo thứ tự trong `search.json`.
+
+ID tồn tại vẫn cần được hai thành viên rà về độ phù hợp và khả năng thiếu đáp án. Ví dụ, câu 68 có 13 đáp án
+nên Recall@5 của riêng câu đó tối đa là 5/13 theo cách tính của `eval_search.py`.
 
 ## agent.json (AI02)
 

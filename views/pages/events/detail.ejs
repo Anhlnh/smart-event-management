@@ -12,7 +12,7 @@
   const minPrice = ticketTypes.length ? Math.min.apply(null, ticketTypes.map(function (t) { return t.price; })) : null;
   const mapQuery = event.address ? encodeURIComponent((event.venue ? event.venue + ', ' : '') + event.address) : '';
 %>
-<main id="main" data-event-detail data-event-id="<%= event.id %>">
+<main id="main" class="<%= topicClass(event.category_slug) %>" data-event-detail data-event-id="<%= event.id %>">
   <% if (event.is_preview) { %>
     <div class="ss-preview-bar" role="status">
       <div class="container d-flex align-items-center gap-2">
@@ -22,61 +22,100 @@
     </div>
   <% } %>
 
-  <section class="ss-event-hero">
-    <div class="container">
-      <div class="row g-4 align-items-center">
-        <div class="col-lg-6 order-lg-2" data-enter>
-          <div class="ss-event-cover">
-            <img src="<%= event.cover_url || '/img/event-placeholder.svg' %>" alt="<%= event.title %>" width="1024" height="576">
-          </div>
-        </div>
-        <div class="col-lg-6" data-enter>
-          <nav aria-label="Đường dẫn" class="mb-2">
-            <ol class="breadcrumb small mb-0">
-              <li class="breadcrumb-item"><a href="/events">Sự kiện</a></li>
-              <li class="breadcrumb-item"><a href="/events?category=<%= event.category_slug %>"><%= event.category %></a></li>
-            </ol>
-          </nav>
-          <h1 class="ss-event-title"><%= event.title %></h1>
-          <% if (event.summary) { %><p class="lead text-secondary mb-3"><%= event.summary %></p><% } %>
+  <%- include('../../partials/components/topic-strip') %>
+  <div class="container ss-event-layout">
+    <div class="ss-event-head">
+      <nav aria-label="Đường dẫn" class="mb-3">
+        <ol class="breadcrumb small mb-0">
+          <li class="breadcrumb-item"><a href="/events">Sự kiện</a></li>
+          <li class="breadcrumb-item"><a href="/events?category=<%= event.category_slug %>"><%= event.category %></a></li>
+        </ol>
+      </nav>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <span class="ss-badge ss-badge-topic"><%= event.category %></span>
+        <% if (minPrice !== null) { %><span class="ss-badge <%= minPrice === 0 ? 'ss-badge-success' : 'ss-badge-warning' %>"><%= minPrice === 0 ? 'Miễn phí' : 'Từ ' + fmtMoney(minPrice) %></span><% } %>
+        <span class="ss-badge"><%= modeText[event.mode] %></span>
+      </div>
+      <h1 class="ss-event-title"><%= event.title %></h1>
+      <% if (event.summary) { %><p class="lead text-secondary mb-2"><%= event.summary %></p><% } %>
+      <p class="mb-0">Tổ chức bởi <a href="/organizers/<%= event.organizer_slug %>"><%= event.organizer_name %></a></p>
+      <div class="ss-event-cover">
+        <img src="<%= coverOf(event) %>" alt="<%= event.title %>" width="1024" height="512">
+      </div>
+    </div>
+
+    <aside class="ss-event-aside" aria-label="Thông tin và vé">
+      <div class="ss-sticky d-grid gap-3">
+        <div class="ss-buy">
+          <div>
           <ul class="ss-event-facts list-unstyled">
             <li><i class="bi bi-calendar-event" aria-hidden="true"></i><span><%= timeRange %></span></li>
             <li>
               <i class="bi <%= event.mode === 'online' ? 'bi-broadcast' : 'bi-geo-alt' %>" aria-hidden="true"></i>
               <span><%= modeText[event.mode] %><%= event.mode !== 'online' && event.venue ? ' · ' + event.venue : '' %></span>
             </li>
-            <li>
-              <i class="bi bi-people" aria-hidden="true"></i>
-              <span>Tổ chức bởi <a href="/organizers/<%= event.organizer_slug %>"><%= event.organizer_name %></a></span>
-            </li>
-            <li>
-              <i class="bi bi-ticket-perforated" aria-hidden="true"></i>
-              <span><%= minPrice === null ? 'Chưa mở bán vé' : (minPrice === 0 ? 'Miễn phí' : 'Từ ' + fmtMoney(minPrice)) %></span>
-            </li>
           </ul>
-          <div class="d-flex flex-wrap gap-2 mt-3">
-            <% if (canRegister) { %>
-              <a class="btn btn-primary btn-lg" href="/events/<%= event.slug %>/register"><i class="bi bi-ticket-perforated me-1" aria-hidden="true"></i>Đăng ký vé</a>
-            <% } else if (event.finished || event.status === 'ended') { %>
-              <span class="ss-badge ss-badge-lg">Sự kiện đã kết thúc</span>
-            <% } else if (event.status === 'cancelled') { %>
-              <span class="ss-badge ss-badge-lg ss-badge-danger">Sự kiện đã huỷ</span>
-            <% } else if (!event.upcoming) { %>
-              <span class="ss-badge ss-badge-lg ss-badge-success">Đang diễn ra</span>
-            <% } else { %>
-              <span class="ss-badge ss-badge-lg ss-badge-warning">Chưa mở bán hoặc đã hết vé</span>
-            <% } %>
-            <a class="btn btn-outline-primary btn-lg" href="#ask"><i class="bi bi-stars me-1" aria-hidden="true"></i>Hỏi trợ lý</a>
           </div>
+          <section aria-labelledby="ticketTitle">
+            <h2 class="h6 fw-bold mb-3" id="ticketTitle">Loại vé</h2>
+            <% if (ticketTypes.length === 0) { %>
+              <p class="small text-secondary mb-0">Ban tổ chức chưa mở bán vé.</p>
+            <% } else { %>
+              <ul class="ss-ticket-list list-unstyled mb-3">
+                <% ticketTypes.forEach(function (t) { %>
+                  <li>
+                    <div class="d-flex justify-content-between gap-2">
+                      <span class="fw-semibold"><%= t.name %></span>
+                      <span class="ss-price text-nowrap <%= t.price === 0 ? 'ss-price-free' : '' %>"><%= fmtMoney(t.price) %></span>
+                    </div>
+                    <div class="small <%= t.sold_out ? 'text-danger' : 'text-secondary' %>">
+                      <% if (t.sold_out) { %>Đã hết vé
+                      <% } else if (t.not_started) { %>Mở bán lúc <%= fmtDateTime(t.sale_start_at) %>
+                      <% } else if (!t.on_sale) { %>Đã ngừng bán
+                      <% } else { %>Còn <%= t.remaining %>/<%= t.quantity %> vé · tối đa <%= t.max_per_user %> vé/người<% } %>
+                    </div>
+                  </li>
+                <% }) %>
+              </ul>
+            <% } %>
+            <% if (canRegister) { %>
+              <a class="btn btn-primary btn-lg w-100" href="/events/<%= event.slug %>/register"><i class="bi bi-ticket-perforated me-1" aria-hidden="true"></i>Đăng ký vé</a>
+            <% } else if (event.finished || event.status === 'ended') { %>
+              <span class="ss-badge ss-badge-lg w-100 justify-content-center">Sự kiện đã kết thúc</span>
+            <% } else if (event.status === 'cancelled') { %>
+              <span class="ss-badge ss-badge-lg w-100 justify-content-center ss-badge-danger">Sự kiện đã huỷ</span>
+            <% } else if (!event.upcoming) { %>
+              <span class="ss-badge ss-badge-lg w-100 justify-content-center ss-badge-success">Đang diễn ra</span>
+            <% } else { %>
+              <span class="ss-badge ss-badge-lg w-100 justify-content-center ss-badge-warning">Chưa mở bán hoặc đã hết vé</span>
+            <% } %>
+          </section>
+          <section aria-labelledby="orgTitle">
+            <h2 class="h6 fw-bold mb-2" id="orgTitle">Ban tổ chức</h2>
+            <a class="ss-person" href="/organizers/<%= event.organizer_slug %>">
+              <% if (event.organizer_logo) { %>
+                <img class="ss-avatar" src="<%= event.organizer_logo %>" alt="<%= event.organizer_name %>" width="56" height="56" loading="lazy">
+              <% } else { %>
+                <span class="ss-avatar ss-avatar-initial" aria-hidden="true"><i class="bi bi-people"></i></span>
+              <% } %>
+              <span class="ss-person-text"><span class="d-block fw-semibold"><%= event.organizer_name %></span><span class="d-block small text-secondary">Xem các sự kiện khác</span></span>
+            </a>
+          </section>
         </div>
       </div>
-    </div>
-  </section>
+    </aside>
 
-  <div class="container pb-5">
-    <div class="row g-4 g-lg-5">
-      <div class="col-lg-8">
-        <section class="ss-detail-block" aria-labelledby="aboutTitle">
+    <div class="ss-event-body">
+      <nav class="ss-page-tabs" aria-label="Mục trong trang">
+        <a class="active" href="#gioi-thieu">Giới thiệu</a>
+        <a href="#lich-trinh">Lịch trình</a>
+        <% if (speakers.length) { %><a href="#dien-gia">Diễn giả</a><% } %>
+        <% if (videos.length) { %><a href="#video">Video</a><% } %>
+        <% if (photos.length) { %><a href="#anh">Ảnh kỷ niệm</a><% } %>
+        <a href="#ask">Hỏi tài liệu</a>
+        <a href="#dia-diem">Địa điểm</a>
+      </nav>
+        <section class="ss-detail-block" id="gioi-thieu" aria-labelledby="aboutTitle">
           <h2 class="ss-section-title" id="aboutTitle">Giới thiệu</h2>
           <% if (event.description) { %>
             <div class="ss-prose ss-pre-line"><%= event.description %></div>
@@ -85,7 +124,7 @@
           <% } %>
         </section>
 
-        <section class="ss-detail-block" aria-labelledby="agendaTitle">
+        <section class="ss-detail-block" id="lich-trinh" aria-labelledby="agendaTitle">
           <h2 class="ss-section-title" id="agendaTitle">Lịch trình</h2>
           <% if (sessions.length === 0) { %>
             <%- include('../../partials/components/empty-state', { message: 'Lịch trình chi tiết sẽ được cập nhật sau.', icon: 'bi-list-check' }) %>
@@ -94,8 +133,7 @@
               <% sessions.forEach(function (s) { %>
                 <li class="ss-agenda-item">
                   <div class="ss-agenda-time">
-                    <span class="fw-semibold"><%= String(s.start_at).slice(11, 16) %></span>
-                    <span class="text-secondary small"><%= String(s.end_at).slice(11, 16) %></span>
+                    <span class="ss-time-chip"><%= String(s.start_at).slice(11, 16) %> – <%= String(s.end_at).slice(11, 16) %></span>
                     <% if (!sameDay) { %><span class="text-secondary small"><%= fmtDate(s.start_at) %></span><% } %>
                   </div>
                   <div class="ss-agenda-body">
@@ -117,7 +155,7 @@
         </section>
 
         <% if (speakers.length) { %>
-          <section class="ss-detail-block" aria-labelledby="speakerTitle">
+          <section class="ss-detail-block" id="dien-gia" aria-labelledby="speakerTitle">
             <h2 class="ss-section-title" id="speakerTitle">Diễn giả</h2>
             <div class="row g-3">
               <% speakers.forEach(function (sp) { %>
@@ -140,7 +178,7 @@
         <% } %>
 
         <% if (videos.length) { %>
-          <section class="ss-detail-block" aria-labelledby="videoTitle">
+          <section class="ss-detail-block" id="video" aria-labelledby="videoTitle">
             <h2 class="ss-section-title" id="videoTitle">Video các phiên</h2>
             <div class="row g-3">
               <% videos.forEach(function (v) { %>
@@ -151,7 +189,7 @@
         <% } %>
 
         <% if (photos.length) { %>
-          <section class="ss-detail-block" aria-labelledby="photoTitle">
+          <section class="ss-detail-block" id="anh" aria-labelledby="photoTitle">
             <h2 class="ss-section-title" id="photoTitle">Ảnh kỷ niệm <span class="text-secondary fw-normal fs-6">(<%= photos.length %>)</span></h2>
             <div class="ss-photo-grid">
               <% photos.forEach(function (p, i) { %>
@@ -188,7 +226,26 @@
           </div>
         <% } %>
 
-        <section class="ss-detail-block" aria-labelledby="placeTitle">
+        <section class="ss-detail-block" id="ask" aria-labelledby="askTitle">
+          <div class="ss-ask-box">
+            <div class="ss-ask-head">
+              <h2 id="askTitle"><i class="bi bi-stars me-1" aria-hidden="true"></i>Hỏi về tài liệu của sự kiện</h2>
+              <p class="small mb-0">Trợ lý AI chỉ trả lời từ tài liệu ban tổ chức đã tải lên, kèm nguồn trích dẫn.</p>
+            </div>
+            <div class="ss-ask-content">
+            <form data-ask-form novalidate>
+              <label class="visually-hidden" for="askQuestion">Câu hỏi của bạn</label>
+              <textarea class="form-control" id="askQuestion" name="question" rows="3" maxlength="500" required
+                        placeholder="Ví dụ: Có cần mang laptop không?"></textarea>
+              <div class="invalid-feedback">Nhập câu hỏi (tối đa 500 ký tự).</div>
+              <button class="btn ss-btn-ai mt-2" type="submit">Hỏi</button>
+            </form>
+            <div class="ss-ask-answer mt-3" data-ask-answer aria-live="polite" hidden></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ss-detail-block" id="dia-diem" aria-labelledby="placeTitle">
           <h2 class="ss-section-title" id="placeTitle">Địa điểm</h2>
           <% if (event.mode === 'online') { %>
             <p class="mb-0"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>Sự kiện trực tuyến. Đường dẫn tham gia được gửi qua email vé sau khi đăng ký.</p>
@@ -206,65 +263,14 @@
             <p class="text-secondary mb-0">Ban tổ chức đang cập nhật địa điểm.</p>
           <% } %>
         </section>
-      </div>
-
-      <aside class="col-lg-4">
-        <div class="ss-sticky d-flex flex-column gap-3">
-          <section class="card ss-card p-3" aria-labelledby="ticketTitle">
-            <h2 class="h6 fw-bold mb-3" id="ticketTitle">Loại vé</h2>
-            <% if (ticketTypes.length === 0) { %>
-              <p class="small text-secondary mb-0">Ban tổ chức chưa mở bán vé.</p>
-            <% } else { %>
-              <ul class="ss-ticket-list list-unstyled mb-3">
-                <% ticketTypes.forEach(function (t) { %>
-                  <li>
-                    <div class="d-flex justify-content-between gap-2">
-                      <span class="fw-semibold"><%= t.name %></span>
-                      <span class="ss-price text-nowrap <%= t.price === 0 ? 'ss-price-free' : '' %>"><%= fmtMoney(t.price) %></span>
-                    </div>
-                    <div class="small <%= t.sold_out ? 'text-danger' : 'text-secondary' %>">
-                      <% if (t.sold_out) { %>Đã hết vé
-                      <% } else if (t.not_started) { %>Mở bán lúc <%= fmtDateTime(t.sale_start_at) %>
-                      <% } else if (!t.on_sale) { %>Đã ngừng bán
-                      <% } else { %>Còn <%= t.remaining %>/<%= t.quantity %> vé · tối đa <%= t.max_per_user %> vé/người<% } %>
-                    </div>
-                  </li>
-                <% }) %>
-              </ul>
-              <% if (canRegister) { %>
-                <a class="btn btn-primary w-100" href="/events/<%= event.slug %>/register">Chọn vé</a>
-              <% } %>
-            <% } %>
-          </section>
-
-          <section class="card ss-card p-3 ss-ask" id="ask" aria-labelledby="askTitle">
-            <h2 class="h6 fw-bold mb-1" id="askTitle"><i class="bi bi-stars me-1" aria-hidden="true"></i>Hỏi trợ lý về sự kiện</h2>
-            <p class="small text-secondary mb-2">Trợ lý trả lời dựa trên tài liệu ban tổ chức đã tải lên, kèm nguồn trích dẫn.</p>
-            <form data-ask-form novalidate>
-              <label class="visually-hidden" for="askQuestion">Câu hỏi của bạn</label>
-              <textarea class="form-control" id="askQuestion" name="question" rows="3" maxlength="500" required
-                        placeholder="Ví dụ: Có cần mang laptop không?"></textarea>
-              <div class="invalid-feedback">Nhập câu hỏi (tối đa 500 ký tự).</div>
-              <button class="btn btn-outline-primary w-100 mt-2" type="submit">Hỏi</button>
-            </form>
-            <div class="ss-ask-answer mt-3" data-ask-answer aria-live="polite" hidden></div>
-          </section>
-
-          <section class="card ss-card p-3" aria-labelledby="orgTitle">
-            <h2 class="h6 fw-bold mb-2" id="orgTitle">Ban tổ chức</h2>
-            <a class="ss-person" href="/organizers/<%= event.organizer_slug %>">
-              <% if (event.organizer_logo) { %>
-                <img class="ss-avatar" src="<%= event.organizer_logo %>" alt="<%= event.organizer_name %>" width="56" height="56" loading="lazy">
-              <% } else { %>
-                <span class="ss-avatar ss-avatar-initial" aria-hidden="true"><i class="bi bi-people"></i></span>
-              <% } %>
-              <span class="ss-person-text"><span class="d-block fw-semibold"><%= event.organizer_name %></span><span class="d-block small text-secondary">Xem các sự kiện khác</span></span>
-            </a>
-          </section>
-        </div>
-      </aside>
     </div>
   </div>
+  <% if (canRegister) { %>
+    <div class="ss-buy-bar d-lg-none">
+      <span><span class="d-block small text-secondary">Giá vé</span><span class="fw-bold"><%= minPrice === 0 ? 'Miễn phí' : 'Từ ' + fmtMoney(minPrice) %></span></span>
+      <a class="btn btn-primary btn-lg" href="/events/<%= event.slug %>/register">Đăng ký vé</a>
+    </div>
+  <% } %>
 </main>
 <%- include('../../partials/footer') %>
 <%- include('../../partials/scripts', { pageScripts: ['/js/pages/events-detail.js'] }) %>

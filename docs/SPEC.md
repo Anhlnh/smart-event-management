@@ -30,7 +30,7 @@ Quyền luôn kiểm tra ở server (`requireLogin`, `requireRole`); dữ liệu
 | F05 | Đăng ký làm ban tổ chức     | Form tên tổ chức, mô tả, liên hệ, link minh chứng; trạng thái chờ/duyệt/từ chối kèm lý do; duyệt thì role → organizer                                                          | C25      | B       |
 | F06 | Trang chủ                   | Sự kiện nổi bật, sắp diễn ra, theo danh mục, video mới; chỉ sự kiện published                                                                                                  | C01      | B       |
 | F07 | Danh sách + bộ lọc          | Lọc danh mục, khoảng ngày, online/offline, miễn phí/có phí; sắp xếp; 12/trang; bộ lọc giữ trên URL                                                                             | C02      | B       |
-| F08 | Tìm kiếm                    | Ô tìm kiếm bằng câu mô tả tự nhiên dùng AI01 (sự kiện, video, diễn giả); tab Sự kiện / Video; ai-service tắt thì tự chuyển sang FULLTEXT; không có kết quả thì gợi ý hỏi agent | C03      | B       |
+| F08 | Tìm kiếm                    | Ô tìm kiếm bằng câu mô tả tự nhiên dùng AI01 (sự kiện, video, diễn giả); tab Sự kiện / Video; ai-service tắt thì tự chuyển sang từ khoá ; không có kết quả thì gợi ý hỏi agent | C03      | B       |
 | F09 | Chi tiết sự kiện            | Thông tin, lịch trình phiên, diễn giả, bản đồ, loại vé còn lại, nút đăng ký, ô hỏi trợ lý (AI03), video các phiên                                                              | C04      | B       |
 | F10 | Trang diễn giả, ban tổ chức | Giới thiệu, sự kiện và video liên quan                                                                                                                                         | C05, C06 | B       |
 | F11 | Yêu thích                   | Bật/tắt tim trên thẻ sự kiện; trang danh sách yêu thích                                                                                                                        | C15      | N       |
@@ -98,7 +98,8 @@ gửi toàn bộ tài liệu tới `POST /search/index` khi khởi động và m
 nhiên ≤ 300 ký tự + bộ lọc (loại, danh mục, miễn phí, khoảng ngày). Tầng 1 lấy top 50 bằng BM25 và top 50 bằng bi-encoder
 (`EMBED_MODEL`, mặc định Qwen3-Embedding-0.6B), gộp bằng Reciprocal Rank Fusion; tầng 2 cross-encoder (`RERANK_MODEL`) xếp lại top 20,
 trả top 10 kèm điểm. Tham số `mode` = `bm25` | `dense` | `hybrid` | `hybrid_rerank` để chạy ablation. ai-service lỗi thì Node tự chuyển
-sang MySQL FULLTEXT. Chấp nhận: trên bộ 100 truy vấn có nhãn, `hybrid_rerank` đạt Recall@5 ≥ 0,80 và nDCG@10 cao hơn BM25 thuần; thời gian
+sang tìm từ khoá BM25 trong bộ nhớ (`src/utils/textSearch.js`), cùng kho tài liệu. Ý lọc trong câu ("miễn phí", "cuối tuần", "năm 2024") được
+tách ra trước khi tìm (`events.intent.js`). Chấp nhận: trên bộ 100 truy vấn có nhãn, `hybrid_rerank` đạt Recall@5 ≥ 0,80 và nDCG@10 cao hơn BM25 thuần; thời gian
 phản hồi ≤ 1,5 giây trên CPU.
 
 **AI02 — Agent hỏi đáp.** Đầu vào: tin nhắn + 10 tin gần nhất (`chat_messages`). Gemini Flash + function calling với tool chỉ đọc
