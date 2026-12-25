@@ -71,6 +71,16 @@ nên Recall@5 của riêng câu đó tối đa là 5/13 theo cách tính của `
 - Chỉ số: tỉ lệ đúng hàm (40 câu) và tỉ lệ đúng cả hàm lẫn tham số. Phân bố: search_events 11, get_event_detail 5,
   get_my_tickets 5, ask_event_docs 6, search_faq 6, handoff_to_staff 3, từ chối 3, đặt vé hộ 1.
 
+Chạy `node --test scripts/evaluation/eval-agent.test.js` để kiểm tra cách chấm ngoại tuyến. Lệnh dùng nhãn
+trong `agent.json`, không cần `.env`, MySQL hay Gemini và không ghi kết quả vào `results/`.
+
+- Lượt lỗi nhận 0 điểm cho cả hàm và tham số. Chỉ lượt thành công mới có thể khớp nhãn `null` ở a37–a40.
+  Với a40, nếu gọi `get_event_detail` thì phải có `event_id` hợp lệ. Tham số văn bản bắt buộc không được để trắng.
+- Đối chiếu ngưỡng AI02 trong SPEC bằng `tool_accuracy` trên đủ 40 câu (ít nhất 34/40). Chỉ số có hậu tố
+  `_answered` loại các lượt lỗi khỏi mẫu số. Ví dụ, 33 đúng, 3 sai và 4 lỗi cho 82,5% trên cả bộ và 91,7% trên 36 lượt trả lời.
+- `node scripts/evaluation/eval-agent.js --retry-errors` gọi lại dịch vụ cho các dòng có lỗi trong `results/agent.csv`.
+  Các dòng còn lại giữ nguyên điểm cũ. Khi đổi cách chấm tham số, chạy lại cả bộ trước khi dùng số liệu cho báo cáo.
+
 ## Tài liệu theo sự kiện (AI03)
 
 Chạy `node scripts/evaluation/check-docs.js` từ thư mục gốc sau khi cài thư viện Node. Lệnh dùng chính bộ tách chữ
