@@ -560,17 +560,18 @@ async function getCheckinInfo(organizerId, eventId) {
 
 /**
  * POST /api/organizer/checkin. Quét QR gửi đủ 64 ký tự; nhập tay gửi mã ngắn (16 ký tự đầu, hiện trên trang vé)
- * → tìm vé theo tiền tố rồi gọi sp_checkin_ticket với token đầy đủ. Lỗi kèm tên người tham gia nếu tìm được vé.
+ * Chỉ dùng mã ngắn khi khớp duy nhất một vé của sự kiện. Procedure kiểm tra lại vé trước khi ghi.
  */
 async function checkin(staffUserId, organizerId, { event_id, qr_token, method }) {
   await getOwnEvent(organizerId, event_id);
   let token = qr_token.toLowerCase();
   if (token.length < 64) {
-    const rows = await db.query(
-      `SELECT qr_token FROM tickets WHERE qr_token LIKE ? ORDER BY (event_id = ?) DESC, id LIMIT 2`,
-      [`${token}%`, event_id],
-    );
-    if (rows.length === 0) throw AppError.notFound('Mã vé không hợp lệ');
+    const rows = await db.query('SELECT qr_token FROM tickets WHERE event_id = ? AND qr_token LIKE ? LIMIT 2', [
+      event_id,
+      `${token}%`,
+    ]);
+    if (!rows.length) throw AppError.notFound('Không tìm thấy mã vé trong sự kiện này.');
+    if (rows.length > 1) throw AppError.conflict('Mã ngắn trùng nhiều vé. Hãy nhập thêm ký tự hoặc quét mã QR.');
     token = rows[0].qr_token;
   }
   try {
@@ -580,8 +581,8 @@ async function checkin(staffUserId, organizerId, { event_id, qr_token, method })
   } catch (err) {
     if (err instanceof AppError && err.code === 'CONFLICT') {
       const who = await db.one(
-        'SELECT u.full_name FROM tickets t JOIN users u ON u.id = t.user_id WHERE t.qr_token = ?',
-        [token],
+        'SELECT u.full_name FROM tickets t JOIN users u ON u.id = t.user_id WHERE t.event_id = ? AND t.qr_token = ?',
+        [event_id, token],
       );
       if (who) err.message = `${err.message} — ${who.full_name}`;
     }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiểm thử luồng vé qua HTTP (P4.04, P4.06, P4.07): npm run test:tickets
+// Kiểm thử luồng vé và check-in qua HTTP (P4.04–P4.07, P5.07): npm run test:tickets
 // Đăng nhập → trang chọn vé → đăng ký vé miễn phí (email QR + .ics + thông báo) → vé của tôi → huỷ; vé có phí → pending.
 const assert = require('node:assert/strict');
 const db = require('../../src/config/db');
@@ -33,6 +33,55 @@ const waitFor = async (fn, ms = 3000) => {
   }
   return null;
 };
+
+async function testCheckin(base, holder, eventId, [cancelledId, ticketId], otherEventId, otherTicketId) {
+  const staff = new Browser(base);
+  await staff.login('organizer@sems.local');
+  const scan = (event_id, qr_token, method) =>
+    staff.api('POST', '/api/organizer/checkin', { event_id, qr_token, method });
+  const tokenFor = async (id) => (await db.one('SELECT qr_token FROM tickets WHERE id = ?', [id])).qr_token;
+  const token = await tokenFor(ticketId);
+  const ticket = await holder.req(`/me/tickets/${ticketId}`);
+  const code = ticket.html.match(/<code class="user-select-all">([a-f\d]{16})<\/code>/i)?.[1];
+  assert.ok(code && code === token.slice(0, 16), 'sao chép được nguyên mã ngắn, không kèm dấu ba chấm');
+
+  assert.equal((await scan(eventId, code, 'qr')).status, 400, 'không xử lý QR bị cắt như mã nhập tay');
+  assert.equal((await scan([eventId, otherEventId], code, 'manual')).status, 400);
+  assert.equal((await scan(eventId, [code], 'manual')).status, 400);
+  assert.equal((await scan(eventId, code, ['manual'])).status, 400);
+  assert.equal((await scan(otherEventId, code, 'manual')).status, 404);
+  const wrong = await scan(otherEventId, token, 'qr');
+  assert.equal(wrong.status, 409);
+  assert.equal(wrong.data.error.message, 'Vé thuộc sự kiện khác', 'không kèm tên khách sự kiện khác');
+  const cancelled = await scan(eventId, await tokenFor(cancelledId), 'qr');
+  assert.equal(cancelled.status, 409);
+  assert.match(cancelled.data.error.message, /Vé đã bị huỷ/);
+
+  const manual = await scan(eventId, code.toUpperCase());
+  assert.equal(manual.status, 200);
+  assert.equal(manual.data.data.ticket_id, ticketId);
+  assert.equal(manual.data.data.checked_in_count, 1);
+  assert.equal(manual.data.data.total, 1);
+  const duplicate = await scan(eventId, token, 'qr');
+  assert.equal(duplicate.status, 409);
+  assert.match(duplicate.data.error.message, /Vé đã check-in lúc/);
+  assert.ok(duplicate.data.error.message.includes(manual.data.data.attendee_name));
+  const qr = await scan(otherEventId, await tokenFor(otherTicketId), 'qr');
+  assert.equal(qr.status, 200);
+  assert.equal(qr.data.data.ticket_id, otherTicketId);
+  const records = await db.query('SELECT ticket_id, method FROM checkins WHERE event_id IN (?) ORDER BY ticket_id', [
+    [eventId, otherEventId],
+  ]);
+  assert.deepEqual(records, [
+    { ticket_id: ticketId, method: 'manual' },
+    { ticket_id: otherTicketId, method: 'qr' },
+  ]);
+  const page = await staff.req(`/organizer/events/${eventId}/checkin`);
+  assert.equal(page.status, 200);
+  assert.match(page.html, /id="ciCount">1<\/span>/);
+  assert.match(page.html, /id="ciTotal">1<\/span>/);
+  console.info('  ✔ Check-in nhập tay và QR, chặn mã sai sự kiện, QR thiếu, vé huỷ và quét lặp');
+}
 
 async function main() {
   const app = startApp();
@@ -124,6 +173,8 @@ async function main() {
     r = await b.api('POST', `/api/tickets/${soonId}/cancel`);
     assert.equal(r.data.error.code, 'CONFLICT');
     console.info('  ✔ Huỷ vé: trả trạng thái cancelled, ẩn QR; sát giờ thì ẩn nút và API từ chối');
+
+    await testCheckin(app.base, b, free.id, reg.ticket_ids, soon.id, soonId);
 
     const paid = await makeEvent({ price: 75000 });
     r = await b.req(`/events/${paid.slug}/register`);

@@ -89,12 +89,25 @@ const speakerRules = [
 ];
 
 const checkinRules = [
-  body('event_id').isInt({ min: 1 }).withMessage('Sự kiện không hợp lệ').toInt(),
+  body('event_id', 'Sự kiện không hợp lệ')
+    .custom((value) => typeof value === 'number' || typeof value === 'string')
+    .bail()
+    .isInt({ min: 1, max: Number.MAX_SAFE_INTEGER })
+    .toInt(),
   body('qr_token')
+    .isString()
+    .withMessage('Mã vé phải là chuỗi ký tự')
+    .bail()
     .trim()
     .matches(/^[0-9a-fA-F]{8,64}$/)
-    .withMessage('Mã vé không hợp lệ'),
-  body('method').optional().isIn(['qr', 'manual']).withMessage('Cách check-in không hợp lệ'),
+    .withMessage('Mã vé không hợp lệ')
+    .bail()
+    .custom((token, { req }) => req.body.method !== 'qr' || token.length === 64)
+    .withMessage('Mã QR không đầy đủ. Hãy quét lại hoặc nhập mã tay.'),
+  body('method')
+    .optional()
+    .custom((value) => ['qr', 'manual'].includes(value))
+    .withMessage('Cách check-in không hợp lệ'),
 ];
 
 const VISIBILITY = ['public', 'attendees', 'paid'];

@@ -125,8 +125,8 @@ async function checkinPage(req, res) {
 
 /** POST /api/organizer/checkin */
 async function checkinApi(req, res) {
-  const body = { ...req.body, method: req.body.method || 'qr' };
-  res.ok(await organizerService.checkin(req.session.user.id, orgId(req), body));
+  const { event_id, qr_token, method = qr_token.length === 64 ? 'qr' : 'manual' } = req.body;
+  res.ok(await organizerService.checkin(req.session.user.id, orgId(req), { event_id, qr_token, method }));
 }
 
 /** GET /organizer/events/:id/videos — O08 (P5.08) */

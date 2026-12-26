@@ -10,7 +10,7 @@
         <p class="text-secondary small mb-3"><%= fmtDateTime(ticket.start_at) %> – <%= fmtDateTime(ticket.end_at) %></p>
         <% if (ticket.status === 'valid' && ticket.qr_data_url) { %>
           <img class="img-fluid mx-auto d-block mb-2" src="<%= ticket.qr_data_url %>" width="320" height="320" alt="Mã QR check-in của vé">
-          <p class="small text-secondary mb-3">Mã nhập tay: <code class="user-select-all"><%= ticket.qr_token.slice(0, 16) %>…</code></p>
+          <p class="small text-secondary mb-3">Mã nhập tay: <code class="user-select-all"><%= ticket.qr_token.slice(0, 16) %></code></p>
           <% if (ticket.checked_in_at) { %><div class="alert alert-success py-2">Đã check-in lúc <%= fmtDateTime(ticket.checked_in_at) %></div><% } %>
         <% } else { %>
           <div class="alert alert-secondary"><%= ticket.status === 'refund_pending' ? 'Vé đã huỷ, đang chờ hoàn tiền.' : 'Vé đã huỷ.' %></div>
