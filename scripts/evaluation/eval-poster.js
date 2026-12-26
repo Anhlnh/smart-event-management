@@ -15,8 +15,8 @@ function validateLabel(label) {
   }
 }
 
-async function evaluateItem(it, label, dir, generate) {
-  const row = {
+function emptyRow(it, label, error = '') {
+  return {
     id: it.id,
     label,
     model: '',
@@ -26,8 +26,12 @@ async function evaluateItem(it, label, dir, generate) {
     images: '',
     seconds_total: '',
     seconds_per_image: '',
-    error: '',
+    error,
   };
+}
+
+async function evaluateItem(it, label, dir, generate) {
+  const row = emptyRow(it, label);
   try {
     if (!/^p\d+$/.test(it.id)) throw new Error('Mã mô tả poster không hợp lệ');
     const started = Date.now();
@@ -56,6 +60,19 @@ async function evaluateItem(it, label, dir, generate) {
   }
 }
 
+async function runBatch(items, label, evaluate, writeCsv) {
+  // Đánh dấu lại toàn bộ lượt trước khi ghi đè ảnh cùng nhãn từ lần chạy cũ.
+  const name = `poster_${label}.csv`;
+  const rows = items.map((it) => emptyRow(it, label, 'Chưa chạy'));
+  writeCsv(name, rows);
+  for (const [index, it] of items.entries()) {
+    rows[index] = await evaluate(it, index);
+    writeCsv(name, rows);
+    const row = rows[index];
+    console.info(`${it.id} ${row.error ? `✘ ${row.error}` : `✔ ${COUNT} ảnh, ${row.seconds_total} giây`}`);
+  }
+}
+
 async function main() {
   const { RESULTS, readJson, sleep, writeCsv, sessionUser, withRetry, arg } = require('./_common');
   const { generatePosters } = require('../../src/ai/poster');
@@ -65,9 +82,9 @@ async function main() {
   const dir = path.join(RESULTS, 'posters', label);
   fs.mkdirSync(dir, { recursive: true });
   const organizer = await sessionUser('organizer2@sems.local');
-  const rows = [];
-  for (const it of readJson('poster_prompts.json')) {
-    const row = await evaluateItem(it, label, dir, () =>
+  const evaluate = async (it, index) => {
+    if (index > 0) await sleep(delay);
+    return evaluateItem(it, label, dir, () =>
       withRetry(() =>
         generatePosters(organizer.organizer_id, organizer.id, {
           title: it.title,
@@ -77,11 +94,8 @@ async function main() {
         }),
       ),
     );
-    rows.push(row);
-    console.info(`${it.id} ${row.error ? `✘ ${row.error}` : `✔ ${COUNT} ảnh, ${row.seconds_total} giây`}`);
-    await sleep(delay);
-  }
-  writeCsv(`poster_${label}.csv`, rows);
+  };
+  await runBatch(readJson('poster_prompts.json'), label, evaluate, writeCsv);
 }
 
 if (require.main === module) {
@@ -94,4 +108,4 @@ if (require.main === module) {
     .finally(() => db.pool.end());
 }
 
-module.exports = { evaluateItem, validateLabel };
+module.exports = { evaluateItem, runBatch, validateLabel };

@@ -185,6 +185,8 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
   sinh ảnh. Nếu thiếu lượt, sai mô tả, tệp lỗi hoặc chưa đủ ảnh, xem `errors` trong `results/poster_summary.json`.
   Khi đó không có điểm CLIP chính thức và CSV điểm chỉ chứa tiêu đề. Khi đủ 80 ảnh, đối chiếu trung bình
   của cả 80 điểm với ngưỡng 0,28 trước khi làm tròn. Điểm ảnh tốt nhất mỗi mô tả chỉ để tham khảo.
+- Khi sinh lại với cùng nhãn, CSV được đặt về trạng thái chưa chạy rồi cập nhật sau mỗi lượt.
+  Nếu quá trình bị ngắt, các dòng chưa chạy sẽ không dùng ảnh cũ. Dùng nhãn khác để giữ lần đo trước.
 - `within_20s` đếm số lượt đủ bốn ảnh mất tối đa 20 giây, gồm cả thời gian dựng prompt và thử lại.
   Xác nhận riêng phần cứng là GPU T4 trước khi kết luận về thời gian.
 - Khảo sát ít nhất 10 người, chấm 1–5 theo ba tiêu chí đúng chủ đề, thẩm mỹ và dùng được làm ảnh bìa.
@@ -249,7 +251,20 @@ Notebook dựng MySQL + seed, bật ai-service với mô hình thật, rồi ch�
 | AI03      | `node scripts/evaluation/eval-rag.js`                                                             | `results/rag.csv`, `rag_summary.json`               |
 | AI04      | `node scripts/evaluation/eval-poster.js` rồi `python scripts/evaluation/clip_score.py`            | `results/posters/`, `poster_summary.json`           |
 | AI05      | `prepare_sentiment.py` → `train_sentiment.py` → `eval_sentiment.py`                               | `results/sentiment.csv`, `sentiment_confusion.json` |
-| Tổng hợp  | `python scripts/evaluation/summarize.py`                                                          | `results/summary.md`                                |
+| Tổng hợp  | `python scripts/evaluation/summarize.py`                                                          | `results/summary.md` và `results/charts/*.svg`        |
 
 Các script Node dùng đúng code của app (`src/ai/...`) nên số liệu phản ánh đúng hành vi trên web. AI03 chế độ `cosine`
 (không rerank) lấy thẳng 5 đoạn có cosine cao nhất, vì ngưỡng `RAG_MIN_SCORE` chỉ áp được lên điểm của reranker.
+
+### Biểu đồ cho báo cáo
+
+Chạy lệnh tổng hợp từ thư mục gốc sau khi cập nhật kết quả. Lệnh chỉ đọc các tệp đánh giá và
+`public/css/tokens.css`, không gọi mô hình. Mở `results/summary.md` và chọn biểu đồ được liên kết
+trong từng phần. Giữ thư mục `charts/` bên cạnh tệp Markdown khi sao chép. Từng tệp SVG cũng có thể
+chèn trực tiếp vào slide. Chỉ số trên thang 0–1 được hiển thị theo phần trăm, CLIPScore giữ thang 0–2,5.
+
+Biểu đồ chỉ xuất hiện trong báo cáo khi có số liệu. Nếu CSV sinh poster mới hơn lần chấm CLIP,
+chạy lại `clip_score.py` trước khi tổng hợp. AI05 dùng thêm `sentiment_classes.csv` và
+`sentiment_confusion.json` để vẽ F1 từng nhãn và tìm cặp nhãn nhầm nhiều nhất theo số câu.
+Mẫu số trong bảng lỗi là tổng số câu thực sự mang nhãn đó. Nếu các tệp không khớp về số lượng,
+chạy lại `eval_sentiment.py` trên cùng dữ liệu trước khi dùng biểu đồ chi tiết.
