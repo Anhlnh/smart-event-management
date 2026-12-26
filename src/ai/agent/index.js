@@ -84,7 +84,10 @@ async function runAgentTurn({ user = null, guestKey = null, sessionId = null, me
       contents,
       ...(allowTools ? { tools } : {}),
     });
-    const fnCalls = allowTools ? response.functionCalls || [] : [];
+    const fnCalls = allowTools ? (response.functionCalls ?? []) : [];
+    if (!Array.isArray(fnCalls) || fnCalls.some((fc) => typeof fc?.name !== 'string' || !fc.name.trim())) {
+      throw new AppError('AI_UNAVAILABLE', 'Trợ lý trả yêu cầu tra cứu không hợp lệ, vui lòng thử lại.', 503);
+    }
     if (!fnCalls.length) {
       reply = (response.text || '').trim();
       break;
@@ -101,7 +104,8 @@ async function runAgentTurn({ user = null, guestKey = null, sessionId = null, me
           : { result: { error: 'Đã hết số lần gọi công cụ cho lượt này' } };
       addCards(cards, out.cards);
       if (out.handoff) handoff = out.handoff;
-      await save(sid, 'tool', fc.name, { args: fc.args || {}, result: out.result });
+      // Giữ nguyên cả giá trị sai kiểu để bộ đánh giá chấm đúng tham số do mô hình sinh.
+      await save(sid, 'tool', fc.name, { args: fc.args === undefined ? {} : fc.args, result: out.result });
       parts.push({
         functionResponse: { name: fc.name, response: { result: out.result }, ...(fc.id ? { id: fc.id } : {}) },
       });

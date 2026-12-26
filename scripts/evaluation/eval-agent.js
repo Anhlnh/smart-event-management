@@ -5,16 +5,8 @@
 // --retry-errors: chỉ chạy lại các câu bị lỗi dịch vụ (503/429) trong results/agent.csv cũ rồi ghi đè kết quả gộp.
 // Ghi results/agent.csv và results/agent_summary.json.
 const crypto = require('crypto');
-const { TOOLS } = require('../../src/ai/agent/tools');
-
-const schemas = new Map(TOOLS.map((tool) => [tool.name, tool.parametersJsonSchema]));
+const { parseToolArgs } = require('../../src/ai/agent/arguments');
 const normalize = (value) => String(value).trim().toLowerCase();
-
-function hasValue(value, type) {
-  if (type !== 'integer') return typeof value === 'string' && value.trim() !== '';
-  const number = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
-  return Number.isSafeInteger(number) && number > 0;
-}
 
 function judge(expect, first, error) {
   // Chỉ một lượt thành công mới có thể được tính đúng khi nhãn cho phép không gọi hàm.
@@ -24,16 +16,14 @@ function judge(expect, first, error) {
     const allowed = accepted.includes(null);
     return { toolOk: allowed, argsOk: allowed, missing: [] };
   }
-  const schema = schemas.get(first.name);
-  if (!schema || !accepted.includes(first.name)) return { toolOk: false, argsOk: false, missing: [] };
-  const args = first.args || {};
+  const parsed = parseToolArgs(first.name, first.args);
+  if (!parsed || !accepted.includes(first.name)) return { toolOk: false, argsOk: false, missing: [] };
   const fixed = expect.args || {};
-  // Với nhãn nhiều lựa chọn (a40), chỉ xét tham số bắt buộc của hàm thực sự được gọi.
-  const keys = new Set([...Object.keys(fixed), ...(expect.args_present || []), ...(schema.required || [])]);
+  // Chấm cả bộ lọc sai do mô hình tự thêm dù nhãn không yêu cầu bộ lọc đó.
+  const keys = new Set([...Object.keys(fixed), ...(expect.args_present || []), ...Object.keys(parsed.errors)]);
   const missing = [...keys].filter((key) => {
-    const value = args[key];
-    if (!hasValue(value, schema.properties[key]?.type)) return true;
-    return Object.hasOwn(fixed, key) && normalize(value) !== normalize(fixed[key]);
+    if (Object.hasOwn(parsed.errors, key) || !Object.hasOwn(parsed.values, key)) return true;
+    return Object.hasOwn(fixed, key) && normalize(parsed.values[key]) !== normalize(fixed[key]);
   });
   return { toolOk: true, argsOk: missing.length === 0, missing };
 }
@@ -85,7 +75,7 @@ async function main() {
       calls = tools.length;
       if (tools.length) {
         const p = typeof tools[0].payload === 'string' ? JSON.parse(tools[0].payload) : tools[0].payload;
-        first = { name: tools[0].content, args: (p && p.args) || {} };
+        first = { name: tools[0].content, args: p?.args };
       }
     } catch (err) {
       error = `${err.code || ''} ${err.message}`.trim() || 'Lượt đánh giá thất bại';
@@ -97,7 +87,7 @@ async function main() {
       message: it.message,
       expected_tool: Array.isArray(it.expect.tool) ? it.expect.tool.map(String).join(' / ') : String(it.expect.tool),
       got_tool: first ? first.name : 'null',
-      got_args: first ? first.args : {},
+      got_args: JSON.stringify(first ? first.args : {}),
       tool_ok: v.toolOk ? 1 : 0,
       args_ok: v.toolOk && v.argsOk ? 1 : 0,
       missing_args: v.missing.join('|'),
