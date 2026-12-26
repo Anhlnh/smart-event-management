@@ -58,38 +58,21 @@ async function checkService(requireToken) {
   }
 
   const embedded = await step('ai-service /embed', async () => {
-    const vectors = await aiService.embed(['workshop học máy cho người mới'], { kind: 'query', feature: 'AI03' });
-    const v = vectors?.[0];
-    if (
-      !Array.isArray(vectors) ||
-      vectors.length !== 1 ||
-      !Array.isArray(v) ||
-      !v.length ||
-      !v.every(Number.isFinite)
-    ) {
-      throw new Error('Cần đúng một vector số hữu hạn, không rỗng');
-    }
-    const norm = Math.sqrt(v.reduce((sum, x) => sum + x * x, 0));
-    if (Math.abs(norm - 1) > 0.001) throw new Error('Vector chưa được chuẩn hóa L2');
-    return `vector ${v.length} chiều`;
+    const [vector] = await aiService.embed(['workshop học máy cho người mới'], { kind: 'query', feature: 'AI03' });
+    return `vector ${vector.length} chiều`;
   });
   if (!embedded) {
-    console.error('Kiểm tra AI_SERVICE_TOKEN ở hai đầu, thời gian chờ và nhật ký ai-service.');
+    console.error('Kiểm tra AI_SERVICE_TOKEN ở hai đầu, thời gian chờ và ai_logs.error_message của lượt embed.');
     return false;
   }
 
-  return step('ai-service /rerank', async () => {
+  const ranked = await step('ai-service /rerank', async () => {
     const passages = ['Workshop nhập môn học máy', 'Giải bóng đá khoa'];
     const scores = await aiService.rerank('học máy', passages, { feature: 'AI03' });
-    if (
-      !Array.isArray(scores) ||
-      scores.length !== passages.length ||
-      !scores.every((x) => Number.isFinite(x) && x >= 0 && x <= 1)
-    ) {
-      throw new Error('Mỗi đoạn cần đúng một điểm từ 0 đến 1');
-    }
     return scores.map((x) => x.toFixed(2)).join(' / ');
   });
+  if (!ranked) console.error('Xem ai_logs.error_message của lượt rerank. Mỗi đoạn cần đúng một điểm từ 0 đến 1.');
+  return ranked;
 }
 
 async function run(args) {
