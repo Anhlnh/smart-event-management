@@ -127,6 +127,11 @@ async function indexSearch(documents) {
       feature: 'AI01',
       kind: 'embed',
       timeoutMs: 120000,
+      validateResult(data) {
+        if (data?.indexed !== documents.length) {
+          throw new Error(`/search/index chưa xác nhận đủ ${documents.length} tài liệu`);
+        }
+      },
       summary: { input: `${documents.length} tài liệu`, output: (d) => `${d.indexed} đã lập chỉ mục` },
     },
   );
@@ -144,6 +149,25 @@ async function search({ query, types, topK = 10, mode = 'hybrid_rerank' }, { use
       feature: 'AI01',
       userId,
       kind: 'search',
+      validateResult(data) {
+        if (data?.mode !== mode || !Array.isArray(data.results) || data.results.length > topK) {
+          throw new Error('/search trả sai chế độ hoặc danh sách kết quả không hợp lệ');
+        }
+        const seen = new Set();
+        for (const hit of data.results) {
+          const match = typeof hit?.id === 'string' && /^(event|video|speaker):([1-9]\d*)$/.exec(hit.id);
+          if (!match || !Number.isSafeInteger(Number(match[2])) || seen.has(hit.id)) {
+            throw new Error('/search trả mã tài liệu không hợp lệ hoặc bị lặp');
+          }
+          if (hit.type !== match[1] || (types && !types.includes(hit.type))) {
+            throw new Error('/search trả sai loại tài liệu');
+          }
+          if (!Number.isFinite(hit.score) || hit.score < 0) {
+            throw new Error('/search trả điểm xếp hạng không hợp lệ');
+          }
+          seen.add(hit.id);
+        }
+      },
       summary: { input: `${mode}: ${query}`, output: (d) => d.results.map((r) => r.id).join(',') },
     },
   );
