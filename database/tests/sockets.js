@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiểm thử nền Socket.IO + thông báo (P6.04, P6.06): npm run test:sockets
+// Kiểm thử Socket.IO, thông báo và phiên hỏi đáp (P6.04, P6.06, P5.10): npm run test:sockets
 // Dựng server giống src/server.js (Express + Socket.IO dùng chung session), kết nối bằng WebSocket có sẵn của Node
 // theo giao thức Engine.IO v4 (không cần cài socket.io-client), rồi kiểm tra notify.send() tới đúng phòng user:<id>.
 const assert = require('node:assert/strict');
@@ -18,6 +18,7 @@ function connect(base, cookie) {
     });
     const events = [];
     const waiters = [];
+    let ackId = 0;
     ws.onmessage = ({ data }) => {
       const msg = String(data);
       if (msg.startsWith('0'))
@@ -25,8 +26,11 @@ function connect(base, cookie) {
       else if (msg === '2')
         ws.send('3'); // ping → pong
       else if (msg.startsWith('40')) resolve(client);
-      else if (msg.startsWith('42')) {
-        const [name, payload] = JSON.parse(msg.slice(2));
+      else if (msg.startsWith('42') || msg.startsWith('43')) {
+        // Socket.IO gửi sự kiện 42[...] hoặc xác nhận 43<id>[kết quả].
+        const start = msg.indexOf('[');
+        const data = JSON.parse(msg.slice(start));
+        const [name, payload] = msg.startsWith('43') ? [`ack:${msg.slice(2, start)}`, data[0]] : data;
         events.push({ name, payload });
         waiters.splice(0).forEach((w) => w());
       }
@@ -35,6 +39,13 @@ function connect(base, cookie) {
     const client = {
       events,
       close: () => ws.close(),
+      async emit(name, payload) {
+        const id = ++ackId;
+        ws.send(`42${id}${JSON.stringify([name, payload])}`);
+        const ack = await this.waitFor(`ack:${id}`);
+        assert.ok(ack, `Không nhận được phản hồi ${name}`);
+        return ack;
+      },
       async waitFor(name, ms = 2000) {
         const deadline = Date.now() + ms;
         while (Date.now() < deadline) {
@@ -49,6 +60,60 @@ function connect(base, cookie) {
       },
     };
   });
+}
+
+async function testQa(base, eventId) {
+  const staff = new Browser(base);
+  await staff.login('organizer@sems.local');
+  const path = '/api/organizer/qa-sessions';
+  const result = await staff.api('POST', path, { event_id: eventId, title: 'Hỏi đáp trực tiếp' });
+  assert.equal(result.status, 201);
+  const { id, code } = result.data.data;
+  const cookie = `ss.sid=${staff.cookies.get('ss.sid')}`;
+  const mc = await connect(base, cookie);
+  const guest = await connect(base, null);
+  let resumed;
+  try {
+    const page = await staff.req(`/organizer/qa/${id}`);
+    assert.equal(page.status, 200);
+    assert.match(page.html, /Quét để đặt câu hỏi/);
+    assert.match(page.html, /data:image\/png;base64,/);
+    const joined = await mc.emit('qa:join', { code });
+    assert.equal(joined.qa_session_id, id);
+    assert.equal(joined.status, 'open');
+    assert.equal((await guest.emit('qa:join', { code })).status, 'open');
+
+    const question = { qa_session_id: id, content: 'Có tài liệu không?', display_name: 'An' };
+    assert.equal((await guest.emit('qa:ask', question)).ok, true);
+    const questions = async () => (await staff.api('GET', `${path}/${id}/questions`)).data.data;
+    const [first] = await questions();
+    assert.equal(first.content, question.content);
+    const change = (status) => staff.api('PUT', `/api/organizer/qa-questions/${first.id}`, { status });
+    for (const status of ['pinned', 'answered', 'hidden']) {
+      assert.equal((await change(status)).data.data.status, status);
+    }
+    assert.equal((await questions())[0].status, 'hidden');
+    const close = await staff.api('POST', `${path}/${id}/close`);
+    assert.equal(close.data.data.status, 'closed');
+    for (const client of [mc, guest]) {
+      assert.deepEqual(await client.waitFor('qa:status'), { status: 'closed' });
+      const updates = client.events.filter((e) => e.name === 'qa:questions');
+      assert.ok(updates.some((e) => e.payload.questions[0]?.status === 'pinned'));
+      assert.deepEqual(updates.at(-1).payload.questions, [], 'không phát câu ẩn qua phòng công khai');
+    }
+    assert.equal((await guest.emit('qa:ask', question)).error.code, 'CONFLICT');
+    mc.close();
+    resumed = await connect(base, cookie);
+    assert.equal((await resumed.emit('qa:join', { code })).status, 'closed');
+    const closed = await staff.req(`/organizer/qa/${id}`);
+    assert.match(closed.html, /Quét để xem câu hỏi/);
+    assert.match(closed.html, /data-qa-close hidden/);
+    console.info('  ✔ MC và khán giả nhận trạng thái đóng, kết nối lại đúng phiên và không nhận câu ẩn qua socket');
+  } finally {
+    guest.close();
+    mc.close();
+    resumed?.close();
+  }
 }
 
 async function main() {
@@ -110,6 +175,7 @@ async function main() {
                CURDATE() + INTERVAL 1 DAY + INTERVAL 9 HOUR, CURDATE() + INTERVAL 1 DAY + INTERVAL 11 HOUR, 'published', NOW())`,
     );
     createdEvents.push(ev.insertId);
+    await testQa(base, ev.insertId);
     const tt = await db.query("INSERT INTO ticket_types (event_id, name, price, quantity) VALUES (?, 'Vé', 10000, 5)", [
       ev.insertId,
     ]);

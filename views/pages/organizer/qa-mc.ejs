@@ -7,16 +7,14 @@
     <div>
       <span class="ss-eyebrow"><a href="/organizer/events/<%= qa.event_id %>/qa"><%= qa.event_title %></a><% if (qa.session_title) { %> · <%= qa.session_title %><% } %></span>
       <h1><%= qa.title %></h1>
-      <p class="mb-0"><span class="ss-badge <%= qa.status === 'open' ? 'ss-badge-success' : 'ss-badge-dark' %>" data-qa-status><%= qa.status === 'open' ? 'Đang mở' : 'Đã đóng' %></span> <span class="small text-secondary ms-2" data-qa-conn></span></p>
+      <p class="mb-0" role="status"><span class="ss-badge <%= qa.status === 'open' ? 'ss-badge-success' : 'ss-badge-dark' %>" data-qa-status><%= qa.status === 'open' ? 'Đang mở' : 'Đã đóng' %></span> <span class="small text-secondary ms-2" data-qa-conn></span></p>
     </div>
-    <% if (qa.status === 'open') { %>
-      <button class="btn btn-outline-danger" type="button" data-qa-close><i class="bi bi-stop-circle me-1" aria-hidden="true"></i>Đóng phiên</button>
-    <% } %>
+    <button class="btn btn-outline-danger" type="button" data-qa-close <%= qa.status === 'open' ? '' : 'hidden' %>><i class="bi bi-stop-circle me-1" aria-hidden="true"></i>Đóng phiên</button>
   </div>
   <div class="row g-4">
     <div class="col-lg-4">
       <section class="ss-panel text-center" aria-labelledby="qaJoinHead">
-        <h2 id="qaJoinHead" class="h6 fw-bold mb-2">Quét để đặt câu hỏi</h2>
+        <h2 id="qaJoinHead" class="h6 fw-bold mb-2"><%= qa.status === 'open' ? 'Quét để đặt câu hỏi' : 'Quét để xem câu hỏi' %></h2>
         <img class="img-fluid ss-qa-qr" src="<%= qr %>" alt="Mã QR mở trang hỏi đáp <%= url %>" width="640" height="640">
         <p class="display-6 fw-bold mb-1 ss-qa-code"><%= qa.code %></p>
         <p class="small text-break mb-0"><a href="<%= url %>" target="_blank" rel="noopener"><%= url %></a></p>
@@ -31,7 +29,7 @@
             <label class="form-check-label small" for="qaShowHidden">Hiện câu đã ẩn</label>
           </div>
         </div>
-        <div data-qa-empty <%= questions.length ? 'hidden' : '' %>><%- include('../../partials/components/empty-state', { message: 'Chưa có câu hỏi nào. Chiếu mã QR để khán giả tham gia.', icon: 'bi-chat-square-text' }) %></div>
+        <div data-qa-empty <%= questions.length ? 'hidden' : '' %>><%- include('../../partials/components/empty-state', { message: 'Chưa có câu hỏi nào để hiển thị.', icon: 'bi-chat-square-text' }) %></div>
         <ol class="list-unstyled mb-0" data-qa-mc-list aria-live="polite" data-initial="<%= JSON.stringify(questions) %>"></ol>
       </section>
     </div>
