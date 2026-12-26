@@ -36,14 +36,26 @@ function page(session, sessionStorage) {
   const elements = new Map();
   const events = {};
   const node = () => ({
-    addEventListener() {},
+    listeners: {},
+    addEventListener(type, fn) {
+      this.listeners[type] = fn;
+    },
+    dispatchEvent(event) {
+      return this.listeners[event.type]?.(event);
+    },
+    style: {},
     querySelector,
-    querySelectorAll: () => [],
+    querySelectorAll(selector) {
+      return selector === '.ss-chat-msg' ? this.children.slice() : [];
+    },
     setAttribute() {},
     classList: { toggle() {} },
     focus() {},
     children: [],
     append(...children) {
+      for (const child of children) {
+        child.remove = () => this.children.splice(this.children.indexOf(child), 1);
+      }
       this.children.push(...children);
     },
   });
@@ -69,8 +81,36 @@ function page(session, sessionStorage) {
     },
   };
   const document = { ...node(), createElement: node };
-  script.runInNewContext({ window, document });
+  script.runInNewContext({ window, document, CustomEvent });
   return { root, window, document, chat: window.ssChat, rows: querySelector('[data-chat-log]').children, events };
+}
+
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+function mountSupport({ window, document }, get) {
+  const listeners = {};
+  const sent = [];
+  window.api.get = get;
+  window.ssNotifySocket = {
+    connected: true,
+    on(name, fn) {
+      listeners[name] = fn;
+    },
+    timeout() {
+      return this;
+    },
+    emit(name, payload, ack) {
+      sent.push({ name, ...payload });
+      ack(null, { ok: true });
+    },
+  };
+  support.runInNewContext({ window, document, setTimeout, clearTimeout });
+  return { listeners, sent };
+}
+
+function submit(view, text) {
+  view.root.querySelector('textarea').value = text;
+  view.root.querySelector('[data-chat-form]').dispatchEvent({ type: 'submit', preventDefault() {} });
 }
 
 function startChat(session, store) {
@@ -129,7 +169,7 @@ test('Sau khi đổi tài khoản chỉ đồng bộ tin hỗ trợ của ngư�
       status: 'connected',
       messages: [{ id: 21, sender: 'staff', content: 'Chào người dùng mới' }],
     });
-    support.runInNewContext({ window, document });
+    support.runInNewContext({ window, document, setTimeout, clearTimeout });
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(rows.length, 1);
     assert.equal(chat.getState().items[0].text, 'Chào người dùng mới');
@@ -210,4 +250,169 @@ test('Quay lại cùng phiên khi hội thoại không thay đổi thì hiện l
   assert.equal(view.root.hidden, false);
   view.chat.push({ role: 'user', text: 'Hỏi tiếp' });
   assert.equal(JSON.parse(store.getItem(key)).items.length, 2);
+});
+
+test('Chờ trợ lý trả lời xong mới cho bắt đầu cuộc trò chuyện mới', async () => {
+  const view = page({}, storage());
+  const reset = view.root.querySelector('[data-chat-reset]');
+  const reply = Promise.withResolvers();
+  view.window.api.post = () => reply.promise;
+  submit(view, 'Có sự kiện nào?');
+  assert.equal(reset.disabled, true);
+  reset.dispatchEvent({ type: 'click' });
+  assert.equal(view.chat.getState().items.length, 1);
+  reply.resolve({ session_id: 88, reply: 'Có hội thảo ngày mai.' });
+  await tick();
+  assert.equal(view.chat.getState().session_id, 88);
+  assert.equal(reset.disabled, false);
+  reset.dispatchEvent({ type: 'click' });
+  assert.equal(view.rows.length, 0);
+  assert.equal(view.chat.getState().session_id, null);
+});
+
+test('Đang khôi phục phiên hỗ trợ thì giữ tin nháp, không gửi sang AI kể cả khi nhấn Enter', async () => {
+  const session = { user: { id: 7 } };
+  const store = storage();
+  startChat(session, store);
+  const view = page(session, store);
+  const input = view.root.querySelector('textarea');
+  const current = Promise.withResolvers();
+  const calls = [];
+  view.window.api.post = (url) => calls.push(url);
+  const { sent } = mountSupport(view, () => current.promise);
+  submit(view, 'Chờ hỗ trợ');
+  input.dispatchEvent({ type: 'keydown', key: 'Enter', preventDefault() {} });
+  assert.deepEqual(calls, []);
+  assert.equal(input.value, 'Chờ hỗ trợ');
+  assert.equal(view.root.querySelector('[data-chat-reset]').disabled, true);
+  current.reject(new Error('Mất mạng'));
+  await tick();
+  input.dispatchEvent({ type: 'keydown', key: 'Enter', preventDefault() {} });
+  assert.deepEqual(sent, [{ name: 'support:message', support_session_id: 47, content: 'Chờ hỗ trợ' }]);
+  assert.deepEqual(calls, []);
+});
+
+test('Chuyển qua nút hoặc qua AI đều gửi đúng phiên nhân viên ngay khi có mã, không tạo phiên trùng', async () => {
+  for (const auto of [false, true]) {
+    const view = page({ user: { id: 7 } }, storage());
+    const handoff = view.root.querySelector('[data-chat-handoff]');
+    const reset = view.root.querySelector('[data-chat-reset]');
+    const current = Promise.withResolvers();
+    const calls = [];
+    view.window.api.post = async (url) => {
+      calls.push(url);
+      const result = { support_session_id: 51 };
+      return auto ? { session_id: 7, reply: 'Đã chuyển', handoff: result } : result;
+    };
+    const { sent, listeners } = mountSupport(view, async () => null);
+    await tick();
+    view.window.api.get = () => current.promise;
+    if (auto) submit(view, 'Gặp nhân viên');
+    else handoff.dispatchEvent({ type: 'click' });
+    await tick();
+    assert.equal(reset.disabled, true);
+    assert.equal(handoff.disabled, true);
+    handoff.dispatchEvent({ type: 'click' });
+    reset.dispatchEvent({ type: 'click' });
+    submit(view, 'Kiểm tra vé');
+    assert.deepEqual(sent, [{ name: 'support:message', support_session_id: 51, content: 'Kiểm tra vé' }]);
+    assert.deepEqual(calls, [auto ? '/api/agent/chat' : '/api/agent/handoff']);
+    current.resolve({ id: 51, status: 'connected', messages: [] });
+    await tick();
+    reset.dispatchEvent({ type: 'click' });
+    listeners['support:message']({ id: 2, support_session_id: 51, sender: 'staff', content: 'Tôi đã nhận' });
+    assert.equal(view.chat.getState().items.at(-1).text, 'Tôi đã nhận');
+    assert.equal(view.chat.getState().support.id, 51);
+  }
+});
+
+test('Đóng hỗ trợ mở lại trợ lý, phản hồi đồng bộ cũ không làm sống lại phiên đã đóng', async () => {
+  const view = page({ user: { id: 7 } }, storage());
+  const reset = view.root.querySelector('[data-chat-reset]');
+  const session = { id: 34, status: 'waiting', messages: [] };
+  const { listeners } = mountSupport(view, async () => session);
+  await tick();
+  const older = Promise.withResolvers();
+  view.window.api.get = () => older.promise;
+  listeners['support:accepted']({ support_session_id: 34, staff_name: 'Lan' });
+  listeners['support:closed']({ support_session_id: 34 });
+  await tick();
+  assert.equal(reset.disabled, false);
+  reset.dispatchEvent({ type: 'click' });
+  older.resolve({ ...session, status: 'connected' });
+  await tick();
+  assert.ok(!view.chat.getState().support);
+  assert.equal(view.chat.getState().items.length, 0);
+  assert.equal(view.root.querySelector('[data-chat-handoff]').disabled, false);
+  const calls = [];
+  view.window.api.post = async (url) => {
+    calls.push(url);
+    return { session_id: 92, reply: 'Xin chào' };
+  };
+  submit(view, 'Chào trợ lý');
+  await tick();
+  assert.deepEqual(calls, ['/api/agent/chat']);
+});
+
+test('Tin Socket.IO đến trước lịch sử vẫn hiện theo thứ tự và không lặp lại', async () => {
+  const view = page({ user: { id: 7 } }, storage());
+  const { listeners } = mountSupport(view, async () => null);
+  await tick();
+  const current = Promise.withResolvers();
+  view.window.api.get = () => current.promise;
+  view.document.dispatchEvent({ type: 'ss:support-requested', detail: { support_session_id: 51 } });
+  const messages = [1, 2, 3].map((id) => ({ id, sender: 'staff', content: String(id), support_session_id: 51 }));
+  listeners['support:message'](messages[1]);
+  listeners['support:message'](messages[2]);
+  current.resolve({ id: 51, status: 'connected', messages: messages.slice(0, 2) });
+  await tick();
+  assert.deepEqual(
+    Array.from(view.chat.getState().items, (m) => m.text),
+    ['1', '2', '3'],
+  );
+});
+
+test('Bản nháp cho nhân viên chỉ được gửi sang trợ lý sau khi người dùng xác nhận', async () => {
+  const view = page({ user: { id: 7 } }, storage());
+  const { listeners } = mountSupport(view, async () => ({ id: 14, status: 'connected', messages: [] }));
+  await tick();
+  const input = view.root.querySelector('textarea');
+  input.value = 'Câu hỏi riêng';
+  input.dispatchEvent({ type: 'input' });
+  listeners['support:closed']({ support_session_id: 14 });
+  const calls = [];
+  view.window.api.post = async (url) => {
+    calls.push(url);
+    return { reply: 'Đã nhận' };
+  };
+  let prompts = 0;
+  view.window.ui = { confirm: async () => ++prompts === 2 };
+  input.dispatchEvent({ type: 'keydown', key: 'Enter', preventDefault() {} });
+  await tick();
+  assert.equal(prompts, 1);
+  assert.deepEqual(calls, []);
+  assert.equal(input.value, 'Câu hỏi riêng');
+  submit(view, input.value);
+  await tick();
+  assert.deepEqual(calls, ['/api/agent/chat']);
+});
+
+test('Lỗi gửi đến muộn không ghi đè bản nháp hoặc chèn tin của phiên hỗ trợ vào cuộc trò chuyện mới', async () => {
+  const view = page({ user: { id: 7 } }, storage());
+  const { listeners } = mountSupport(view, async () => ({ id: 14, status: 'waiting', messages: [] }));
+  await tick();
+  let acknowledge;
+  view.window.ssNotifySocket.emit = (_name, _payload, ack) => {
+    acknowledge = ack;
+  };
+  submit(view, 'Tin riêng cho nhân viên');
+  listeners['support:closed']({ support_session_id: 14 });
+  view.root.querySelector('[data-chat-reset]').dispatchEvent({ type: 'click' });
+  const input = view.root.querySelector('textarea');
+  input.value = 'Tìm sự kiện trực tuyến';
+  input.dispatchEvent({ type: 'input' });
+  acknowledge(new Error('Quá thời gian chờ'));
+  await tick();
+  assert.equal(input.value, 'Tìm sự kiện trực tuyến');
+  assert.equal(view.chat.getState().items.length, 0);
 });

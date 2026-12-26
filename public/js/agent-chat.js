@@ -25,12 +25,17 @@
   const form = root.querySelector('[data-chat-form]');
   const input = form.querySelector('textarea');
   const sendBtn = form.querySelector('[type="submit"]');
+  const resetBtn = root.querySelector('[data-chat-reset]');
+  const handoffBtn = root.querySelector('[data-chat-handoff]');
   const statusEl = root.querySelector('[data-chat-status]');
   const loggedIn = root.dataset.loggedIn === '1';
 
   let state = load();
   let busy = false;
+  let restoring = loggedIn; // support-chat.js xác nhận người nhận sau khi tải trang
   let supportSender = null; // hàm gửi tin cho nhân viên (support-chat.js gắn vào khi có phiên hỗ trợ)
+  let draftRecipient; // undefined khi chưa soạn, null cho trợ lý, hoặc mã phiên nhân viên
+  const recipient = () => state.support?.id ?? null;
 
   function readCache() {
     try {
@@ -160,10 +165,21 @@
     render(item);
   }
 
+  function updateControls() {
+    sendBtn.disabled = busy || restoring;
+    resetBtn.disabled = sendBtn.disabled || Boolean(supportSender);
+    handoffBtn.disabled = resetBtn.disabled;
+    input.placeholder = restoring
+      ? 'Đang kiểm tra phiên hỗ trợ…'
+      : supportSender
+        ? 'Nhắn cho nhân viên hỗ trợ…'
+        : 'Nhập câu hỏi…';
+  }
+
   function setBusy(on) {
     busy = on;
     typing.hidden = !on;
-    sendBtn.disabled = on;
+    updateControls();
     if (on) log.scrollTop = log.scrollHeight;
   }
 
@@ -206,14 +222,29 @@
 
   async function send(text) {
     const message = text.trim();
-    if (!message || busy) return;
+    if (!message || sendBtn.disabled) return; // Enter và câu hỏi gợi ý cũng đi qua đây
+    const target = recipient();
+    if (draftRecipient !== undefined && draftRecipient !== target) {
+      const name = target === null ? 'trợ lý AI' : 'nhân viên hỗ trợ';
+      const confirmed = await window.ui.confirm(`Người nhận đã thay đổi. Gửi bản nháp này cho ${name}?`, {
+        okText: 'Gửi',
+      });
+      if (!confirmed || sendBtn.disabled || recipient() !== target || input.value.trim() !== message) return;
+    }
+    draftRecipient = undefined;
     if (supportSender) {
+      const session = state.support;
       input.value = '';
       autoSize();
       try {
         await supportSender(message); // tin của mình hiện khi server phát lại support:message
       } catch (err) {
-        input.value = message;
+        if (state.support !== session) return; // Không đưa tin riêng cho nhân viên vào phiên khác.
+        if (!input.value) {
+          input.value = message;
+          draftRecipient = target;
+          autoSize();
+        }
         push({ role: 'system', text: err.message || 'Chưa gửi được tin nhắn.' });
       }
       return;
@@ -246,6 +277,7 @@
   }
 
   async function handoff() {
+    if (handoffBtn.disabled) return;
     if (!loggedIn) {
       push({
         role: 'system',
@@ -254,7 +286,6 @@
       });
       return;
     }
-    if (busy) return;
     setBusy(true);
     try {
       const body = { session_id: state.session_id || null };
@@ -302,12 +333,13 @@
   }
 
   root.querySelectorAll('[data-chat-toggle]').forEach((b) => b.addEventListener('click', () => setOpen(panel.hidden)));
-  root.querySelector('[data-chat-handoff]').addEventListener('click', handoff);
+  handoffBtn.addEventListener('click', handoff);
   // Nút bất kỳ trên trang có data-chat-open sẽ mở khung chat (vd trang FAQ).
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-chat-open]')) setOpen(true);
   });
-  root.querySelector('[data-chat-reset]').addEventListener('click', () => {
+  resetBtn.addEventListener('click', () => {
+    if (resetBtn.disabled) return;
     state = { session_id: null, items: [], open: true };
     save();
     log.querySelectorAll('.ss-chat-msg').forEach((n) => n.remove());
@@ -325,11 +357,16 @@
       send(input.value);
     }
   });
-  input.addEventListener('input', autoSize);
+  input.addEventListener('input', () => {
+    if (!input.value.trim()) draftRecipient = undefined;
+    else if (draftRecipient === undefined) draftRecipient = recipient();
+    autoSize();
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !panel.hidden) setOpen(false);
   });
 
+  updateControls();
   state.items.forEach(render);
   if (state.open) setOpen(true);
 
@@ -341,8 +378,9 @@
       statusEl.textContent = text;
     },
     setSupportSender: (fn) => {
+      restoring = false;
       supportSender = fn;
-      input.placeholder = fn ? 'Nhắn cho nhân viên hỗ trợ…' : 'Nhập câu hỏi…';
+      updateControls();
     },
     getState: () => state,
     save,
