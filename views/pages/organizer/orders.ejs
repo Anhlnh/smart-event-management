@@ -19,7 +19,10 @@
           <h2 id="revHead" class="h6 fw-bold">Doanh thu theo sự kiện</h2>
           <ul class="list-unstyled mb-0 small">
             <% revenue.forEach(function (r) { %>
-              <li class="d-flex justify-content-between gap-3 py-1 border-bottom"><span><%= r.title %> <span class="text-secondary">(<%= r.paid_orders %> đơn)</span></span><strong><%= r.revenue ? fmtMoney(r.revenue) : '0 ₫' %></strong></li>
+              <li class="d-flex flex-column flex-sm-row justify-content-between gap-1 gap-sm-3 py-2 border-bottom">
+                <span><%= r.title %> <span class="text-secondary">(<%= r.paid_orders %> đơn)</span></span>
+                <strong class="flex-shrink-0"><%= r.revenue ? fmtMoney(r.revenue) : '0 ₫' %></strong>
+              </li>
             <% }) %>
           </ul>
         </section>
@@ -47,8 +50,8 @@
               <% items.forEach(function (o) { %>
                 <tr>
                   <td><code><%= o.order_code %></code><span class="d-block small text-secondary"><%= fmtDateTime(o.created_at) %><%= o.source === 'agent' ? ' · qua trợ lý' : '' %></span></td>
-                  <td><%= o.full_name %><span class="d-block small text-secondary"><%= o.email %></span></td>
-                  <td class="small"><%= o.event_title %><span class="d-block text-secondary"><%= o.quantity %> vé</span></td>
+                  <td class="ss-table-text"><%= o.full_name %><span class="d-block small text-secondary"><%= o.email %></span></td>
+                  <td class="ss-table-text small"><%= o.event_title %><span class="d-block text-secondary"><%= o.quantity %> vé</span></td>
                   <td class="text-end"><%= fmtMoney(o.total_amount) %></td>
                   <td><span class="ss-badge <%= stl[o.status][1] %>"><%= stl[o.status][0] %></span></td>
                 </tr>

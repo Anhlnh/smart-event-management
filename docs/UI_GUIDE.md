@@ -69,6 +69,19 @@ Khi chèn chuỗi người dùng nhập vào HTML bằng JS, luôn qua `ui.escap
 | published, valid, paid, ready | `text-bg-success` |
 | rejected, cancelled, failed | `text-bg-danger` |
 
+## Kiểm tra bố cục ban tổ chức và quản trị (P2.06)
+
+Dùng dữ liệu thử ở 360, 768 và 1280 px. Thử thêm 992 px khi sidebar xuất hiện và 1200 px khi lưới thống kê đổi số cột.
+
+| Trang | Cách thử và kết quả cần thấy |
+| --- | --- |
+| Các trang dùng sidebar | Dưới 992 px, mở và đóng menu của từng vai trò. Từ 992 px, sidebar rộng 240 px và không che nội dung. |
+| O01, A01, A08 | Kiểm tra cả nhóm 3, 4 và 6 thẻ. Ở 1280 px, mỗi nhóm chiếm trọn một hàng. Ở 360 px, hai cột không đè nhau và ngày trên biểu đồ 7 ngày đọc được. |
+| O11, O13 | Chọn sự kiện có tên dài và doanh thu 1.234.567.890 ₫. Đọc đủ số tiền và đơn vị, kể cả khi tên sự kiện xuống dòng. |
+| A03, A06 | Thử email dài hơn 80 ký tự. Nội dung phải xuống dòng trong khung và các nút duyệt, từ chối, ẩn, giữ vẫn nhìn thấy. |
+| O05, O13, A04, A08 | Dùng `ss-table-text` cho ô email hoặc nội dung dài. Khi bảng rộng hơn màn hình, chỉ cuộn ngang trong `table-responsive`. |
+| O02, O12, A02, A03, A06 | Chọn bộ lọc cuối cùng. Các lựa chọn và trạng thái đang chọn phải hiển thị đủ trong khung. |
+
 ## Thư viện frontend (CDN, đã cho phép trong CSP)
 
 | Thư viện | Thẻ | Dùng ở |
