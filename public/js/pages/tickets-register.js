@@ -52,7 +52,7 @@ $(function () {
         window.location.href = '/me/tickets';
         return;
       }
-      ui.toast('Đăng ký thành công, vé đã gửi qua email', 'success');
+      ui.toast('Đăng ký thành công. Xem mã QR trong mục Vé của tôi.', 'success');
       window.location.href = res.ticket_ids.length === 1 ? `/me/tickets/${res.ticket_ids[0]}` : '/me/tickets';
     } catch (err) {
       submitting = false;

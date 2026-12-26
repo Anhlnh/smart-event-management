@@ -74,11 +74,14 @@ async function main() {
     );
     assert.match(mail.html, /cid:qr-\d+@sems/);
     const noti = await waitFor(() =>
-      db.one("SELECT id FROM notifications WHERE user_id = 8 AND type = 'ticket_issued' AND title LIKE ?", [
+      db.one("SELECT body, link FROM notifications WHERE user_id = 8 AND type = 'ticket_issued' AND title LIKE ?", [
         `%${free.slug}%`,
       ]),
     );
     assert.ok(noti, 'phải có thông báo vé phát hành');
+    assert.equal(noti.link, '/me/tickets');
+    assert.match(noti.body, /Vé của tôi/);
+    assert.doesNotMatch(noti.body, /đã gửi/i);
     console.info(
       '  ✔ Đăng ký vé miễn phí: chặn vượt giới hạn, phát vé ngay, email 2 mã QR + .ics, thông báo trong web',
     );

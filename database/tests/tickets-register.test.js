@@ -54,8 +54,11 @@ function page(post) {
   }
   const $ = (selector) => (typeof selector === 'function' ? selector() : fields[selector.slice(1)]);
   const location = { href: '' };
+  const toasts = [];
   const ui = {
-    toast() {},
+    toast(message) {
+      toasts.push(message);
+    },
     setLoading(button, busy) {
       button.disabled = busy;
     },
@@ -63,6 +66,7 @@ function page(post) {
   script.runInNewContext({ $, window: { location }, api: { post }, ui });
   return {
     ...fields,
+    toasts,
     location,
     choose(price) {
       ticket.price = price;
@@ -113,4 +117,6 @@ test('Gửi lỗi mở lại biểu mẫu, đổi sang vé miễn phí và thử
   await view.submit();
   assert.equal(attempts, 2);
   assert.equal(view.location.href, '/me/tickets/42');
+  assert.match(view.toasts[0], /Vé của tôi/);
+  assert.doesNotMatch(view.toasts[0], /đã gửi/i);
 });
