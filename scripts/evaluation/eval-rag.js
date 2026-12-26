@@ -7,7 +7,7 @@
 // Chỉ số mỗi chế độ:
 //   retrieval_hit  : trang/tài liệu đúng nằm trong các đoạn đưa cho Gemini (không phụ thuộc LLM)
 //   answer_ok      : found đúng + đủ answer_keys + trích đúng nguồn (câu có đáp án)
-//   refuse_ok      : trả found=false cho câu tài liệu không có
+//   refuse_ok      : trả found=false cho câu tài liệu không có, lỗi dịch vụ tính 0
 // Ghi results/rag.csv và results/rag_summary.json.
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +25,8 @@ const {
   arg,
 } = require('./_common');
 const { MIME_PDF, MIME_DOCX, indexDocument } = require('../../src/ai/rag/indexer');
-const { answerQuestion, retrieve } = require('../../src/ai/rag/answer');
+const { answerQuestion } = require('../../src/ai/rag/answer');
+const env = require('../../src/config/env');
 
 const EVENT_ID = 6;
 const DOCS = [
@@ -62,70 +63,70 @@ async function ensureDocuments() {
   return ids;
 }
 
+// Tách từng cụm chữ số để "5" không khớp "15", nhưng "8" vẫn khớp "08:00".
 const norm = (s) =>
   String(s || '')
+    .normalize('NFC')
     .toLowerCase()
-    .normalize('NFC');
+    .replace(/\d+/g, (n) => ` ${n.replace(/^0+(?=\d)/, '')} `);
 const matchSource = (src, docIds, list) =>
   list.some((c) => c.document_id === docIds[src.document] && (src.page === null || c.page === src.page));
 
-(async () => {
-  const items = readJson('rag.json');
-  const modes = (arg('modes', 'rerank,cosine') || '').split(',').filter((m) => MODES[m]);
-  const delay = Number(arg('delay', 4000));
-  const retryErrors = process.argv.includes('--retry-errors');
-  const old = retryErrors ? readCsv('rag.csv') : [];
-  const redo = new Set(old.filter((r) => r.error).map((r) => `${r.id}:${r.mode}`));
-  const docIds = await ensureDocuments();
-  const rows = [];
-  for (const it of items) {
-    for (const mode of modes) {
-      if (retryErrors && !redo.has(`${it.id}:${mode}`)) continue;
-      const opt = MODES[mode];
-      let error = '';
-      let out = { answer: '', citations: [], found: false };
-      let hit = '';
-      try {
-        const r = await retrieve(EVENT_ID, it.question, opt);
-        if (it.found) {
-          hit = matchSource(
-            it.source,
-            docIds,
-            r.chunks.map((c) => ({ document_id: c.document_id, page: c.page_number })),
-          )
-            ? 1
-            : 0;
-        }
-        out = await withRetry(() => answerQuestion(EVENT_ID, it.question, opt));
-      } catch (err) {
-        error = `${err.code || ''} ${err.message}`.trim();
-      }
-      const keysOk = it.answer_keys.every((k) => norm(out.answer).includes(norm(k)));
-      const srcOk = it.found ? matchSource(it.source, docIds, out.citations) : true;
-      rows.push({
-        id: it.id,
-        mode,
-        question: it.question,
-        expected_found: it.found ? 1 : 0,
-        got_found: out.found ? 1 : 0,
-        retrieval_hit: hit,
-        keys_ok: it.found ? (keysOk ? 1 : 0) : '',
-        source_ok: it.found ? (srcOk ? 1 : 0) : '',
-        answer_ok: it.found ? (out.found && keysOk && srcOk ? 1 : 0) : '',
-        refuse_ok: it.found ? '' : out.found ? 0 : 1,
-        answer: out.answer,
-        citations: out.citations,
-        error,
+async function evaluateItem(item, mode, docIds) {
+  let error = '';
+  let hit = '';
+  let out;
+  try {
+    out = await withRetry(() => {
+      // Chỉ ghi nhận truy hồi của lần thử cuối cùng.
+      hit = '';
+      return answerQuestion(item.event_id, item.question, {
+        ...MODES[mode],
+        onRetrieved(chunks) {
+          if (!item.found) return;
+          const sources = chunks.map((c) => ({ document_id: c.document_id, page: c.page_number }));
+          hit = Number(matchSource(item.source, docIds, sources));
+        },
       });
-      console.info(`${it.id} [${mode}] found=${out.found} ${error}`);
-      await sleep(delay);
-    }
+    });
+  } catch (err) {
+    error = `${err.code || ''} ${err.message}`.trim() || 'Lượt đánh giá thất bại';
   }
-  const all = retryErrors ? mergeRetry(old, rows, (r) => `${r.id}:${r.mode}`) : rows;
-  writeCsv('rag.csv', all);
-  const summary = { feature: 'AI03', model: process.env.GEMINI_MODEL_MAIN, modes: {} };
-  const one = (v) => Number(v) === 1;
-  for (const mode of [...new Set(all.map((x) => x.mode))]) {
+  const answer = out?.answer ?? '';
+  const citations = out?.citations ?? [];
+  const text = norm(answer);
+  const keysOk = item.found && item.answer_keys.every((k) => text.includes(norm(k)));
+  const sourceOk = item.found && matchSource(item.source, docIds, citations);
+  return {
+    id: item.id,
+    mode,
+    question: item.question,
+    expected_found: Number(item.found),
+    got_found: out ? Number(out.found) : '',
+    retrieval_hit: hit,
+    keys_ok: item.found ? Number(keysOk) : '',
+    source_ok: item.found ? Number(sourceOk) : '',
+    answer_ok: item.found ? Number(out?.found === true && keysOk && sourceOk) : '',
+    refuse_ok: item.found ? '' : Number(out?.found === false),
+    answer,
+    citations,
+    error,
+  };
+}
+
+const rowKey = (r) => `${r.id}:${r.mode}`;
+const one = (v) => Number(v) === 1;
+
+function mergeResults(old, rows) {
+  // CSV cũ có thể ghi got_found=0 và refuse_ok=1 khi lỗi, kể cả ở chế độ không được chạy lại.
+  return mergeRetry(old, rows, rowKey).map((r) =>
+    r.error ? { ...r, got_found: '', refuse_ok: one(r.expected_found) ? '' : 0 } : r,
+  );
+}
+
+function summarize(all) {
+  const summary = { feature: 'AI03', model: env.gemini.modelMain, modes: {} };
+  for (const mode of new Set(all.map((x) => x.mode))) {
     const r = all.filter((x) => x.mode === mode);
     const pos = r.filter((x) => one(x.expected_found));
     const neg = r.filter((x) => !one(x.expected_found));
@@ -139,10 +140,48 @@ const matchSource = (src, docIds, list) =>
       errors: r.filter((x) => x.error).length,
     };
   }
+  return summary;
+}
+
+async function main() {
+  const items = readJson('rag.json');
+  const modes = (arg('modes', 'rerank,cosine') || '').split(',').map((m) => m.trim());
+  if (modes.some((m) => !Object.hasOwn(MODES, m)) || new Set(modes).size !== modes.length) {
+    throw new Error('Chọn --modes rerank, cosine hoặc rerank,cosine. Mỗi chế độ chỉ dùng một lần.');
+  }
+  const delay = Number(arg('delay', 4000));
+  const retryErrors = process.argv.includes('--retry-errors');
+  const old = retryErrors ? readCsv('rag.csv') : [];
+  const redo = new Set(old.filter((r) => r.error && modes.includes(r.mode)).map(rowKey));
+  if (retryErrors && !redo.size) {
+    console.info('Không có câu lỗi cần chạy lại trong các chế độ đã chọn.');
+    return;
+  }
+  const docIds = await ensureDocuments();
+  const rows = [];
+  for (const it of items) {
+    for (const mode of modes) {
+      if (retryErrors && !redo.has(`${it.id}:${mode}`)) continue;
+      const row = await evaluateItem(it, mode, docIds);
+      rows.push(row);
+      console.info(`${it.id} [${mode}] ${row.error || `found=${Boolean(row.got_found)}`}`);
+      await sleep(delay);
+    }
+  }
+  const all = retryErrors ? mergeResults(old, rows) : rows;
+  writeCsv('rag.csv', all);
+  const summary = summarize(all);
   writeJson('rag_summary.json', summary);
   console.info(JSON.stringify(summary, null, 2));
-  await db.pool.end();
-})().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+}
+
+if (require.main === module) {
+  main()
+    .catch((err) => {
+      console.error(err);
+      process.exitCode = 1;
+    })
+    .finally(() => db.pool.end());
+}
+
+module.exports = { evaluateItem, mergeResults, summarize };

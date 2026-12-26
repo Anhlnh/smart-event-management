@@ -74,13 +74,21 @@ def main() -> None:
     if rag:
         parts.append(
             table(
-                ["Chế độ", "Truy hồi đúng đoạn", "Trả lời đúng", "Trích đúng nguồn", "Từ chối đúng"],
+                ["Chế độ", "Truy hồi đúng đoạn", "Trả lời đúng", "Trích đúng nguồn", "Từ chối đúng", "Lượt lỗi"],
                 [
-                    [m, v["retrieval_hit"], v["answer_accuracy"], v["citation_accuracy"], v["refuse_accuracy"]]
+                    [
+                        m,
+                        v["retrieval_hit"],
+                        v["answer_accuracy"],
+                        v["citation_accuracy"],
+                        v["refuse_accuracy"],
+                        v.get("errors", "–"),
+                    ]
                     for m, v in rag["modes"].items()
                 ],
             )
         )
+        parts.append("\nTỉ lệ trả lời đúng và từ chối đúng tính trên toàn bộ câu hỏi của từng nhóm, kể cả lượt lỗi.")
     else:
         parts.append("_chưa chạy_")
 

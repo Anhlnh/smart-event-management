@@ -125,8 +125,16 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
   Không tải tay trước vì tên tài liệu lưu qua O09 bỏ đuôi tệp, dễ tạo bản trùng khi chạy script.
 - `answer_keys`: mọi ý phải xuất hiện trong câu trả lời (không phân biệt hoa thường). `source`: tài liệu (và trang với PDF)
   phải nằm trong `citations`. DOCX không có số trang nên `page` là `null`.
+  Chấm từng cụm chữ số, nên “5” không khớp “15” và “8” khớp “08:00”. Đọc lại các câu có phủ định trước khi báo cáo
+  vì so từ khóa có thể tính cả “không được” khi đáp án yêu cầu “được”.
 - `found: false` (6 câu): tài liệu không có thông tin, trợ lý phải trả `found: false`, không bịa.
 - Chỉ số: tỉ lệ đúng (đủ ý + trích đúng nguồn) trên 35 câu, tỉ lệ từ chối đúng trên 6 câu; so sánh có / không rerank.
+- `retrieval_hit` dựa trên các đoạn được chọn ngay trong lượt trả lời. Nếu Gemini lỗi sau khi truy hồi,
+  vẫn giữ kết quả truy hồi. Lượt lỗi có `got_found` trống, tính 0 điểm trả lời hoặc từ chối và vẫn nằm trong mẫu số.
+- Dùng `node scripts/evaluation/eval-rag.js --retry-errors` để chạy lại các cặp câu và chế độ bị lỗi trong
+  `results/rag.csv`. Khi chuyển từ cách chấm cũ, chạy lại cả hai chế độ trên DB thử vì điểm các câu thành công
+  được giữ nguyên khi chạy lại riêng các lỗi. Dùng `node --test scripts/evaluation/eval-rag.test.js` để kiểm tra
+  cách chấm ngoại tuyến.
 
 ## poster_prompts.json (AI04)
 
