@@ -224,7 +224,16 @@ So sánh sau khi chuẩn hóa Unicode NFC, chữ hoa thường và khoảng tr�
 Không truyền `--model` để chỉ chạy TF-IDF (1–2 gram) và Logistic Regression với seed 42. Mô hình học từ
 `train.csv` của UIT. Đọc riêng hai dòng `uit_vsfc` và `sems_events` trong `scripts/evaluation/results/sentiment.csv`
 để so sánh accuracy và macro-F1. Trong `sentiment_confusion.json`, hàng là nhãn thật và cột là nhãn dự đoán
-theo thứ tự `negative`, `neutral`, `positive`. Sao lưu kết quả cần giữ trước khi chạy lại vì hai tệp này sẽ được ghi đè.
+theo thứ tự `negative`, `neutral`, `positive`.
+
+`sentiment_classes.csv` tách kết quả từng hệ thống và tập kiểm thử thành ba dòng. Mỗi dòng ghi số câu
+mang nhãn thật (`support`), số lần mô hình dự đoán nhãn đó (`predicted`), số lần đúng (`correct`),
+precision, recall và F1. Lớp không được dự đoán có precision bằng 0. Macro-F1 là trung bình F1 của
+cả ba lớp trước khi làm tròn. Dùng `python -m pytest -q scripts/evaluation/test_eval_sentiment.py` để kiểm tra.
+
+Sao lưu kết quả cần giữ trước khi chạy lại vì ba tệp này sẽ được ghi đè. Script kiểm tra nhãn, số dự đoán
+và tên mô hình trước khi ghi. Khi dùng nhiều `--model`, chọn các thư mục có tên cuối khác nhau để phân biệt
+trong báo cáo. Mỗi mô hình được nạp lần lượt để giảm lượng bộ nhớ cần dùng.
 
 ## Chạy đánh giá (P1.12)
 
