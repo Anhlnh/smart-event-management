@@ -473,30 +473,38 @@ const ATTENDEE_FROM = `FROM tickets t
   JOIN ticket_types tt ON tt.id = t.ticket_type_id
   LEFT JOIN checkins c ON c.ticket_id = t.id
  WHERE t.event_id = ? AND t.status IN ('valid', 'refund_pending')
-   AND (? = '' OR u.full_name LIKE ? OR u.email LIKE ?)
+   AND (? = '' OR LOCATE(?, u.full_name) > 0 OR LOCATE(?, u.email) > 0)
    AND (? = 0 OR t.ticket_type_id = ?)
    AND (? = '' OR (? = 'yes' AND c.id IS NOT NULL) OR (? = 'no' AND c.id IS NULL))`;
 
 function attendeeParams(eventId, { q = '', ticket_type_id = 0, checked = '' }) {
-  const like = `%${q}%`;
+  // Tìm chuỗi nguyên văn, kể cả khi địa chỉ email chứa "_" hoặc "%".
   const tt = Number(ticket_type_id) || 0;
-  return [eventId, q, like, like, tt, tt, checked, checked, checked];
+  return [eventId, q, q, q, tt, tt, checked, checked, checked];
 }
 
 const ATTENDEE_COLS = `SELECT t.id AS ticket_id, u.full_name, u.email, u.phone, tt.name AS ticket_type, t.status,
        t.issued_at, c.checked_in_at, c.method AS checkin_method `;
 
-async function listAttendees(organizerId, eventId, filters, paging) {
+async function listAttendees(organizerId, eventId, filters, paging, { errors, exportCsv } = {}) {
   const event = await getOwnEvent(organizerId, eventId);
+  const ticketTypes = await db.query('SELECT id, name FROM ticket_types WHERE event_id = ? ORDER BY price, id', [
+    eventId,
+  ]);
+  if (filters.ticket_type_id && !ticketTypes.some((t) => t.id === Number(filters.ticket_type_id))) {
+    errors = { ...errors, ticket_type_id: 'Loại vé không thuộc sự kiện này' };
+  }
+  // Không bỏ qua bộ lọc sai rồi hiển thị hoặc tải xuống toàn bộ người đăng ký.
+  if (errors) return { event, ticketTypes, errors };
   const params = attendeeParams(eventId, filters);
-  const [items, totalRow, ticketTypes, summary] = await Promise.all([
+  if (exportCsv) return exportAttendeesCsv(event, params);
+  const [items, totalRow, summary] = await Promise.all([
     db.query(ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at DESC, t.id DESC LIMIT ? OFFSET ?', [
       ...params,
       paging.limit,
       paging.offset,
     ]),
     db.one('SELECT COUNT(*) AS n ' + ATTENDEE_FROM, params),
-    db.query('SELECT id, name FROM ticket_types WHERE event_id = ? ORDER BY price, id', [eventId]),
     db.one(
       `SELECT COUNT(*) AS total, COUNT(c.id) AS checked_in
          FROM tickets t LEFT JOIN checkins c ON c.ticket_id = t.id
@@ -506,6 +514,7 @@ async function listAttendees(organizerId, eventId, filters, paging) {
   ]);
   return {
     event,
+    errors: null,
     items,
     ticketTypes,
     summary: { total: Number(summary.total), checked_in: Number(summary.checked_in) },
@@ -521,12 +530,8 @@ function csvCell(v) {
 }
 
 /** CSV UTF-8 có BOM (Excel đọc đúng tiếng Việt), theo cùng bộ lọc với bảng. */
-async function exportAttendeesCsv(organizerId, eventId, filters) {
-  const event = await getOwnEvent(organizerId, eventId);
-  const rows = await db.query(
-    ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at, t.id',
-    attendeeParams(eventId, filters),
-  );
+async function exportAttendeesCsv(event, params) {
+  const rows = await db.query(ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at DESC, t.id DESC', params);
   const fmt = (v) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm') : '');
   const lines = [
     ['Mã vé', 'Họ tên', 'Email', 'Điện thoại', 'Loại vé', 'Trạng thái vé', 'Ngày đăng ký', 'Check-in lúc'],
@@ -1148,7 +1153,6 @@ module.exports = {
   getCheckinInfo,
   checkin,
   listAttendees,
-  exportAttendeesCsv,
   listSpeakers,
   createSpeaker,
   updateSpeaker,

@@ -8,6 +8,7 @@ const {
   createEventRules,
   updateEventRules,
   speakerRules,
+  attendeeRules,
   checkinRules,
   createVideoRules,
   updateVideoRules,
@@ -39,7 +40,7 @@ router.post('/organizer/profile', organizerOnly, profileRules, validate, control
 router.get('/organizer/events/new', organizerOnly, controller.newEventPage);
 router.get('/organizer/events/:id/edit', organizerOnly, idParam, validate, controller.editEventPage);
 router.get('/organizer/events/:id/speakers', organizerOnly, idParam, validate, controller.speakersPage);
-router.get('/organizer/events/:id/attendees', organizerOnly, idParam, validate, controller.attendeesPage);
+router.get('/organizer/events/:id/attendees', organizerOnly, attendeeRules, validate, controller.attendeesPage);
 router.get('/organizer/events/:id/checkin', organizerOnly, idParam, validate, controller.checkinPage);
 router.get('/organizer/events/:id/videos', organizerOnly, idParam, validate, controller.videosPage);
 router.get('/organizer/events/:id/documents', organizerOnly, idParam, validate, controller.documentsPage);

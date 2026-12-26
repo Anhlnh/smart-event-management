@@ -88,6 +88,24 @@ const speakerRules = [
   body('bio').optional({ values: 'falsy' }).trim().isLength({ max: 5000 }).withMessage('Giới thiệu tối đa 5000 ký tự'),
 ];
 
+const attendeeRules = [
+  ...idParam,
+  query('q', 'Nhập một tên hoặc email, tối đa 191 ký tự').optional().isString().bail().trim().isLength({ max: 191 }),
+  query('ticket_type_id', 'Loại vé không hợp lệ')
+    .optional({ values: 'falsy' })
+    .isString()
+    .bail()
+    .isInt({ min: 1, max: Number.MAX_SAFE_INTEGER }),
+  query('checked', 'Trạng thái check-in không hợp lệ')
+    .optional({ values: 'falsy' })
+    .isString()
+    .bail()
+    .isIn(['yes', 'no']),
+  query('export', 'Chỉ hỗ trợ xuất CSV').optional().isString().bail().equals('csv'),
+  query('page', 'Trang không hợp lệ').optional().isString().bail().isInt({ min: 1, max: 2147483647 }),
+  query('limit', 'Mỗi trang có từ 1 đến 50 vé').optional().isString().bail().isInt({ min: 1, max: 50 }),
+];
+
 const checkinRules = [
   body('event_id', 'Sự kiện không hợp lệ')
     .custom((value) => typeof value === 'number' || typeof value === 'string')
@@ -262,6 +280,7 @@ module.exports = {
   feedbackRules,
   createVideoRules,
   updateVideoRules,
+  attendeeRules,
   checkinRules,
   speakerRules,
   videoSignatureRules,
