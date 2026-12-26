@@ -156,6 +156,33 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
   (không commit). Không trộn 300 câu này vào tập train.
 - Nhận xét trong `database/seed.sql` chỉ có 36 câu khác nhau, nên không dùng làm tập đánh giá.
 
+### Chạy baseline AI05 trên CPU (P1.11)
+
+Chạy từ thư mục gốc trong môi trường Python riêng. Nguồn mặc định là
+[UIT-VSFC của nhóm UIT NLP](https://huggingface.co/datasets/uitnlp/vietnamese_students_feedback).
+Script giữ cách chia gốc gồm 11.426 câu train, 1.583 câu dev và 3.166 câu test. Tập validation được lưu thành `dev.csv`.
+
+```sh
+python -m pip install datasets pyarrow pandas scikit-learn pytest
+python scripts/evaluation/prepare_sentiment.py
+python -m pytest -q scripts/evaluation/test_prepare_sentiment.py
+python scripts/evaluation/eval_sentiment.py
+```
+
+Nếu đã có [tệp gốc của UIT](https://huggingface.co/datasets/uitnlp/vietnamese_students_feedback/blob/7b56c6cb1c9c8523249f407044c838660df3811a/vietnamese_students_feedback.py),
+đặt từng cặp `sents.txt` và `sentiments.txt` trong các thư mục `train/`, `dev/`, `test/` dưới
+`ai-service/training/data/uit-vsfc/`. Thay lệnh chuẩn bị ở trên bằng
+`python scripts/evaluation/prepare_sentiment.py --raw-dir ai-service/training/data/uit-vsfc`.
+Chế độ này chỉ dùng thư viện chuẩn Python. Mỗi dòng văn bản tương ứng một dòng nhãn (0 tiêu cực, 1 trung tính, 2 tích cực).
+
+Trước khi ghi CSV, script kiểm tra số dòng, nhãn, văn bản trống và câu trùng giữa các tập, kể cả tập SEMS.
+So sánh sau khi chuẩn hóa Unicode NFC, chữ hoa thường và khoảng trắng. Câu lặp trong cùng tập được giữ nguyên.
+
+Không truyền `--model` để chỉ chạy TF-IDF (1–2 gram) và Logistic Regression với seed 42. Mô hình học từ
+`train.csv` của UIT. Đọc riêng hai dòng `uit_vsfc` và `sems_events` trong `scripts/evaluation/results/sentiment.csv`
+để so sánh accuracy và macro-F1. Trong `sentiment_confusion.json`, hàng là nhãn thật và cột là nhãn dự đoán
+theo thứ tự `negative`, `neutral`, `positive`. Sao lưu kết quả cần giữ trước khi chạy lại vì hai tệp này sẽ được ghi đè.
+
 ## Chạy đánh giá (P1.12)
 
 Cách nhanh nhất là chạy notebook `scripts/evaluation/SEMS_eval_colab.ipynb` trên Colab có GPU T4
