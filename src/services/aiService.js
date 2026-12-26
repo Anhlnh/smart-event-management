@@ -214,6 +214,24 @@ async function sentiment(texts, { userId } = {}) {
       feature: 'AI05',
       userId,
       kind: 'classify',
+      validateResult(data) {
+        const model = typeof data?.model === 'string' ? data.model.trim() : '';
+        if (!model || model.toLowerCase() === 'rating') {
+          throw new Error('/sentiment thiếu tên mô hình hợp lệ');
+        }
+        // Kết quả ghép theo vị trí. Thiếu một phần tử có thể làm lệch nhãn của cả lô.
+        if (!Array.isArray(data.results) || data.results.length !== texts.length) {
+          throw new Error(`/sentiment cần đúng ${texts.length} kết quả`);
+        }
+        for (const result of data.results) {
+          if (!['positive', 'neutral', 'negative'].includes(result?.label)) {
+            throw new Error('/sentiment trả nhãn cảm xúc không hợp lệ');
+          }
+          if (!Number.isFinite(result.score) || result.score < 0 || result.score > 1) {
+            throw new Error('/sentiment cần điểm từ 0 đến 1 cho mỗi nhận xét');
+          }
+        }
+      },
       summary: { input: `${texts.length} nhận xét`, output: (d) => d.results.map((r) => r.label).join(',') },
     },
   );
