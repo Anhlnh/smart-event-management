@@ -165,7 +165,11 @@ function eventFilterSql(filters, includePast) {
   const params = [];
   if (filters.time === 'upcoming') where.push(upcoming);
   if (filters.time === 'past') where.push('e.end_at < NOW()');
-  if (filters.mode) {
+  // Agent yêu cầu đúng hình thức trước khi giới hạn kết quả. Ý lọc từ câu tìm vẫn chấp nhận sự kiện kết hợp.
+  if (filters.exactMode) {
+    where.push('e.mode = ?');
+    params.push(filters.exactMode);
+  } else if (filters.mode) {
     where.push(filters.mode === 'online' ? "e.mode IN ('online', 'hybrid')" : "e.mode IN ('offline', 'hybrid')");
   }
   if (filters.year) {
@@ -325,12 +329,12 @@ async function browse(filters, includePast) {
  *   applied   ý lọc đọc được từ câu tìm và đang dùng ("Miễn phí", "Cuối tuần").
  *   dropped   ý lọc đã bỏ vì không có gì khớp, để người dùng vẫn thấy kết quả gần đúng.
  *   corrected câu đã sửa lỗi gõ, null nếu không sửa.
- * includePast = false: chỉ sự kiện còn tham gia được (AI02). mode chỉ dùng khi đánh giá (mặc định hybrid_rerank).
+ * AI02 dùng includePast = false và filters.exactMode để lọc hình thức. Tuỳ chọn mode là thuật toán xếp hạng.
  */
 async function search(q, filters = {}, { userId, mode = 'hybrid_rerank', includePast = true } = {}) {
   const { text, intent, labels } = parseIntent(q, filters);
   const applied = labels.map((l) => l.label);
-  if (!hasKeywords(text) && (labels.length || isGeneric(q))) {
+  if (!hasKeywords(text) && (labels.length || filters.exactMode || isGeneric(q))) {
     const found = await browse({ ...filters, ...intent }, includePast);
     return { ...found, engine: 'fulltext', applied, dropped: [], corrected: null };
   }

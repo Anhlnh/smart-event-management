@@ -54,8 +54,19 @@ async function health() {
   }
 }
 
-/** AI01/AI03: vector cho mảng chuỗi. kind = 'query' cho câu hỏi, 'passage' cho tài liệu. */
-async function embed(texts, { kind = 'passage', feature, userId } = {}) {
+// Dùng chung cho phản hồi /embed và vector đã lưu. FastAPI làm tròn từng phần tử đến 6 chữ số.
+function isUnitVector(vector, dimensions) {
+  if (!Array.isArray(vector) || !vector.length || vector.length !== dimensions) return false;
+  let sum = 0;
+  for (const value of vector) {
+    if (!Number.isFinite(value)) return false;
+    sum += value * value;
+  }
+  return Math.abs(Math.sqrt(sum) - 1) <= 0.001;
+}
+
+/** kind = 'query' cho câu hỏi, 'passage' cho tài liệu. expectedDimensions lấy từ lô trước nếu có. */
+async function embed(texts, { kind = 'passage', feature, userId, expectedDimensions } = {}) {
   const data = await call(
     '/embed',
     { texts, kind },
@@ -63,6 +74,16 @@ async function embed(texts, { kind = 'passage', feature, userId } = {}) {
       feature,
       userId,
       kind: 'embed',
+      validateResult(data) {
+        const vectors = data?.vectors;
+        if (!Array.isArray(vectors) || vectors.length !== texts.length) {
+          throw new Error(`/embed cần đúng ${texts.length} vector`);
+        }
+        const dimensions = expectedDimensions ?? vectors[0]?.length;
+        if (!vectors.every((v) => isUnitVector(v, dimensions))) {
+          throw new Error('/embed trả vector sai số chiều hoặc chưa chuẩn hóa L2');
+        }
+      },
       summary: { input: `${texts.length} đoạn (${kind})`, output: (d) => `${d.vectors.length} vector` },
     },
   );
@@ -74,7 +95,22 @@ async function rerank(query, passages, { feature = 'AI03', userId } = {}) {
   const data = await call(
     '/rerank',
     { query, passages },
-    { feature, userId, kind: 'rerank', summary: { input: `${query} | ${passages.length} đoạn`, output: () => 'ok' } },
+    {
+      feature,
+      userId,
+      kind: 'rerank',
+      validateResult(data) {
+        const scores = data?.scores;
+        if (
+          !Array.isArray(scores) ||
+          scores.length !== passages.length ||
+          !scores.every((score) => Number.isFinite(score) && score >= 0 && score <= 1)
+        ) {
+          throw new Error('/rerank cần đúng một điểm từ 0 đến 1 cho mỗi đoạn');
+        }
+      },
+      summary: { input: `${query} | ${passages.length} đoạn`, output: () => 'ok' },
+    },
   );
   return data.scores;
 }
@@ -183,4 +219,4 @@ async function sentiment(texts, { userId } = {}) {
   );
 }
 
-module.exports = { isConfigured, health, embed, rerank, indexSearch, search, generatePoster, sentiment };
+module.exports = { isConfigured, health, isUnitVector, embed, rerank, indexSearch, search, generatePoster, sentiment };

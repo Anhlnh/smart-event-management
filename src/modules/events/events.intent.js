@@ -91,7 +91,13 @@ function parseIntent(q, filters = {}, now = dayjs()) {
     }
   };
   pick(PRICE, 'price');
-  pick(MODE, 'mode');
+  if (filters.exactMode) {
+    // AI02 đã chọn hình thức. Tách phần lặp lại khỏi từ khoá, không bỏ bộ lọc này khi nới điều kiện.
+    for (const { re } of MODE) take(re);
+    if (filters.exactMode === 'hybrid') take(phrase('hybrid'));
+  } else {
+    pick(MODE, 'mode');
+  }
   pick(TIME, 'time');
 
   if (!filters.from && !filters.to) {
