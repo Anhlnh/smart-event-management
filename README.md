@@ -132,7 +132,21 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 | `npm run test:photos`                   | Kiểm thử album ảnh kỷ niệm (O15), nhập ảnh từ link, bộ lọc "Đã diễn ra"                    |
 | `npm run test:security`                 | Rà bảo mật: ma trận quyền mọi route, CSRF, IDOR, rate limit, XSS (docs/SECURITY_REVIEW.md) |
 | `npm run ai:check`                      | Kiểm tra khoá Gemini, tên model và ai-service trên máy thật                                |
+| `npm run ai:check -- --service-only`     | Kiểm tra kết nối Node → ai-service với token, bỏ qua Gemini                                |
 | `npm test`                              | Chạy tất cả kiểm thử (cần MySQL đã nạp schema, procedure, seed)                            |
+
+### Kiểm tra kết nối Node → ai-service (P1.03)
+
+1. Đặt cùng một `AI_SERVICE_TOKEN` cho Node (`.env` ở thư mục gốc) và FastAPI (`ai-service/.env`).
+   Trỏ `AI_SERVICE_URL` của Node tới dịch vụ. Chọn MySQL thử nghiệm vì các lần gọi mô hình có ghi `ai_logs`.
+2. Khởi động FastAPI theo [hướng dẫn ai-service](ai-service/README.md). Có thể dùng `EMBED_BACKEND=hash`
+   và `RERANK_ENABLED=false` để thử kết nối trên CPU.
+3. Tại thư mục gốc, chạy `npm run ai:check -- --service-only`. Lệnh trả mã 0 khi `/health` báo sẵn sàng,
+   `/embed` trả một vector chuẩn hóa L2 và `/rerank` trả hai điểm trong khoảng 0–1.
+
+`/health` công khai. Hai yêu cầu POST gửi `X-AI-Token`, nhưng FastAPI chỉ đối chiếu khi phía Python đã đặt
+`AI_SERVICE_TOKEN`. Nếu `/health` đạt còn `/embed` lỗi, kiểm tra token ở cả hai phía và thời gian tải mô hình
+lần đầu. Để kiểm thử riêng logic của lệnh bằng dữ liệu giả, chạy `node --test scripts/ai-check.test.js`.
 
 ## 6. Ghi chú
 
