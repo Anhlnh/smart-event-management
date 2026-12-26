@@ -34,15 +34,36 @@ def table(headers: list[str], rows: list[list]) -> str:
     return "\n".join(out)
 
 
+def search_rows() -> list[list]:
+    runs = [("Mặc định", "search.csv")]
+    for path in sorted((RESULTS / "search_runs").glob("*.csv")):
+        if path.is_file():
+            runs.append((path.stem, f"search_runs/{path.name}"))
+    return [
+        [
+            label,
+            r.get("queries") or "–",
+            r["mode"],
+            r["recall@5"],
+            r["recall@10"],
+            r["mrr@10"],
+            r["ndcg@10"],
+            r["ms_per_query"],
+        ]
+        for label, name in runs
+        for r in read_csv(name)
+    ]
+
+
 def main() -> None:
     parts = [f"# Kết quả đánh giá AI của SEMS\n\nTạo lúc {datetime.now():%H:%M %d/%m/%Y}.\n"]
 
-    search = read_csv("search.csv")
-    parts.append("## AI01 — Tìm kiếm ngữ nghĩa (100 truy vấn)\n")
+    search = search_rows()
+    parts.append("## AI01 — Tìm kiếm ngữ nghĩa\n")
     parts.append(
         table(
-            ["Chế độ", "Recall@5", "Recall@10", "MRR@10", "nDCG@10", "ms/truy vấn"],
-            [[r["mode"], r["recall@5"], r["recall@10"], r["mrr@10"], r["ndcg@10"], r["ms_per_query"]] for r in search],
+            ["Lần chạy", "Số truy vấn", "Chế độ", "Recall@5", "Recall@10", "MRR@10", "nDCG@10", "ms/truy vấn"],
+            search,
         )
         if search
         else "_chưa chạy_"

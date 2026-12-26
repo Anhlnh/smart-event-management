@@ -53,6 +53,34 @@ Nếu báo lỗi, số câu tính từ 1 theo thứ tự trong `search.json`.
 ID tồn tại vẫn cần được hai thành viên rà về độ phù hợp và khả năng thiếu đáp án. Ví dụ, câu 68 có 13 đáp án
 nên Recall@5 của riêng câu đó tối đa là 5/13 theo cách tính của `eval_search.py`.
 
+### Đo BM25 và so sánh hai mô hình embedding (P1.06)
+
+Chạy trên **ai-service thử riêng** vì `build-index.js` thay toàn bộ chỉ mục. Node đọc `.env` của repo.
+Trong môi trường chạy Python, đặt `AI_SERVICE_URL` và `AI_SERVICE_TOKEN` trùng với cấu hình Node.
+`eval_search.py` đọc biến môi trường của tiến trình, không tự nạp tệp `.env`.
+
+1. Để đo riêng BM25 trên CPU, có thể khởi động ai-service với `EMBED_BACKEND=hash` cho bước lập chỉ mục.
+   Chế độ `bm25` chỉ xếp hạng theo từ khóa. Dùng các lệnh sau từ thư mục gốc.
+
+   ```sh
+   node scripts/evaluation/build-index.js
+   python scripts/evaluation/eval_search.py --bm25-only --label bm25-cpu
+   ```
+
+2. Để đo đủ bốn chế độ, đặt `EMBED_BACKEND=sentence_transformers`, `RERANK_ENABLED=true` và chọn
+   `EMBED_MODEL` cùng `EMBED_QUERY_PROMPT` phù hợp trong cấu hình ai-service. Khởi động lại dịch vụ,
+   chạy lại `node scripts/evaluation/build-index.js`, rồi chạy `python scripts/evaluation/eval_search.py --label embed-a`.
+   Đổi sang mô hình thứ hai, khởi động lại, **lập lại chỉ mục** và chạy với `--label embed-b`.
+   Giữ nguyên dữ liệu, bộ truy vấn, mô hình rerank và phần cứng. Nhãn do người chạy đặt nên cần ghi lại
+   tên và phiên bản mô hình tương ứng. Không lấy điểm các chế độ dùng vector giả để so sánh chất lượng.
+3. Chạy `python scripts/evaluation/summarize.py` để gộp các lần đo vào `results/summary.md`.
+   Mỗi nhãn tạo một tệp `results/search_runs/<label>.csv`. Trùng nhãn thì lệnh dừng trước khi gọi dịch vụ.
+   `--bm25-only` mặc định dùng nhãn `bm25`. Chạy đủ bốn chế độ không có nhãn vẫn ghi đè `results/search.csv`.
+
+Mỗi truy vấn có trọng số bằng nhau. Thời gian trung bình đo từ lúc gửi yêu cầu đến khi đọc xong JSON từ
+`/search`, chưa gồm bước lập chỉ mục hay hiển thị web. Kết quả lặp ID trong top 10 hoặc sai chế độ sẽ dừng
+lần đo. Kiểm tra ngoại tuyến bằng `python -m pytest -q scripts/evaluation/test_eval_search.py scripts/evaluation/test_summarize_search.py`.
+
 ## agent.json (AI02)
 
 ```json
@@ -200,7 +228,7 @@ Notebook dựng MySQL + seed, bật ai-service với mô hình thật, rồi ch�
 
 | Tính năng | Lệnh                                                                                              | Kết quả                                             |
 | --------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| AI01      | `node scripts/evaluation/build-index.js` rồi `python scripts/evaluation/eval_search.py --token …` | `results/search.csv`                                |
+| AI01      | `node scripts/evaluation/build-index.js` rồi `python scripts/evaluation/eval_search.py --label embed-a` | `results/search_runs/embed-a.csv`                    |
 | AI02      | `node scripts/evaluation/eval-agent.js --delay 6000`                                              | `results/agent.csv`, `agent_summary.json`           |
 | AI03      | `node scripts/evaluation/eval-rag.js`                                                             | `results/rag.csv`, `rag_summary.json`               |
 | AI04      | `node scripts/evaluation/eval-poster.js` rồi `python scripts/evaluation/clip_score.py`            | `results/posters/`, `poster_summary.json`           |
