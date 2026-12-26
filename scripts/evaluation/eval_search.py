@@ -4,10 +4,11 @@ Dữ liệu: scripts/evaluation/datasets/search.json
     [{"query": "workshop AI miễn phí cuối tuần", "relevant": ["event:12", "event:30"], "types": ["event"]}, ...]
 Yêu cầu: ai-service đang chạy và đã được Node nạp kho tìm kiếm (POST /search/index).
 
-    python scripts/evaluation/eval_search.py --url http://localhost:8000 --token <AI_SERVICE_TOKEN>
+    python scripts/evaluation/eval_search.py --label embed-a
+    python scripts/evaluation/eval_search.py --bm25-only --label bm25-cpu
 
-In bảng Recall@5, Recall@10, MRR@10, nDCG@10 cho bm25 | dense | hybrid | hybrid_rerank và ghi CSV vào
-scripts/evaluation/results/search.csv (không commit).
+Giữ kết quả mỗi lần chạy có nhãn trong results/search_runs/<label>.csv.
+Chạy đủ 4 chế độ không có nhãn vẫn ghi results/search.csv như trước.
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ import argparse
 import csv
 import json
 import math
+import os
+import re
 import time
 import urllib.request
 from pathlib import Path
@@ -33,6 +36,10 @@ def post(url: str, token: str, body: dict) -> dict:
 
 
 def metrics(ranked: list[str], relevant: set[str]) -> dict:
+    if not relevant:
+        raise ValueError("Truy vấn thiếu đáp án")
+    if len(set(ranked[:10])) != len(ranked[:10]):
+        raise ValueError("Kết quả tìm kiếm lặp ID trong 10 vị trí đầu")
     hits = [1 if r in relevant else 0 for r in ranked[:10]]
     dcg = sum(h / math.log2(i + 2) for i, h in enumerate(hits))
     idcg = sum(1 / math.log2(i + 2) for i in range(min(len(relevant), 10)))
@@ -41,39 +48,66 @@ def metrics(ranked: list[str], relevant: set[str]) -> dict:
         "recall@5": sum(hits[:5]) / len(relevant),
         "recall@10": sum(hits) / len(relevant),
         "mrr@10": 1 / (first + 1) if first is not None else 0.0,
-        "ndcg@10": dcg / idcg if idcg else 0.0,
+        "ndcg@10": dcg / idcg,
     }
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default="http://localhost:8000")
-    ap.add_argument("--token", default="")
-    ap.add_argument("--data", default=str(HERE / "datasets" / "search.json"))
-    args = ap.parse_args()
+def evaluate(items: list[dict], mode: str, url: str, token: str) -> dict:
+    if not items:
+        raise ValueError("Bộ truy vấn trống")
+    total = {"recall@5": 0.0, "recall@10": 0.0, "mrr@10": 0.0, "ndcg@10": 0.0}
+    elapsed = 0.0
+    for i, it in enumerate(items, start=1):
+        body = {"query": it["query"], "types": it.get("types"), "top_k": 10, "mode": mode}
+        started = time.perf_counter()
+        res = post(f"{url.rstrip('/')}/search", token, body)
+        elapsed += time.perf_counter() - started
+        if res.get("mode") != mode:
+            raise ValueError(f"Câu {i} không nhận đúng chế độ {mode}")
+        try:
+            scores = metrics([r["id"] for r in res["results"]], set(it["relevant"]))
+        except ValueError as err:
+            raise ValueError(f"{mode}, câu {i} — {err}") from err
+        for key in total:
+            total[key] += scores[key]
+    return {
+        "mode": mode,
+        "queries": len(items),
+        **{k: round(v / len(items), 4) for k, v in total.items()},
+        "ms_per_query": round(elapsed * 1000 / len(items), 2),
+    }
 
-    items = json.loads(Path(args.data).read_text(encoding="utf-8"))
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--url", default=os.getenv("AI_SERVICE_URL") or "http://localhost:8000")
+    ap.add_argument("--token", default=os.getenv("AI_SERVICE_TOKEN", ""))
+    ap.add_argument("--data", type=Path, default=HERE / "datasets" / "search.json")
+    ap.add_argument("--label", help="Tên lần đo riêng, ví dụ embed-a-cpu. Không ghi đè kết quả đã có.")
+    ap.add_argument("--bm25-only", action="store_true", help="Chỉ đo BM25, không chạy các chế độ dùng vector.")
+    args = ap.parse_args(argv)
+
+    out = HERE / "results" / "search.csv"
+    if args.bm25_only and args.label is None:
+        args.label = "bm25"
+    if args.label is not None:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", args.label):
+            ap.error("--label cần 1–64 ký tự a-z, 0-9, _ hoặc -, bắt đầu bằng chữ hoặc số")
+        out = out.parent / "search_runs" / f"{args.label}.csv"
+        if out.exists():
+            ap.error(f"Đã có {out.name}. Chọn --label khác để giữ kết quả trước.")
+
+    items = json.loads(args.data.read_text(encoding="utf-8-sig"))
+    modes = ["bm25"] if args.bm25_only else MODES
     rows = []
-    for mode in MODES:
-        total = {"recall@5": 0.0, "recall@10": 0.0, "mrr@10": 0.0, "ndcg@10": 0.0}
-        started = time.time()
-        for it in items:
-            res = post(
-                f"{args.url}/search",
-                args.token,
-                {"query": it["query"], "types": it.get("types"), "top_k": 10, "mode": mode},
-            )
-            m = metrics([r["id"] for r in res["results"]], set(it["relevant"]))
-            for k in total:
-                total[k] += m[k]
-        row = {"mode": mode, **{k: round(v / len(items), 4) for k, v in total.items()}}
-        row["ms_per_query"] = round((time.time() - started) * 1000 / len(items))
+    for mode in modes:
+        row = evaluate(items, mode, args.url, args.token)
         rows.append(row)
         print(row)
 
-    out = HERE / "results" / "search.csv"
-    out.parent.mkdir(exist_ok=True)
-    with out.open("w", newline="", encoding="utf-8") as f:
+    # Chỉ tạo file sau khi chạy đủ các chế độ đã chọn.
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("x" if args.label else "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
