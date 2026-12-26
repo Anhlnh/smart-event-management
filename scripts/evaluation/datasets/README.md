@@ -181,7 +181,14 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
 - `title`, `description`, `style`, `color` đúng như BTC nhập trong modal (gửi thẳng vào `POST /api/organizer/ai/posters`).
 - `clip_text`: câu tiếng Anh viết tay mô tả nội dung mong muốn, dùng tính CLIPScore giữa ảnh và câu này. Không dùng prompt
   do Gemini dịch, để điểm không phụ thuộc bước dịch.
-- Khảo sát: 5 người chấm 1–5 cho mỗi ảnh theo 3 tiêu chí (đúng chủ đề, thẩm mỹ, dùng được làm ảnh bìa).
+- Mỗi lượt cần đủ bốn ảnh PNG 1024×576. Chạy `python scripts/evaluation/clip_score.py --label base` sau khi
+  sinh ảnh. Nếu thiếu lượt, sai mô tả, tệp lỗi hoặc chưa đủ ảnh, xem `errors` trong `results/poster_summary.json`.
+  Khi đó không có điểm CLIP chính thức và CSV điểm chỉ chứa tiêu đề. Khi đủ 80 ảnh, đối chiếu trung bình
+  của cả 80 điểm với ngưỡng 0,28 trước khi làm tròn. Điểm ảnh tốt nhất mỗi mô tả chỉ để tham khảo.
+- `within_20s` đếm số lượt đủ bốn ảnh mất tối đa 20 giây, gồm cả thời gian dựng prompt và thử lại.
+  Xác nhận riêng phần cứng là GPU T4 trước khi kết luận về thời gian.
+- Khảo sát ít nhất 10 người, chấm 1–5 theo ba tiêu chí đúng chủ đề, thẩm mỹ và dùng được làm ảnh bìa.
+  Mục tiêu trung bình từ 3,5/5 theo đặc tả AI04.
 
 ## sentiment/test.csv (AI05)
 

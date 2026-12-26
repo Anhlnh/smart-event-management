@@ -55,6 +55,25 @@ def search_rows() -> list[list]:
     ]
 
 
+def poster_row(label: str, run: dict) -> list:
+    def number(key):
+        return run[key] if run.get(key) is not None else "–"
+
+    # File cũ chưa xác minh số lượng và kích thước ảnh của từng lượt.
+    checked = "errors" in run
+    status = {True: "Đạt", False: "Chưa đạt", None: "Chưa đủ ảnh"}.get(run.get("clip_target_met"))
+    return [
+        label,
+        number("prompts") if checked else "–",
+        number("images"),
+        number("within_20s"),
+        number("seconds_per_image"),
+        number("clip_score_mean"),
+        number("clip_score_best_per_prompt"),
+        status if checked else "Chưa xác minh",
+    ]
+
+
 def main() -> None:
     parts = [f"# Kết quả đánh giá AI của SEMS\n\nTạo lúc {datetime.now():%H:%M %d/%m/%Y}.\n"]
 
@@ -114,18 +133,25 @@ def main() -> None:
         parts.append("_chưa chạy_")
 
     poster = read_json("poster_summary.json")
-    parts.append("\n## AI04 — Sinh poster (20 mô tả × 4 ảnh)\n")
+    parts.append("\n## AI04 — Sinh poster\n")
     if poster:
-        parts.append(f"CLIP dùng để chấm: `{poster.get('clip_model')}`\n")
+        parts.append(f"Mô hình CLIP dùng để chấm là `{poster.get('clip_model')}`. Mỗi lượt cần đủ 4 ảnh.\n")
         parts.append(
             table(
-                ["Cấu hình", "Số ảnh", "CLIPScore TB", "CLIPScore ảnh tốt nhất / mô tả", "Giây / ảnh"],
                 [
-                    [k, v["images"], v["clip_score_mean"], v["clip_score_best_per_prompt"], v["seconds_per_image"]]
-                    for k, v in poster["labels"].items()
+                    "Cấu hình",
+                    "Lượt đủ / 20",
+                    "Ảnh",
+                    "Lượt ≤ 20 s",
+                    "Giây / ảnh",
+                    "CLIP TB",
+                    "TB ảnh tốt nhất",
+                    "CLIP ≥ 0,28",
                 ],
+                [poster_row(k, v) for k, v in poster["labels"].items()],
             )
         )
+        parts.append("\nCần xác nhận GPU T4 khi đối chiếu thời gian và khảo sát ít nhất 10 người để đánh giá AI04.")
     else:
         parts.append("_chưa chạy_")
 
