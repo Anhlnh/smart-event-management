@@ -6,7 +6,7 @@
      public/js/support-chat.js (P6.05) nghe sự kiện đó, nối Socket.IO và gọi window.ssChat.setSupportSender():
      khi đang có phiên hỗ trợ, tin nhắn gửi cho nhân viên thay vì trợ lý.
    - API agent chưa có (404) thì chạy CHẾ ĐỘ THỬ: trả lời đúng dạng AgentReply, thẻ lấy từ GET /api/events.
-   - Lịch sử hội thoại giữ trong sessionStorage để không mất khi chuyển trang.
+   - Lịch sử hội thoại trong sessionStorage chỉ dùng lại khi chuyển trang trong cùng phiên.
    - Nút có data-chat-open ở bất kỳ đâu trên trang sẽ mở khung chat.
    Mọi chữ từ server/người dùng chèn bằng textContent (không innerHTML). */
 (function (window, document) {
@@ -16,6 +16,7 @@
   if (!root || !window.api) return;
 
   const STORE_KEY = 'ssAgentChat';
+  const scope = root.dataset.chatScope;
   const panel = root.querySelector('.ss-chat-panel');
   const fab = root.querySelector('.ss-chat-fab');
   const log = root.querySelector('[data-chat-log]');
@@ -31,20 +32,69 @@
   let busy = false;
   let supportSender = null; // hàm gửi tin cho nhân viên (support-chat.js gắn vào khi có phiên hỗ trợ)
 
-  function load() {
+  function readCache() {
     try {
-      return JSON.parse(window.sessionStorage.getItem(STORE_KEY)) || { session_id: null, items: [], open: false };
+      return window.sessionStorage.getItem(STORE_KEY);
     } catch {
-      return { session_id: null, items: [], open: false };
+      return null;
     }
   }
-  function save() {
+
+  function validItem(item) {
+    return (
+      ['user', 'bot', 'system'].includes(item?.role) &&
+      typeof item.text === 'string' &&
+      (!item.link || ['/login', '/faq'].includes(item.link.href)) &&
+      (!item.cards || (Array.isArray(item.cards) && item.cards.every((card) => card?.type === 'event')))
+    );
+  }
+
+  function load() {
+    const raw = readCache();
+    if (raw && scope) {
+      try {
+        const cached = JSON.parse(raw);
+        if (cached?.scope === scope && Array.isArray(cached.items) && cached.items.every(validItem)) {
+          return cached;
+        }
+      } catch {
+        /* bản lưu hỏng */
+      }
+    }
+    // Bỏ cả mã phiên trợ lý và phiên hỗ trợ cũ trước khi support-chat.js đồng bộ.
     try {
-      window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...state, items: state.items.slice(-40) }));
+      if (raw !== null) window.sessionStorage.removeItem(STORE_KEY);
+    } catch {
+      /* trình duyệt chặn bộ nhớ */
+    }
+    return { session_id: null, items: [], open: false };
+  }
+
+  function save() {
+    if (!scope || root.hidden) return;
+    try {
+      window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...state, scope, items: state.items.slice(-40) }));
     } catch {
       /* hết chỗ lưu: bỏ qua */
     }
   }
+
+  // Back/Forward có thể khôi phục nguyên DOM cũ. Giữ ẩn nếu phiên đã đổi hoặc trang sau đã cập nhật chat.
+  let cacheAtHide;
+  window.addEventListener('pagehide', () => {
+    root.hidden = true;
+    cacheAtHide = readCache();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    const unverified = !cacheAtHide && (state.items.length || state.support || input.value);
+    if (unverified || cacheAtHide !== readCache()) {
+      window.location.reload();
+      return;
+    }
+    cacheAtHide = null;
+    root.hidden = false;
+  });
 
   // ---------- Định dạng ----------
   function fmtDateTime(s) {
