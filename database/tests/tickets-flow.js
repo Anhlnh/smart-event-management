@@ -123,12 +123,33 @@ async function main() {
     console.info('  ✔ Huỷ vé: trả trạng thái cancelled, ẩn QR; sát giờ thì ẩn nút và API từ chối');
 
     const paid = await makeEvent({ price: 75000 });
+    r = await b.req(`/events/${paid.slug}/register`);
+    assert.equal(r.status, 200);
+    assert.match(r.html, /Thanh toán trực tuyến đang tạm dừng/);
+    assert.match(r.html, /Giữ chỗ 15 phút/);
     r = await b.api('POST', '/api/tickets/register', { ticket_type_id: paid.typeId, quantity: 2 });
-    assert.equal(r.data.data.status, 'pending');
-    assert.match(r.data.data.payment_url, /^\/checkout\/SE\d+$/);
+    const hold = r.data.data;
+    assert.equal(hold.status, 'pending');
+    assert.equal(hold.payment_url, undefined);
+    assert.deepEqual(hold.ticket_ids, []);
+    const order = await db.one(
+      `SELECT total_amount, expires_at, TIMESTAMPDIFF(SECOND, created_at, expires_at) AS seconds,
+              (SELECT COUNT(*) FROM tickets WHERE order_id = o.id) AS issued
+         FROM orders o WHERE order_code = ?`,
+      [hold.order_code],
+    );
+    assert.equal(order.total_amount, 150000);
+    assert.equal(order.expires_at, hold.expires_at);
+    assert.equal(order.seconds, 900);
+    assert.equal(order.issued, 0);
     r = await b.req('/me/tickets');
-    assert.match(r.html, /Đơn chờ thanh toán/);
-    console.info('  ✔ Vé có phí: đơn pending giữ chỗ, có payment_url, hiện ở "Đơn chờ thanh toán"');
+    assert.equal(r.status, 200);
+    assert.match(r.html, /Đơn đang giữ chỗ/);
+    assert.ok(r.html.includes(hold.order_code));
+    assert.ok(r.html.includes(`href="/events/${paid.slug}"`));
+    assert.doesNotMatch(r.html, /\/checkout\//);
+    assert.ok(!(await other.req('/me/tickets')).html.includes(hold.order_code));
+    console.info('  ✔ Vé có phí chỉ giữ chỗ 15 phút, không phát vé và không dẫn tới trang thanh toán chưa mở');
     console.info('Tất cả kiểm thử đều qua.');
   } finally {
     app.close();

@@ -166,10 +166,10 @@ async function register(userId, ticketTypeId, quantity) {
     deliverTickets(order.order_id); // không chờ: trang chuyển ngay, email gửi phía sau
     return { order_code: order.order_code, status: 'paid', ticket_ids: ticketIds };
   }
+  // P4.05: chỉ giữ chỗ trong lúc tạm dừng thanh toán. Chưa có cổng thanh toán để trả payment_url.
   return {
     order_code: order.order_code,
     status: 'pending',
-    payment_url: `/checkout/${order.order_code}`,
     expires_at: order.expires_at,
     ticket_ids: [],
   };
