@@ -8,7 +8,7 @@ services:
     region: singapore
     branch: main
     autoDeploy: true
-    # db:init chỉ tạo bảng + procedure + seed khi database còn trống (lần deploy đầu); các lần sau bỏ qua.
+    # db:init tạo và nạp seed lần đầu. DB cũ chạy migration, procedure và trigger. Xem cảnh báo trong docs/DEPLOY.md.
     buildCommand: npm ci && npm run db:init
     startCommand: npm start
     healthCheckPath: /healthz
