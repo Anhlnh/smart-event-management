@@ -898,20 +898,24 @@ const MAIL_BATCH = 20;
 const MAIL_PAUSE_MS = 1000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Đếm và gửi trên cùng nhóm tài khoản. Một người có thể có nhiều vé của cùng sự kiện.
+const RECIPIENTS_FROM = `FROM tickets t JOIN users u ON u.id = t.user_id
+  LEFT JOIN checkins c ON c.ticket_id = t.id
+  WHERE t.event_id = ? AND t.status = 'valid' AND u.is_locked = 0`;
+
 async function getAnnouncementInfo(organizerId, eventId) {
   const event = await getOwnEvent(organizerId, eventId);
   const [ticketTypes, counts] = await Promise.all([
     db.query(
-      `SELECT tt.id, tt.name, COUNT(DISTINCT t.user_id) AS recipients
+      `SELECT tt.id, tt.name, COUNT(DISTINCT u.id) AS recipients
          FROM ticket_types tt LEFT JOIN tickets t ON t.ticket_type_id = tt.id AND t.status = 'valid'
+         LEFT JOIN users u ON u.id = t.user_id AND u.is_locked = 0
         WHERE tt.event_id = ? GROUP BY tt.id, tt.name ORDER BY tt.price, tt.id`,
       [eventId],
     ),
     db.one(
-      `SELECT COUNT(DISTINCT t.user_id) AS all_n,
-              COUNT(DISTINCT CASE WHEN c.id IS NULL THEN t.user_id END) AS not_checked
-         FROM tickets t LEFT JOIN checkins c ON c.ticket_id = t.id
-        WHERE t.event_id = ? AND t.status = 'valid'`,
+      `SELECT COUNT(*) AS all_n, COUNT(CASE WHEN checked = 0 THEN 1 END) AS not_checked
+         FROM (SELECT t.user_id, COUNT(c.id) AS checked ${RECIPIENTS_FROM} GROUP BY t.user_id) AS people`,
       [eventId],
     ),
   ]);
@@ -924,15 +928,13 @@ async function getAnnouncementInfo(organizerId, eventId) {
 
 /** Người nhận theo nhóm: all | not_checked_in | ticket_type (mỗi người một thư dù có nhiều vé). */
 async function announcementRecipients(eventId, { audience, ticket_type_id }) {
+  const typeId = audience === 'ticket_type' ? ticket_type_id : null;
   return db.query(
-    `SELECT DISTINCT u.id, u.full_name, u.email
-       FROM tickets t
-       JOIN users u ON u.id = t.user_id
-       LEFT JOIN checkins c ON c.ticket_id = t.id
-      WHERE t.event_id = ? AND t.status = 'valid' AND u.is_locked = 0
-        AND (? <> 'not_checked_in' OR c.id IS NULL)
-        AND (? <> 'ticket_type' OR t.ticket_type_id = ?)`,
-    [eventId, audience, audience, ticket_type_id || 0],
+    `SELECT u.id, u.full_name, u.email ${RECIPIENTS_FROM}
+        AND (? IS NULL OR t.ticket_type_id = ?)
+      GROUP BY u.id, u.full_name, u.email
+      HAVING ? <> 'not_checked_in' OR COUNT(c.id) = 0`,
+    [eventId, typeId, typeId, audience],
   );
 }
 

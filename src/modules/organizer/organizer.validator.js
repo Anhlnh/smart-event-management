@@ -186,13 +186,14 @@ const feedbackRules = [
 
 const announcementRules = [
   ...idParam,
-  body('subject').trim().isLength({ min: 3, max: 150 }).withMessage('Tiêu đề 3–150 ký tự'),
-  body('body').trim().isLength({ min: 1, max: 5000 }).withMessage('Nội dung 1–5000 ký tự'),
-  body('audience').isIn(['all', 'not_checked_in', 'ticket_type']).withMessage('Nhóm nhận không hợp lệ'),
-  body('ticket_type_id')
+  body('subject', 'Tiêu đề 3–150 ký tự').isString().bail().trim().isLength({ min: 3, max: 150 }),
+  body('body', 'Nội dung 1–5000 ký tự').isString().bail().trim().isLength({ min: 1, max: 5000 }),
+  body('audience', 'Nhóm nhận không hợp lệ').isString().bail().isIn(['all', 'not_checked_in', 'ticket_type']),
+  body('ticket_type_id', 'Chọn loại vé')
     .if(body('audience').equals('ticket_type'))
-    .isInt({ min: 1 })
-    .withMessage('Chọn loại vé')
+    .custom((value) => typeof value === 'number' || typeof value === 'string')
+    .bail()
+    .isInt({ min: 1, max: Number.MAX_SAFE_INTEGER })
     .toInt(),
 ];
 
