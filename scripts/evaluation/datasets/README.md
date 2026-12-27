@@ -69,18 +69,62 @@ Trong môi trường chạy Python, đặt `AI_SERVICE_URL` và `AI_SERVICE_TOKE
    ```
 
 2. Để đo đủ bốn chế độ, đặt `EMBED_BACKEND=sentence_transformers`, `RERANK_ENABLED=true` và chọn
-   `EMBED_MODEL` cùng `EMBED_QUERY_PROMPT` phù hợp trong cấu hình ai-service. Khởi động lại dịch vụ,
-   chạy lại `node scripts/evaluation/build-index.js`, rồi chạy `python scripts/evaluation/eval_search.py --label embed-a`.
+   `EMBED_MODEL` cùng tiền tố câu hỏi và tài liệu phù hợp trong `ai-service/.env`.
+   [E5 đa ngôn ngữ](https://huggingface.co/intfloat/multilingual-e5-small) cần cả `EMBED_QUERY_PROMPT="query: "`
+   và `EMBED_PASSAGE_PROMPT="passage: "` (giữ dấu cách cuối). Với
+   [Qwen3-Embedding](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B), bỏ cả hai biến để dùng cấu hình mặc định.
+   Khởi động lại dịch vụ, chạy `npm run ai:check -- --service-only` để kiểm tra và nạp mô hình trước khi tính giờ.
+   Chạy lại `node scripts/evaluation/build-index.js`, kiểm tra đủ 125 tài liệu rồi
+   chạy `python scripts/evaluation/eval_search.py --label embed-a`.
    Đổi sang mô hình thứ hai, khởi động lại, **lập lại chỉ mục** và chạy với `--label embed-b`.
-   Giữ nguyên dữ liệu, bộ truy vấn, mô hình rerank và phần cứng. Nhãn do người chạy đặt nên cần ghi lại
+   Giữ nguyên dữ liệu, bộ truy vấn, mô hình rerank, `RERANK_TOP`, `RERANK_BATCH_SIZE` và phần cứng.
+   `RERANK_BATCH_SIZE` là số cặp mà mô hình xử lý trong một lô, mặc định 4. Dùng lô nhỏ để giảm
+   phần đệm giữa văn bản ngắn và dài trên CPU, vẫn giữ đủ 20 ứng viên khi `RERANK_TOP=20`.
+   Nhãn do người chạy đặt nên cần ghi lại
    tên và phiên bản mô hình tương ứng. Không lấy điểm các chế độ dùng vector giả để so sánh chất lượng.
 3. Chạy `python scripts/evaluation/summarize.py` để gộp các lần đo vào `results/summary.md`.
-   Mỗi nhãn tạo một tệp `results/search_runs/<label>.csv`. Trùng nhãn thì lệnh dừng trước khi gọi dịch vụ.
+   Mỗi nhãn tạo một tệp `results/search_runs/<label>.csv` và `results/search_runs/details/<label>.json`.
+   Tệp chi tiết ghi mã SHA-256 của bộ câu hỏi, số thứ tự câu, ID trả về, điểm và thời gian từng truy vấn.
+   Khi đo đủ bốn chế độ, tệp còn ghi thông tin mô hình và số tài liệu từ `/health` trước và sau lần đo.
+   Kiểm tra lại đường dẫn mô hình cục bộ trước khi chia sẻ tệp. Trùng nhãn thì lệnh dừng trước khi gọi dịch vụ.
    `--bm25-only` mặc định dùng nhãn `bm25`. Chạy đủ bốn chế độ không có nhãn vẫn ghi đè `results/search.csv`.
 
-Mỗi truy vấn có trọng số bằng nhau. Thời gian trung bình đo từ lúc gửi yêu cầu đến khi đọc xong JSON từ
-`/search`, chưa gồm bước lập chỉ mục hay hiển thị web. Kết quả lặp ID trong top 10 hoặc sai chế độ sẽ dừng
-lần đo. Kiểm tra ngoại tuyến bằng `python -m pytest -q scripts/evaluation/test_eval_search.py scripts/evaluation/test_summarize_search.py`.
+Mỗi truy vấn có trọng số bằng nhau. Thời gian đo từ lúc gửi yêu cầu đến khi đọc xong JSON từ
+`/search`, chưa gồm bước lập chỉ mục hay hiển thị web. Ngoài trung bình `ms_per_query`, xem thêm
+`p95_ms` (mốc của câu thứ 95 khi xếp 100 thời gian tăng dần) và `over_1500ms` (số câu vượt 1,5 giây).
+Kết quả lặp ID trong top 10 hoặc sai chế độ sẽ dừng
+lần đo. Khi đo đủ bốn chế độ, lệnh cũng dừng nếu chỉ mục rỗng, dùng embedding giả, tắt rerank hoặc đổi
+mô hình hay số tài liệu trong khi đo. Hai kho cùng kích thước vẫn có thể khác nội dung, do đó luôn dùng
+cùng bản `seed_eval.sql` và kiểm tra nhãn trước mỗi đợt.
+
+#### Cấu hình đề xuất khi chạy AI01 trên CPU
+
+Với bộ 100 câu và 125 tài liệu ở trên, ưu tiên E5 nhỏ và mMARCO MiniLM khi cần chạy đủ hai tầng
+trên CPU. Thay các dòng tương ứng trong môi trường **thử riêng** của ai-service. Cấu hình mặc định
+của dự án vẫn dùng Qwen. Đo lại trên máy đích vì độ trễ phụ thuộc phần cứng và độ dài tài liệu.
+
+```dotenv
+EMBED_BACKEND=sentence_transformers
+EMBED_MODEL=intfloat/multilingual-e5-small
+EMBED_QUERY_PROMPT="query: "
+EMBED_PASSAGE_PROMPT="passage: "
+RERANK_ENABLED=true
+RERANK_MODEL=cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+RERANK_BATCH_SIZE=4
+RERANK_TOP=20
+SEARCH_CANDIDATES=50
+RRF_K=60
+```
+
+Đối chiếu `hybrid_rerank` với BM25 cùng lần chạy theo `docs/SPEC.md`. Recall@5 cần đạt ít nhất 0,80,
+nDCG@10 cần cao hơn BM25 và không câu nào vượt 1.500 ms. Nếu dùng chung ai-service cho AI03,
+khi đổi mô hình hoặc tiền tố tài liệu phải tạo lại cả vector tài liệu AI03 trong `document_chunks`.
+Lệnh `build-index.js` chỉ cập nhật AI01.
+
+Chỉ mục mới lưu chung tài liệu, vector và cấu hình embedding trong `INDEX_DIR/search.npz`.
+Sau khi nâng cấp từ kho cũ hoặc thay đổi mô hình, backend hay tiền tố tài liệu, cần lập lại chỉ mục.
+Nếu thay trọng số tại cùng một đường dẫn, hãy chủ động nạp lại. Kiểm tra ngoại tuyến bằng
+`python -m pytest -q scripts/evaluation/test_eval_search.py scripts/evaluation/test_summarize_search.py`.
 
 ## agent.json (AI02)
 

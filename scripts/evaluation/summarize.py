@@ -51,6 +51,8 @@ def search_rows() -> list[list]:
             r["mrr@10"],
             r["ndcg@10"],
             r["ms_per_query"],
+            r.get("p95_ms") or "–",
+            r.get("over_1500ms") or "–",
         ]
         for label, name in runs
         for r in read_csv(name)
@@ -137,7 +139,18 @@ def main() -> None:
     parts.append("## AI01 — Tìm kiếm ngữ nghĩa\n")
     parts.append(
         table(
-            ["Lần chạy", "Số truy vấn", "Chế độ", "Recall@5", "Recall@10", "MRR@10", "nDCG@10", "ms/truy vấn"],
+            [
+                "Lần chạy",
+                "Số truy vấn",
+                "Chế độ",
+                "Recall@5",
+                "Recall@10",
+                "MRR@10",
+                "nDCG@10",
+                "ms/truy vấn",
+                "p95 (ms)",
+                "Số câu trên 1.500 ms",
+            ],
             search,
         )
         if search

@@ -101,7 +101,9 @@ ruff check .
 
 ## Đánh giá (bảng cho báo cáo)
 
-- AI01: đặt `AI_SERVICE_TOKEN` trong môi trường tiến trình, chạy `python ../scripts/evaluation/eval_search.py` để so sánh bm25 / dense / hybrid / hybrid_rerank.
+- AI01 dùng một dịch vụ thử riêng. Xem [cách chọn mô hình cho CPU, lập chỉ mục và so sánh bốn chế độ](../scripts/evaluation/datasets/README.md#đo-bm25-và-so-sánh-hai-mô-hình-embedding-p106).
+  Sau khi nâng cấp từ chỉ mục cũ hoặc đổi mô hình, chạy `node scripts/evaluation/build-index.js` từ thư mục gốc để tạo lại `search.npz`.
+  Đặt `AI_SERVICE_URL` và `AI_SERVICE_TOKEN` trong môi trường tiến trình trước khi chạy `python ../scripts/evaluation/eval_search.py --label embed-a` từ `ai-service/`.
 - AI05: `python training/train_sentiment.py --baseline` rồi `python training/train_sentiment.py` → macro-F1 baseline và PhoBERT.
 - AI03, AI04: xem `scripts/evaluation/datasets/README.md`.
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
@@ -28,9 +29,9 @@ MODES = ["bm25", "dense", "hybrid", "hybrid_rerank"]
 
 
 def post(url: str, token: str, body: dict) -> dict:
-    req = urllib.request.Request(
-        url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "X-AI-Token": token}
-    )
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    if token:
+        req.add_unredirected_header("X-AI-Token", token)
     with urllib.request.urlopen(req, timeout=60) as res:
         return json.loads(res.read())
 
@@ -52,29 +53,47 @@ def metrics(ranked: list[str], relevant: set[str]) -> dict:
     }
 
 
-def evaluate(items: list[dict], mode: str, url: str, token: str) -> dict:
+def service_info(url: str) -> dict:
+    with urllib.request.urlopen(f"{url.rstrip('/')}/health", timeout=15) as res:
+        health = json.loads(res.read())
+    count = health.get("indexed")
+    if health.get("ok") is not True or type(count) is not int or count <= 0:
+        raise ValueError("Chưa có chỉ mục AI01. Chạy node scripts/evaluation/build-index.js trước khi đo.")
+    embed = health.get("embed_model")
+    if not isinstance(embed, str) or not embed.strip() or embed.startswith("hash (") or not health.get("rerank_model"):
+        raise ValueError("Cần mô hình embedding và rerank thật để đo đủ bốn chế độ. Dùng --bm25-only để đo từ khóa.")
+    return {key: health[key] for key in ("indexed", "embed_model", "rerank_model")}
+
+
+def evaluate(items: list[dict], mode: str, url: str, token: str, details: list | None = None) -> dict:
     if not items:
         raise ValueError("Bộ truy vấn trống")
     total = {"recall@5": 0.0, "recall@10": 0.0, "mrr@10": 0.0, "ndcg@10": 0.0}
-    elapsed = 0.0
+    timings = []
     for i, it in enumerate(items, start=1):
         body = {"query": it["query"], "types": it.get("types"), "top_k": 10, "mode": mode}
         started = time.perf_counter()
         res = post(f"{url.rstrip('/')}/search", token, body)
-        elapsed += time.perf_counter() - started
+        duration = time.perf_counter() - started
+        timings.append(duration * 1000)
         if res.get("mode") != mode:
             raise ValueError(f"Câu {i} không nhận đúng chế độ {mode}")
         try:
-            scores = metrics([r["id"] for r in res["results"]], set(it["relevant"]))
+            ranked = [r["id"] for r in res["results"]]
+            scores = metrics(ranked, set(it["relevant"]))
         except ValueError as err:
             raise ValueError(f"{mode}, câu {i} — {err}") from err
+        if details is not None:
+            details.append({"number": i, "mode": mode, "ids": ranked[:10], "ms": round(duration * 1000, 2), **scores})
         for key in total:
             total[key] += scores[key]
     return {
         "mode": mode,
         "queries": len(items),
         **{k: round(v / len(items), 4) for k, v in total.items()},
-        "ms_per_query": round(elapsed * 1000 / len(items), 2),
+        "ms_per_query": round(sum(timings) / len(items), 2),
+        "p95_ms": round(sorted(timings)[math.ceil(0.95 * len(items)) - 1], 2),
+        "over_1500ms": sum(ms > 1500 for ms in timings),
     }
 
 
@@ -97,16 +116,29 @@ def main(argv: list[str] | None = None) -> None:
         if out.exists():
             ap.error(f"Đã có {out.name}. Chọn --label khác để giữ kết quả trước.")
 
-    items = json.loads(args.data.read_text(encoding="utf-8-sig"))
+    detail_file = out.parent / "details" / f"{out.stem}.json"
+    if args.label and detail_file.exists():
+        ap.error(f"Đã có {detail_file.name}. Chọn --label khác để giữ kết quả trước.")
+    dataset = args.data.read_bytes()
+    items = json.loads(dataset.decode("utf-8-sig"))
     modes = ["bm25"] if args.bm25_only else MODES
+    service = None if args.bm25_only else service_info(args.url)
+    details = [] if args.label else None
     rows = []
     for mode in modes:
-        row = evaluate(items, mode, args.url, args.token)
+        row = evaluate(items, mode, args.url, args.token, details)
         rows.append(row)
-        print(row)
+        print(row, flush=True)
+    if service and service_info(args.url) != service:
+        raise ValueError("Mô hình hoặc số tài liệu thay đổi trong lúc đo, cần chạy lại.")
 
     # Chỉ tạo file sau khi chạy đủ các chế độ đã chọn.
     out.parent.mkdir(parents=True, exist_ok=True)
+    if details is not None:
+        detail_file.parent.mkdir(parents=True, exist_ok=True)
+        report = {"dataset_sha256": hashlib.sha256(dataset).hexdigest(), "service": service, "queries": details}
+        with detail_file.open("x", encoding="utf-8") as file:
+            json.dump(report, file, ensure_ascii=False, indent=2)
     with out.open("x" if args.label else "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

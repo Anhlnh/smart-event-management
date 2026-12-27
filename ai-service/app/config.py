@@ -29,12 +29,14 @@ EMBED_QUERY_PROMPT = os.getenv(
     "EMBED_QUERY_PROMPT",
     "Instruct: Given a Vietnamese search query, retrieve relevant events, videos or documents\nQuery: ",
 )
+EMBED_PASSAGE_PROMPT = os.getenv("EMBED_PASSAGE_PROMPT", "")
 RERANK_ENABLED = _bool("RERANK_ENABLED", True)
 RERANK_MODEL = os.getenv("RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
 
 # AI01: tham số truy hồi
 SEARCH_CANDIDATES = int(os.getenv("SEARCH_CANDIDATES", "50"))  # top-k mỗi nhánh BM25/dense
 RERANK_TOP = int(os.getenv("RERANK_TOP", "20"))  # số ứng viên đưa vào cross-encoder
+RERANK_BATCH_SIZE = max(1, int(os.getenv("RERANK_BATCH_SIZE", "4")))
 RRF_K = int(os.getenv("RRF_K", "60"))  # hằng số Reciprocal Rank Fusion
 INDEX_DIR = Path(os.getenv("INDEX_DIR", Path(__file__).resolve().parent.parent / "data" / "index"))
 
