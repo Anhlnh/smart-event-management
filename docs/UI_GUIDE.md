@@ -79,8 +79,13 @@ Dùng dữ liệu thử ở 360, 768 và 1280 px. Thử thêm 992 px khi sidebar
 | O01, A01, A08 | Kiểm tra cả nhóm 3, 4 và 6 thẻ. Ở 1280 px, mỗi nhóm chiếm trọn một hàng. Ở 360 px, hai cột không đè nhau và ngày trên biểu đồ 7 ngày đọc được. |
 | O11, O13 | Chọn sự kiện có tên dài và doanh thu 1.234.567.890 ₫. Đọc đủ số tiền và đơn vị, kể cả khi tên sự kiện xuống dòng. |
 | A03, A06 | Thử email dài hơn 80 ký tự. Nội dung phải xuống dòng trong khung và các nút duyệt, từ chối, ẩn, giữ vẫn nhìn thấy. |
-| O05, O13, A04, A08 | Dùng `ss-table-text` cho ô email hoặc nội dung dài. Khi bảng rộng hơn màn hình, chỉ cuộn ngang trong `table-responsive`. |
+| O05, O13, A04, A05, A08 | Thử bảng người tham gia, đơn hàng, người dùng, danh mục và nhật ký AI ở 360, 767 và 768 px. Dưới 768 px, mỗi dòng phải đọc được theo từng trường, không cần cuộn ngang để thấy trạng thái, nút khoá, sửa hoặc xoá. Từ 768 px, giữ bố cục bảng và chỉ cuộn ngang trong `table-responsive` nếu cần. |
 | O02, O12, A02, A03, A06 | Chọn bộ lọc cuối cùng. Các lựa chọn và trạng thái đang chọn phải hiển thị đủ trong khung. |
+
+Năm bảng này dùng `ss-record-table`. Giữ `th scope="col"` và thêm `data-label` tiếng Việt cho từng
+`td` để có nhãn trên điện thoại. Dùng `ss-table-text` cho nội dung dài, `ss-record-wide` cho ô cần cả
+hàng trên màn hình nhỏ. Cả hai bố cục dùng chung dữ liệu và nút thao tác. Chạy
+`node --test database/tests/responsive-tables.test.js` để kiểm tra nhãn và nội dung mẫu.
 
 ## Thư viện frontend (CDN, đã cho phép trong CSP)
 

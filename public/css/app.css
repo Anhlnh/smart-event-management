@@ -1508,6 +1508,55 @@ h6,
   max-width: 16rem;
   overflow-wrap: anywhere;
 }
+/* Năm bảng quản trị và ban tổ chức có thao tác hoặc trạng thái ở cột cuối. */
+@media (max-width: 767.98px) {
+  .ss-record-table,
+  .ss-record-table tbody {
+    display: block;
+  }
+  .ss-record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ss-record-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    padding: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .ss-record-table tbody tr + tr {
+    border-top: 1px solid var(--ss-border);
+  }
+  .ss-record-table tbody td {
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+  .ss-record-table td:first-child,
+  .ss-record-table .ss-table-text,
+  .ss-record-table .ss-record-wide {
+    grid-column: 1 / -1;
+  }
+  .ss-record-table td::before {
+    content: attr(data-label);
+    content: attr(data-label) / '';
+    display: block;
+    margin-bottom: 0.125rem;
+    color: var(--ss-text-muted);
+    font-size: var(--ss-fs-xs);
+    font-weight: 600;
+  }
+  .ss-record-table .btn {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}
 .ss-shell-main .ss-tabs {
   flex-wrap: wrap;
   overflow-x: visible;

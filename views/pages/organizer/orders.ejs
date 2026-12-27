@@ -50,16 +50,16 @@
         <%- include('../../partials/components/empty-state', { message: 'Không có đơn hàng nào.', icon: 'bi-receipt' }) %>
       <% } else { %>
         <div class="table-responsive ss-panel p-0 mb-3">
-          <table class="table align-middle mb-0">
+          <table class="table ss-record-table align-middle mb-0">
             <thead><tr><th scope="col">Mã đơn</th><th scope="col">Người mua</th><th scope="col">Sự kiện</th><th scope="col" class="text-end">Số tiền</th><th scope="col">Trạng thái</th></tr></thead>
             <tbody>
               <% items.forEach(function (o) { %>
                 <tr>
-                  <td><code><%= o.order_code %></code><span class="d-block small text-secondary"><%= fmtDateTime(o.created_at) %><%= o.source === 'agent' ? ' · qua trợ lý' : '' %></span></td>
-                  <td class="ss-table-text"><%= o.full_name %><span class="d-block small text-secondary"><%= o.email %></span></td>
-                  <td class="ss-table-text small"><%= o.event_title %><span class="d-block text-secondary"><%= o.quantity %> vé</span></td>
-                  <td class="text-end"><%= fmtMoney(o.total_amount) %></td>
-                  <td><span class="ss-badge <%= stl[o.status][1] %>"><%= stl[o.status][0] %></span></td>
+                  <td data-label="Mã đơn"><code><%= o.order_code %></code><span class="d-block small text-secondary"><%= fmtDateTime(o.created_at) %><%= o.source === 'agent' ? ' · qua trợ lý' : '' %></span></td>
+                  <td data-label="Người mua" class="ss-table-text"><%= o.full_name %><span class="d-block small text-secondary"><%= o.email %></span></td>
+                  <td data-label="Sự kiện" class="ss-table-text small"><%= o.event_title %><span class="d-block text-secondary"><%= o.quantity %> vé</span></td>
+                  <td data-label="Số tiền" class="text-md-end"><%= fmtMoney(o.total_amount) %></td>
+                  <td data-label="Trạng thái"><span class="ss-badge <%= stl[o.status][1] %>"><%= stl[o.status][0] %></span></td>
                 </tr>
               <% }) %>
             </tbody>
