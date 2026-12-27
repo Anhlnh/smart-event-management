@@ -56,4 +56,4 @@ chỉ chọn được poster vừa sinh, nội dung người khác viết đi qu
 
 - Xác thực 2 bước, chính sách mật khẩu theo danh sách mật khẩu lộ.
 - Quét mã độc file tải lên (dựa vào Cloudinary lưu riêng, không chạy file trên server).
-- Thanh toán VNPay (P4.05) tạm bỏ, nên chưa rà phần xác minh chữ ký IPN.
+- Thanh toán trực tuyến nằm ngoài phạm vi. Hệ thống không nhận thông báo thanh toán và không miễn kiểm tra CSRF cho đường dẫn cũ.

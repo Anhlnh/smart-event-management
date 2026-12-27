@@ -17,7 +17,7 @@ DROP PROCEDURE IF EXISTS sp_checkin_ticket;
 -- ---------------------------------------------------------------------
 -- sp_register_ticket(user_id, ticket_type_id, quantity, source)
 -- Vé miễn phí: tạo đơn 'paid' và phát hành vé ngay.
--- Vé có phí: tạo đơn 'pending' giữ chỗ 15 phút; vé được phát sau khi thanh toán (P4.05).
+-- Vé có phí: chỉ tạo đơn 'pending' giữ chỗ 15 phút, không phát vé (P4.05).
 -- Trả về 1 dòng: order_id, order_code, status, total_amount, expires_at, ticket_ids ('1,2,3' hoặc NULL).
 -- Chống bán quá số vé: khoá dòng ticket_types bằng SELECT … FOR UPDATE, nên 100 lệnh đồng thời
 -- vào loại vé 50 chỗ được xếp hàng và chỉ 50 lệnh đầu thành công.
@@ -93,7 +93,7 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'CONFLICT:Đã hết thời gian bán loại vé này';
   END IF;
 
-  -- Vé người này đang giữ của loại vé: vé còn hiệu lực + vé trong đơn đang chờ thanh toán.
+  -- Số chỗ người này đang giữ gồm vé còn hiệu lực và đơn giữ chỗ chưa hết hạn.
   SELECT
     (SELECT COUNT(*) FROM tickets t
       WHERE t.user_id = p_user_id AND t.ticket_type_id = p_ticket_type_id AND t.status = 'valid')

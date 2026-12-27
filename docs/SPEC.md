@@ -35,7 +35,7 @@ Quyền luôn kiểm tra ở server (`requireLogin`, `requireRole`); dữ liệu
 | F10 | Trang diễn giả, ban tổ chức | Giới thiệu, sự kiện và video liên quan                                                                                                                                         | C05, C06 | B       |
 | F11 | Yêu thích                   | Bật/tắt tim trên thẻ sự kiện; trang danh sách yêu thích                                                                                                                        | C15      | N       |
 | F12 | Đăng ký vé                  | Chọn loại vé, số lượng 1–5 (≤ max_per_user); qua `sp_register_ticket`; 100 người bấm cùng lúc không bán quá số vé; vé miễn phí phát hành ngay                                  | C07      | B       |
-| F13 | Thanh toán VNPay            | Đơn pending giữ chỗ 15 phút; xác minh chữ ký ở return URL và IPN; IPN gọi lặp không phát vé 2 lần; hết hạn thì trả số vé                                                       | C08, C09 | B       |
+| F13 | Giữ chỗ vé có phí           | Đơn pending giữ chỗ 15 phút. Hệ thống không thu tiền hay phát vé cho đơn này. Hết hạn thì trả chỗ.                                                                              | C07, C10 | B       |
 | F14 | Email vé                    | Mỗi vé có QR (qr_token 32 byte ngẫu nhiên, không chứa id) và file .ics                                                                                                         | —        | B       |
 | F15 | Vé của tôi, huỷ vé          | Sắp tới / đã qua; QR lớn; huỷ trước giờ bắt đầu 24 giờ qua `sp_cancel_ticket`; vé có phí chỉ đánh dấu chờ hoàn tiền                                                            | C10, C11 | B       |
 | F16 | Thư viện VOD                | Lọc theo sự kiện, danh mục; biểu tượng khoá nếu chưa có quyền xem                                                                                                              | C12      | B       |
@@ -146,7 +146,7 @@ TF-IDF + Logistic Regression trong báo cáo.
 
 - Livestream trực tiếp (chỉ nhúng link YouTube Live nếu cần) và mọi xử lý AI trên nội dung video (transcript, phụ đề tự động).
 - Agent tự đặt/huỷ vé, copilot text-to-SQL, gom câu hỏi Q&A bằng AI, AI viết nháp email (đã cân nhắc và bỏ để tập trung 5 tính năng AI ở mục 5).
-- Hoàn tiền thật, xuất hoá đơn, cổng thanh toán thật ngoài VNPay sandbox.
+- Hoàn tiền thật, xuất hoá đơn, tích hợp cổng thanh toán (kể cả sandbox). C08, C09 và các đường dẫn thanh toán dự kiến trong hợp đồng API không được triển khai.
 - Đăng nhập Google/Facebook, xác thực hai lớp.
 - Ứng dụng di động, sơ đồ chọn ghế, đa ngôn ngữ.
 - Vector database riêng (Pinecone, Milvus…), LangChain/LlamaIndex, server GPU thuê riêng.

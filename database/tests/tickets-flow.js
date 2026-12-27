@@ -235,10 +235,19 @@ async function main() {
     await testCheckin(staff, b, free.id, reg.ticket_ids, soon.id, soonId);
     await testAttendees(staff, free, soon.typeId);
 
+    const callback = '/api/payments/vnpay/ipn';
+    r = await b.req(callback, { method: 'POST', json: {} });
+    assert.equal(r.status, 403, 'đường dẫn thanh toán cũ cũng phải kiểm tra CSRF');
+    assert.equal(r.data.error.code, 'CSRF_INVALID');
+    const malformed = await b.req(callback, { method: 'POST', form: { _csrf: 'ế'.repeat(b.token.length) } });
+    assert.equal(malformed.status, 403, 'token cùng số ký tự nhưng khác số byte cũng bị từ chối');
+    assert.equal((await b.api('POST', callback, {})).status, 404);
+    assert.equal((await b.req(callback)).status, 404);
     const paid = await makeEvent({ price: 75000 });
     r = await b.req(`/events/${paid.slug}/register`);
     assert.equal(r.status, 200);
-    assert.match(r.html, /Thanh toán trực tuyến đang tạm dừng/);
+    assert.match(r.html, /SEMS không thu tiền và không phát vé cho đơn giữ chỗ/);
+    assert.doesNotMatch(r.html, /tạm dừng|vnpay/i);
     assert.match(r.html, /Giữ chỗ 15 phút/);
     r = await b.api('POST', '/api/tickets/register', { ticket_type_id: paid.typeId, quantity: 2 });
     const hold = r.data.data;
@@ -260,9 +269,11 @@ async function main() {
     assert.match(r.html, /Đơn đang giữ chỗ/);
     assert.ok(r.html.includes(hold.order_code));
     assert.ok(r.html.includes(`href="/events/${paid.slug}"`));
-    assert.doesNotMatch(r.html, /\/checkout\//);
+    assert.doesNotMatch(r.html, /\/checkout\/|tạm dừng|vnpay/i);
+    assert.equal((await b.req('/checkout/' + hold.order_code)).status, 404);
+    assert.equal((await b.req('/payments/vnpay/return')).status, 404);
     assert.ok(!(await other.req('/me/tickets')).html.includes(hold.order_code));
-    console.info('  ✔ Vé có phí chỉ giữ chỗ 15 phút, không phát vé và không dẫn tới trang thanh toán chưa mở');
+    console.info('  ✔ Vé có phí chỉ giữ chỗ 15 phút, không phát vé, không có cổng thanh toán hay ngoại lệ CSRF');
     console.info('Tất cả kiểm thử đều qua.');
   } finally {
     app.close();

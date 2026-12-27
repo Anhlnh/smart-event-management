@@ -76,7 +76,7 @@ function page(post) {
   };
 }
 
-test('Vé có phí hiện thời hạn giữ chỗ, chỉ gửi một đơn và mở Vé của tôi khi chưa có đường dẫn thanh toán', async () => {
+test('Vé có phí hiện thời hạn giữ chỗ, chỉ gửi một đơn và mở Vé của tôi', async () => {
   const pending = Promise.withResolvers();
   const calls = [];
   const view = page((url, body) => {

@@ -1,4 +1,4 @@
-<%# C10 — Vé của tôi (F15): sắp tới / đã qua, đơn đang chờ thanh toán %>
+<%# C10 — Vé của tôi (F15): sắp tới / đã qua, đơn đang giữ chỗ %>
 <%- include('../../partials/head', { title }) %>
 <%- include('../../partials/header') %>
 <main class="container py-4">
@@ -6,7 +6,7 @@
   <% if (pending.length) { %>
     <div class="alert alert-warning">
       <strong>Đơn đang giữ chỗ</strong>
-      <p class="mb-2">Thanh toán trực tuyến đang tạm dừng. Các đơn này chưa được thanh toán và chưa có vé.
+      <p class="mb-2">SEMS không thu tiền và không phát vé cho đơn giữ chỗ.
         Hệ thống sẽ tự trả chỗ khi hết hạn.</p>
       <% pending.forEach(function (o) { %>
         <div class="d-flex flex-wrap justify-content-between gap-2 mt-2">

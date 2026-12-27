@@ -126,7 +126,7 @@ async function sendTicketEmail(rows) {
 
 /**
  * Phát thông báo trên web độc lập với việc tạo ảnh QR, file .ics và gửi email.
- * Gọi sau khi vé được phát hành: vé miễn phí (ngay sau sp_register_ticket), vé có phí (IPN VNPay, P4.05).
+ * Chỉ gọi khi sp_register_ticket đã phát vé. Đơn giữ chỗ không có mã QR.
  * Không ném lỗi: gửi mail lỗi chỉ ghi log, vé vẫn hợp lệ.
  */
 async function deliverTickets(orderId) {
@@ -170,7 +170,7 @@ async function deliverTickets(orderId) {
 
 // ------------------------------------------------------------------ P4.04: đăng ký
 
-/** POST /api/tickets/register. Trả { order_code, status, payment_url?, ticket_ids } theo API_CONTRACT. */
+/** POST /api/tickets/register. Vé miễn phí phát hành ngay, đơn có phí chỉ giữ chỗ. */
 async function register(userId, ticketTypeId, quantity) {
   const [[order]] = await db.callProc('sp_register_ticket', [userId, ticketTypeId, quantity, 'web']);
   const ticketIds = order.ticket_ids ? String(order.ticket_ids).split(',').map(Number) : [];
@@ -178,7 +178,6 @@ async function register(userId, ticketTypeId, quantity) {
     deliverTickets(order.order_id); // không chờ: trang chuyển ngay, email gửi phía sau
     return { order_code: order.order_code, status: 'paid', ticket_ids: ticketIds };
   }
-  // P4.05: chỉ giữ chỗ trong lúc tạm dừng thanh toán. Chưa có cổng thanh toán để trả payment_url.
   return {
     order_code: order.order_code,
     status: 'pending',
@@ -215,7 +214,7 @@ function shapeTicket(t) {
   };
 }
 
-/** C10: vé chia "sắp tới" (sự kiện chưa kết thúc) và "đã qua"; đơn đang chờ thanh toán. */
+/** C10: vé sắp tới, vé đã qua và đơn còn thời hạn giữ chỗ. */
 async function listMine(userId) {
   const rows = await db.query(
     `SELECT ${TICKET_COLUMNS}, e.end_at >= NOW() AS is_upcoming ${TICKET_FROM}

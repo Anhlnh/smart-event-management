@@ -14,8 +14,11 @@ async function expirePendingOrders() {
   let expired = 0;
   for (const { id } of due) {
     const done = await db.tx(async (conn) => {
-      // Khoá đơn rồi mới đổi trạng thái: tránh đụng IPN VNPay (P4.05) đang xác nhận cùng đơn.
-      const [[order]] = await conn.query("SELECT id FROM orders WHERE id = ? AND status = 'pending' FOR UPDATE", [id]);
+      // Kiểm tra lại sau khi khoá đơn để hai lượt chạy đồng thời không trả chỗ hai lần.
+      const [[order]] = await conn.query(
+        "SELECT id FROM orders WHERE id = ? AND status = 'pending' AND expires_at < NOW() FOR UPDATE",
+        [id],
+      );
       if (!order) return false;
       const [items] = await conn.query('SELECT ticket_type_id, quantity FROM order_items WHERE order_id = ?', [id]);
       for (const it of items) {
