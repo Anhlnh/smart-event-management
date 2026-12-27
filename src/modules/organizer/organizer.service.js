@@ -33,7 +33,7 @@ const STATUS_KEYS = ['draft', 'pending', 'published', 'rejected', 'ended', 'canc
 
 /** P5.01 (F21, O01): số sự kiện theo trạng thái, vé phát hành 7 ngày qua, sự kiện sắp tới kèm lối tắt. */
 async function getDashboard(organizerId) {
-  const [statusRows, ticketRows, upcoming] = await Promise.all([
+  const [statusRows, ticketRows, upcoming, calendar] = await Promise.all([
     db.query('SELECT status, COUNT(*) AS n FROM events WHERE organizer_id = ? GROUP BY status', [organizerId]),
     db.query(
       `SELECT DATE_FORMAT(t.issued_at, '%Y-%m-%d') AS day, COUNT(*) AS n
@@ -54,6 +54,7 @@ async function getDashboard(organizerId) {
         LIMIT 5`,
       [organizerId],
     ),
+    db.one('SELECT CURDATE() AS today'),
   ]);
 
   const counts = Object.fromEntries(STATUS_KEYS.map((k) => [k, 0]));
@@ -64,8 +65,10 @@ async function getDashboard(organizerId) {
 
   const byDay = Object.fromEntries(ticketRows.map((r) => [r.day, Number(r.n)]));
   const ticketsWeek = [];
+  // Dùng cùng ngày Việt Nam với truy vấn vé, kể cả khi Node chạy ở múi giờ khác.
+  const today = dayjs(calendar.today);
   for (let i = 6; i >= 0; i -= 1) {
-    const d = dayjs().subtract(i, 'day');
+    const d = today.subtract(i, 'day');
     ticketsWeek.push({ date: d.format('DD/MM'), count: byDay[d.format('YYYY-MM-DD')] || 0 });
   }
   const weekMax = Math.max(1, ...ticketsWeek.map((d) => d.count));
@@ -89,21 +92,21 @@ async function getDashboard(organizerId) {
 /** P5.02 (O02): sự kiện của BTC, lọc trạng thái + tìm theo tên, mới nhất trước. */
 async function listMyEvents(organizerId, { status, q }, paging) {
   // SQL cố định: bộ lọc rỗng thì điều kiện tự bỏ qua (không ghép chuỗi vào SQL)
-  const params = [organizerId, status || '', status || '', q || '', `%${q || ''}%`];
+  const params = [organizerId, status || '', status || '', q || '', q || ''];
   const [rows, totalRow] = await Promise.all([
     db.query(
       `SELECT e.id, e.title, e.slug, e.status, e.reject_reason, e.start_at, e.end_at, e.cover_url, e.updated_at,
               (SELECT COUNT(*) FROM ticket_types tt WHERE tt.event_id = e.id) AS ticket_type_count,
               (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status = 'valid') AS tickets_valid
          FROM events e
-        WHERE e.organizer_id = ? AND (? = '' OR e.status = ?) AND (? = '' OR e.title LIKE ?)
+        WHERE e.organizer_id = ? AND (? = '' OR e.status = ?) AND (? = '' OR LOCATE(?, e.title) > 0)
         ORDER BY e.updated_at DESC, e.id DESC
         LIMIT ? OFFSET ?`,
       [...params, paging.limit, paging.offset],
     ),
     db.one(
       `SELECT COUNT(*) AS n FROM events e
-        WHERE e.organizer_id = ? AND (? = '' OR e.status = ?) AND (? = '' OR e.title LIKE ?)`,
+        WHERE e.organizer_id = ? AND (? = '' OR e.status = ?) AND (? = '' OR LOCATE(?, e.title) > 0)`,
       params,
     ),
   ]);
@@ -119,7 +122,7 @@ async function listMyEvents(organizerId, { status, q }, paging) {
 /** P5.02: gửi duyệt draft/rejected → pending. Kiểm tra đủ thông tin tối thiểu trước khi gửi. */
 async function submitEvent(organizerId, eventId) {
   const ev = await db.one(
-    `SELECT e.id, e.status, e.start_at, e.end_at, e.description,
+    `SELECT e.id, e.status, e.start_at, e.end_at, e.description, e.start_at <= NOW() AS started,
             (SELECT COUNT(*) FROM ticket_types tt WHERE tt.event_id = e.id) AS ticket_type_count
        FROM events e WHERE e.id = ? AND e.organizer_id = ?`,
     [eventId, organizerId],
@@ -130,7 +133,7 @@ async function submitEvent(organizerId, eventId) {
   }
   const details = [];
   if (!ev.description || !ev.description.trim()) details.push({ field: 'description', message: 'Chưa có mô tả' });
-  if (dayjs(ev.start_at).isBefore(dayjs())) details.push({ field: 'start_at', message: 'Thời gian bắt đầu đã qua' });
+  if (ev.started) details.push({ field: 'start_at', message: 'Thời gian bắt đầu đã qua' });
   if (!dayjs(ev.end_at).isAfter(dayjs(ev.start_at))) {
     details.push({ field: 'end_at', message: 'Thời gian kết thúc phải sau thời gian bắt đầu' });
   }
@@ -993,6 +996,7 @@ async function sendAnnouncement(organizerId, eventId, data) {
 /** O13: đơn hàng các sự kiện của BTC, lọc sự kiện + trạng thái; tổng doanh thu (đơn paid) theo sự kiện. */
 async function listOrders(organizerId, { event_id, status }, paging) {
   const ev = event_id || 0;
+  if (ev) await getOwnEvent(organizerId, ev);
   const st = status || '';
   const where = `e.organizer_id = ? AND (? = 0 OR o.event_id = ?) AND (? = '' OR o.status = ?)`;
   const params = [organizerId, ev, ev, st, st];
@@ -1010,10 +1014,10 @@ async function listOrders(organizerId, { event_id, status }, paging) {
     db.query(
       `SELECT e.id, e.title, COUNT(o.id) AS paid_orders, COALESCE(SUM(o.total_amount), 0) AS revenue
          FROM events e LEFT JOIN orders o ON o.event_id = e.id AND o.status = 'paid'
-        WHERE e.organizer_id = ? AND e.status <> 'draft'
+        WHERE e.organizer_id = ? AND e.status <> 'draft' AND (? = 0 OR e.id = ?)
         GROUP BY e.id, e.title HAVING revenue > 0 OR paid_orders > 0
         ORDER BY revenue DESC, e.id DESC`,
-      [organizerId],
+      [organizerId, ev, ev],
     ),
     db.query('SELECT id, title FROM events WHERE organizer_id = ? ORDER BY start_at DESC', [organizerId]),
   ]);

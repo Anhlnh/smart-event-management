@@ -11,7 +11,9 @@
       <div class="ss-page-head">
         <span class="ss-eyebrow">Khu ban tổ chức</span>
         <h1>Đơn hàng</h1>
-        <p class="text-secondary mb-0">Tổng doanh thu đã thanh toán: <strong><%= revenueTotal ? fmtMoney(revenueTotal) : '0 ₫' %></strong></p>
+        <% if (!locals.errors) { %>
+          <p class="text-secondary mb-0">Doanh thu từ đơn đã thanh toán <%= filters.event_id ? 'của sự kiện đã chọn' : 'của tất cả sự kiện' %> <strong><%= revenueTotal ? fmtMoney(revenueTotal) : '0 ₫' %></strong></p>
+        <% } %>
       </div>
 
       <% if (revenue.length) { %>
@@ -40,7 +42,11 @@
         <div class="col-md-2 d-grid"><button class="btn btn-outline-primary" type="submit"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Lọc</button></div>
       </form>
 
-      <% if (items.length === 0) { %>
+      <% if (locals.errors) { %>
+        <div class="alert alert-danger" role="alert">
+          <%= Object.values(errors).join('. ') %>. <a class="alert-link" href="/organizer/orders">Đặt lại bộ lọc</a>
+        </div>
+      <% } else if (items.length === 0) { %>
         <%- include('../../partials/components/empty-state', { message: 'Không có đơn hàng nào.', icon: 'bi-receipt' }) %>
       <% } else { %>
         <div class="table-responsive ss-panel p-0 mb-3">
@@ -59,7 +65,7 @@
             </tbody>
           </table>
         </div>
-        <%- include('../../partials/components/pagination', { meta, query: filters }) %>
+        <%- include('../../partials/components/pagination', { meta, query: { ...filters, limit: meta.limit } }) %>
       <% } %>
     </div>
   </div>

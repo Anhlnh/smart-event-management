@@ -35,10 +35,14 @@ async function dashboard(req, res) {
 
 /** GET /organizer/events — O02 danh sách sự kiện của tôi (P5.02) */
 async function myEvents(req, res) {
-  // Lọc sai (status lạ, q quá dài) thì bỏ qua bộ lọc đó thay vì báo lỗi trang
-  const status = organizerService.STATUS_KEYS.includes(req.query.status) ? req.query.status : '';
-  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
-  const filters = { status, q };
+  if (req.validationErrors) {
+    return res.status(400).render('pages/organizer/events', {
+      title: 'Sự kiện của tôi',
+      errors: req.validationErrors,
+      filters: { status: '', q: '' },
+    });
+  }
+  const filters = { status: req.query.status || '', q: (req.query.q || '').trim() };
   const { items, meta } = await organizerService.listMyEvents(
     req.session.user.organizer_id,
     filters,
@@ -174,7 +178,15 @@ const setCoverPhotoApi = async (req, res) => res.ok(await photosService.setCover
 
 /** GET /organizer/stats?event_id= — O11 (P5.11) */
 async function statsPage(req, res) {
-  const eventId = Number.parseInt(req.query.event_id, 10) > 0 ? Number.parseInt(req.query.event_id, 10) : null;
+  if (req.validationErrors) {
+    return res.status(400).render('pages/organizer/stats', {
+      title: 'Thống kê',
+      errors: req.validationErrors,
+      events: [],
+      event: null,
+    });
+  }
+  const eventId = req.query.event_id ? Number(req.query.event_id) : null;
   const data = await organizerService.getStats(orgId(req), eventId);
   res.render('pages/organizer/stats', { title: 'Thống kê', ...data });
 }
@@ -215,11 +227,18 @@ const announcementApi = async (req, res) =>
 
 /** GET /organizer/orders?event_id=&status= — O13 (P5.13) */
 async function ordersPage(req, res) {
+  if (req.validationErrors) {
+    return res.status(400).render('pages/organizer/orders', {
+      title: 'Đơn hàng',
+      errors: req.validationErrors,
+      filters: {},
+      events: [],
+      revenue: [],
+    });
+  }
   const filters = {
-    event_id: Number.parseInt(req.query.event_id, 10) > 0 ? Number.parseInt(req.query.event_id, 10) : '',
-    status: ['pending', 'paid', 'expired', 'cancelled', 'refund_pending'].includes(req.query.status)
-      ? req.query.status
-      : '',
+    event_id: req.query.event_id ? Number(req.query.event_id) : '',
+    status: req.query.status || '',
   };
   const data = await organizerService.listOrders(orgId(req), filters, getPaging(req.query, 20));
   res.render('pages/organizer/orders', { title: 'Đơn hàng', filters, ...data });

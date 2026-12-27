@@ -234,7 +234,8 @@ async function main() {
   const app = startApp();
   const b = new Browser(app.base);
   const path = '/api/organizer/events';
-  const titles = [`Nháp A ${randomUUID()}`, `Nháp B ${randomUUID()}`];
+  const stamp = randomUUID();
+  const titles = [`Nháp A ${stamp}_50%`, `Nháp B ${stamp}X50x`];
   const day = dayjs().add(30, 'day').format('YYYY-MM-DD');
   const info = { category_id: 1, venue_id: 1, mode: 'offline', start_at: `${day}T08:00`, end_at: `${day}T16:00` };
   async function draft(title) {
@@ -250,10 +251,41 @@ async function main() {
   }
   try {
     await b.login('organizer@sems.local');
+    const dashboard = await b.req('/organizer');
+    assert.equal(dashboard.status, 200);
+    const dates = Array.from(dashboard.html.matchAll(/class="ss-bars-label">([^<]+)</g), (m) => m[1]);
+    assert.equal(dates.length, 7);
+    assert.equal(dates.at(-1), (await db.one("SELECT DATE_FORMAT(CURDATE(), '%d/%m') AS today")).today);
+    assert.equal((await b.req('/organizer/profile')).status, 200);
+    console.info('  ✔ Tổng quan hiển thị đúng bảy ngày theo giờ Việt Nam và mở được hồ sơ BTC');
     const a = await draft(titles[0]);
     const other = await draft(titles[1]);
     const id = a.event.id;
     const otherId = other.event.id;
+    const find = (q) => b.req('/organizer/events?' + new URLSearchParams({ q, status: 'draft', limit: 1 }));
+    const actual = await find(stamp + '_50%');
+    assert.equal(actual.status, 200);
+    assert.ok(actual.html.includes(`data-event-id="${id}"`));
+    assert.ok(!actual.html.includes('limit=1&amp;page=2'));
+    assert.ok((await find(stamp)).html.includes('limit=1&amp;page=2'));
+    for (const url of [
+      'events?q=a&q=b',
+      'events?limit=51',
+      'events?status=unknown',
+      'events?page=0',
+      'stats?event_id=1abc',
+      'stats?event_id=1&event_id=2',
+      'orders?event_id=1abc',
+      'orders?status=paid&status=expired',
+      'orders?page=0',
+      'orders?limit=51',
+    ]) {
+      const invalid = await b.req('/organizer/' + url);
+      assert.equal(invalid.status, 400, url);
+      assert.match(invalid.html, /Đặt lại bộ lọc/);
+      assert.doesNotMatch(invalid.html, /data-event-id=|data-stats=|<td><code>/);
+    }
+    console.info('  ✔ Tìm đúng tên chứa % và _, giữ số dòng mỗi trang, báo lỗi bộ lọc thay vì hiện nhầm dữ liệu');
     const edited = await save(id, 'info', { ...info, title: titles[0], summary: 'Đã sửa' });
     assert.equal(edited.event.summary, 'Đã sửa');
     assert.equal(edited.event.status, 'draft');

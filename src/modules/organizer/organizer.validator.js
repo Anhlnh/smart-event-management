@@ -7,9 +7,30 @@ const videoSignatureRules = [body('event_id').isInt({ min: 1 }).withMessage('S�
 
 const idParam = [param('id').isInt({ min: 1 }).withMessage('Mã không hợp lệ').toInt()];
 
+const pageRules = [
+  query('page', 'Trang không hợp lệ').optional().isString().bail().isInt({ min: 1, max: 2147483647 }),
+  query('limit', 'Mỗi trang có từ 1 đến 50 dòng').optional().isString().bail().isInt({ min: 1, max: 50 }),
+];
 const listEventsRules = [
-  query('status').optional({ values: 'falsy' }).isIn(EVENT_STATUSES).withMessage('Trạng thái không hợp lệ'),
-  query('q').optional({ values: 'falsy' }).trim().isLength({ max: 100 }).withMessage('Từ khoá tối đa 100 ký tự'),
+  ...pageRules,
+  query('status', 'Trạng thái không hợp lệ').optional({ values: 'falsy' }).isString().bail().isIn(EVENT_STATUSES),
+  query('q', 'Từ khoá tối đa 100 ký tự').optional().isString().bail().trim().isLength({ max: 100 }),
+];
+const statsRules = [
+  query('event_id', 'Sự kiện không hợp lệ')
+    .optional({ values: 'falsy' })
+    .isString()
+    .bail()
+    .isInt({ min: 1, max: Number.MAX_SAFE_INTEGER }),
+];
+const orderRules = [
+  ...statsRules,
+  ...pageRules,
+  query('status', 'Trạng thái đơn không hợp lệ')
+    .optional({ values: 'falsy' })
+    .isString()
+    .bail()
+    .isIn(['pending', 'paid', 'expired', 'cancelled', 'refund_pending']),
 ];
 
 // f(field) trả về chuỗi kiểm tra gốc; với PUT thì f đã gắn .if(step = …) ở ĐẦU chuỗi để bước khác bỏ qua.
@@ -321,6 +342,8 @@ module.exports = {
   speakerRules,
   videoSignatureRules,
   idParam,
+  statsRules,
+  orderRules,
   listEventsRules,
   createEventRules,
   updateEventRules,

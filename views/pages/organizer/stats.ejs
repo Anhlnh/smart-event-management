@@ -22,7 +22,11 @@
         <% } %>
       </div>
 
-      <% if (!event) { %>
+      <% if (locals.errors) { %>
+        <div class="alert alert-danger" role="alert">
+          <%= Object.values(errors).join('. ') %>. <a class="alert-link" href="/organizer/stats">Đặt lại bộ lọc</a>
+        </div>
+      <% } else if (!event) { %>
         <%- include('../../partials/components/empty-state', { message: 'Chưa có sự kiện nào đã gửi duyệt hoặc công bố để thống kê.', actionHref: '/organizer/events', actionText: 'Sự kiện của tôi', icon: 'bi-bar-chart-line' }) %>
       <% } else { %>
         <div class="ss-stat-grid mb-4">

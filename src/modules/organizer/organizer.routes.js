@@ -5,6 +5,8 @@ const {
   videoSignatureRules,
   idParam,
   listEventsRules,
+  statsRules,
+  orderRules,
   createEventRules,
   updateEventRules,
   speakerRules,
@@ -33,8 +35,8 @@ const organizerOnly = requireRole('organizer');
 // Trang (O01–O14)
 router.get('/organizer', organizerOnly, controller.dashboard);
 router.get('/organizer/events', organizerOnly, listEventsRules, validate, controller.myEvents);
-router.get('/organizer/stats', organizerOnly, controller.statsPage);
-router.get('/organizer/orders', organizerOnly, controller.ordersPage);
+router.get('/organizer/stats', organizerOnly, statsRules, validate, controller.statsPage);
+router.get('/organizer/orders', organizerOnly, orderRules, validate, controller.ordersPage);
 router.get('/organizer/profile', organizerOnly, controller.profilePage);
 router.post('/organizer/profile', organizerOnly, profileRules, validate, controller.profileSubmit);
 router.get('/organizer/events/new', organizerOnly, controller.newEventPage);

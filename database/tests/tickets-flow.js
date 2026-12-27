@@ -347,6 +347,15 @@ async function main() {
     assert.doesNotMatch(r.html, /\/checkout\/|tạm dừng|vnpay/i);
     assert.equal((await b.req('/checkout/' + hold.order_code)).status, 404);
     assert.equal((await b.req('/payments/vnpay/return')).status, 404);
+    const orders = await staff.req(`/organizer/orders?event_id=${paid.id}&status=pending`);
+    assert.equal(orders.status, 200);
+    assert.ok(orders.html.includes(hold.order_code));
+    assert.doesNotMatch(orders.html, /Chờ thanh toán/);
+    assert.ok(!orders.html.includes(reg.order_code));
+    assert.doesNotMatch(orders.html, /id="revHead"/, 'đơn giữ chỗ không phải doanh thu');
+    const issued = await staff.req(`/organizer/orders?event_id=${free.id}&status=paid&limit=1`);
+    assert.equal(issued.status, 200);
+    assert.match(issued.html, /limit=1&amp;page=2/);
     assert.ok(!(await other.req('/me/tickets')).html.includes(hold.order_code));
     console.info('  ✔ Vé có phí chỉ giữ chỗ 15 phút, không phát vé, không có cổng thanh toán hay ngoại lệ CSRF');
     console.info('Tất cả kiểm thử đều qua.');
