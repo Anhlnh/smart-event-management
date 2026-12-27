@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// P5.03 — npm run test:organizer trên MySQL thử đã nạp seed.
+// P5.03, P5.12 — npm run test:organizer trên MySQL thử đã nạp seed.
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const dayjs = require('dayjs');
@@ -16,6 +16,64 @@ function snapshot(ids) {
     ),
     db.query('SELECT * FROM ticket_types WHERE event_id IN (?) ORDER BY id', [ids]),
   ]);
+}
+
+async function testFeedback(b, id) {
+  const path = `/organizer/events/${id}/feedback`;
+  const tabs = async (query, expected) => {
+    const r = await b.req(path + query);
+    assert.equal(r.status, 200);
+    const nav = r.html.match(/<nav[^>]+aria-label="Lọc theo cảm xúc"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    assert.ok(nav);
+    const counts = Array.from(nav.matchAll(/\((\d+)\)/g), (m) => Number(m[1]));
+    assert.deepEqual(counts, expected, `Số đếm phản hồi ${query}`);
+    return r.html;
+  };
+  assert.match(await tabs('', [0, 0, 0, 0]), /Sự kiện chưa có phản hồi/);
+  const users = await db.query("SELECT id FROM users WHERE role = 'attendee' ORDER BY id LIMIT 23");
+  assert.equal(users.length, 23, 'Cần dữ liệu người tham dự trong seed');
+  const insert = (offset, labels) =>
+    db.query('INSERT INTO feedbacks (event_id, user_id, rating, sentiment) VALUES ?', [
+      labels.map((label, i) => [id, users[offset + i].id, 4, label]),
+    ]);
+  await insert(0, Array(17).fill(null));
+  assert.match(await tabs('', [17, 0, 0, 0]), /Chưa phân tích/);
+  assert.match(await tabs('?sentiment=positive', [17, 0, 0, 0]), /Không có phản hồi nào với nhãn này/);
+  await insert(17, ['positive', 'positive', 'positive', 'neutral', 'negative', 'negative']);
+  const counts = [23, 3, 1, 2];
+  const second = await tabs('?page=2', counts);
+  assert.equal((second.match(/trên 5 sao/g) || []).length, 3);
+  const filtered = await tabs('?sentiment=positive&limit=2', counts);
+  assert.equal((filtered.match(/trên 5 sao/g) || []).length, 2);
+  assert.match(filtered, /sentiment=positive&amp;limit=2&amp;page=2/);
+  const last = await tabs('?sentiment=positive&limit=2&page=2', counts);
+  assert.equal((last.match(/trên 5 sao/g) || []).length, 1);
+  assert.doesNotMatch(last, /Chưa phân tích/);
+  const beyond = await tabs('?sentiment=positive&limit=2&page=3', counts);
+  assert.match(beyond, /Về trang đầu/);
+  assert.match(beyond, /href="\?sentiment=positive&amp;limit=2"/);
+  assert.doesNotMatch(beyond, /Không có phản hồi nào với nhãn này/);
+  for (const [sentiment, total] of [
+    ['', 23],
+    ['positive', 3],
+    ['neutral', 1],
+    ['negative', 2],
+  ]) {
+    const res = await b.api('GET', `/api${path}?sentiment=${sentiment}&limit=2`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.data.meta.counts, { positive: 3, neutral: 1, negative: 2 });
+    assert.equal(res.data.meta.total, total);
+    assert.equal(res.data.meta.total_pages, Math.ceil(total / 2));
+    assert.equal(res.data.data.length, Math.min(2, total));
+    assert.ok(res.data.data.every((f) => f.event_id === id && (!sentiment || f.sentiment === sentiment)));
+  }
+  for (const invalid of ['sentiment=wrong', 'sentiment=positive&sentiment=negative', 'limit=51', 'page=0']) {
+    assert.equal((await b.req(`${path}?${invalid}`)).status, 400);
+    const api = await b.api('GET', `/api${path}?${invalid}`);
+    assert.equal(api.status, 400);
+    assert.equal(api.data.error.code, 'VALIDATION_ERROR');
+  }
+  console.info('  ✔ Tổng phản hồi gồm cả dòng chưa phân tích, đúng khi lọc và phân trang trên web và API');
 }
 
 async function main() {
@@ -128,6 +186,7 @@ async function main() {
     await reject({ step: 'speakers', assignments: [{ ...one, speaker_ids: [speakers] }] });
     await reject({ step: 'speakers', assignments: [{ ...one, speaker_ids: [Number.MAX_SAFE_INTEGER] }] });
     console.info('  ✔ Từ chối mã chéo sự kiện, đã xoá, trùng, dạng mảng hoặc bằng 0, giữ nguyên cả hai nháp');
+    await testFeedback(b, id);
   } finally {
     app.close();
     // Chỉ hai nháp thử. Khoá ngoại CASCADE dọn phiên, liên kết và loại vé, giữ nguyên diễn giả trong seed.

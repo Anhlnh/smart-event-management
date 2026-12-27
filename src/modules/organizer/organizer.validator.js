@@ -175,10 +175,13 @@ const updateVideoRules = [
 
 const feedbackRules = [
   ...idParam,
-  query('sentiment')
+  query('sentiment', 'Nhãn cảm xúc không hợp lệ')
     .optional({ values: 'falsy' })
-    .isIn(['positive', 'neutral', 'negative'])
-    .withMessage('Nhãn không hợp lệ'),
+    .isString()
+    .bail()
+    .isIn(['positive', 'neutral', 'negative']),
+  query('page', 'Trang không hợp lệ').optional().isString().bail().isInt({ min: 1, max: 2147483647 }),
+  query('limit', 'Mỗi trang có từ 1 đến 50 phản hồi').optional().isString().bail().isInt({ min: 1, max: 50 }),
 ];
 
 const announcementRules = [

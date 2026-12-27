@@ -865,7 +865,7 @@ async function getStats(organizerId, eventId) {
 async function listFeedback(organizerId, eventId, sentiment, paging) {
   const event = await getOwnEvent(organizerId, eventId);
   const s = sentiment || '';
-  const [items, totalRow, countRows] = await Promise.all([
+  const [items, countRows] = await Promise.all([
     db.query(
       `SELECT f.id, f.event_id, f.rating, f.comment, f.sentiment, f.sentiment_score, f.sentiment_model, f.created_at,
               u.full_name AS user_name
@@ -874,20 +874,21 @@ async function listFeedback(organizerId, eventId, sentiment, paging) {
         ORDER BY f.created_at DESC, f.id DESC LIMIT ? OFFSET ?`,
       [eventId, s, s, paging.limit, paging.offset],
     ),
-    db.one("SELECT COUNT(*) AS n FROM feedbacks WHERE event_id = ? AND (? = '' OR sentiment = ?)", [eventId, s, s]),
-    db.query(
-      'SELECT sentiment, COUNT(*) AS n FROM feedbacks WHERE event_id = ? AND sentiment IS NOT NULL GROUP BY sentiment',
-      [eventId],
-    ),
+    db.query('SELECT sentiment, COUNT(*) AS n FROM feedbacks WHERE event_id = ? GROUP BY sentiment', [eventId]),
   ]);
   const counts = { positive: 0, neutral: 0, negative: 0 };
-  countRows.forEach((r) => {
-    counts[r.sentiment] = Number(r.n);
-  });
+  // Nhóm NULL thuộc tab Tất cả, không phải một nhãn cảm xúc trong meta.counts.
+  let allCount = 0;
+  for (const row of countRows) {
+    const n = Number(row.n);
+    allCount += n;
+    if (row.sentiment !== null) counts[row.sentiment] = n;
+  }
   return {
     event,
+    allCount,
     items: items.map((f) => ({ ...f, sentiment_score: f.sentiment_score === null ? null : Number(f.sentiment_score) })),
-    meta: { ...buildMeta(paging, Number(totalRow.n)), counts },
+    meta: { ...buildMeta(paging, s ? counts[s] : allCount), counts },
   };
 }
 

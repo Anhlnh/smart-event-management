@@ -179,11 +179,17 @@ async function statsPage(req, res) {
   res.render('pages/organizer/stats', { title: 'Thống kê', ...data });
 }
 
-const SENTIMENTS = ['positive', 'neutral', 'negative'];
-
 /** GET /organizer/events/:id/feedback?sentiment= — O12 (P5.12) */
 async function feedbackPage(req, res) {
-  const sentiment = SENTIMENTS.includes(req.query.sentiment) ? req.query.sentiment : '';
+  if (req.validationErrors) {
+    const event = await organizerService.getOwnEvent(orgId(req), req.params.id);
+    return res.status(400).render('pages/organizer/feedback', {
+      title: `Phản hồi: ${event.title}`,
+      event,
+      errors: req.validationErrors,
+    });
+  }
+  const sentiment = req.query.sentiment || '';
   const data = await organizerService.listFeedback(orgId(req), req.params.id, sentiment, getPaging(req.query, 20));
   res.render('pages/organizer/feedback', { title: `Phản hồi: ${data.event.title}`, sentiment, ...data });
 }

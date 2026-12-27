@@ -44,7 +44,7 @@ router.get('/organizer/events/:id/attendees', organizerOnly, attendeeRules, vali
 router.get('/organizer/events/:id/checkin', organizerOnly, idParam, validate, controller.checkinPage);
 router.get('/organizer/events/:id/videos', organizerOnly, idParam, validate, controller.videosPage);
 router.get('/organizer/events/:id/documents', organizerOnly, idParam, validate, controller.documentsPage);
-router.get('/organizer/events/:id/feedback', organizerOnly, idParam, validate, controller.feedbackPage);
+router.get('/organizer/events/:id/feedback', organizerOnly, feedbackRules, validate, controller.feedbackPage);
 router.get('/organizer/events/:id/announcements', organizerOnly, idParam, validate, controller.announcementsPage);
 router.get('/organizer/events/:id/qa', organizerOnly, idParam, validate, controller.qaListPage); // P5.10
 router.get('/organizer/qa/:id', organizerOnly, idParam, validate, controller.qaMcPage); // O10
