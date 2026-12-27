@@ -1,8 +1,9 @@
 # Bộ dữ liệu đánh giá AI (P7.01)
 
-Dùng cho P1.12 (bảng kết quả 5 tính năng trong báo cáo). Các ID lấy từ `database/seed.sql`.
+Dùng cho P1.12 (bảng kết quả 5 tính năng trong báo cáo). Các ID lấy từ `seed_eval.sql` trong thư mục này:
+bản seed đóng băng ngày 27/12/2026 với 102 sự kiện, 125 tài liệu tìm kiếm. `database/seed.sql` của web demo đã rút gọn nên **không** dùng để chấm.
 Chỉ nạp lại seed trên **DB thử riêng có thể xóa dữ liệu**. Kiểm tra đích trong `.env` trước khi chạy
-`npm run db:schema && npm run db:procedures && npm run db:seed`. Không chạy các lệnh này trên Aiven dùng chung.
+`npm run db:schema && npm run db:procedures && npm run db:seed:eval`. Không chạy các lệnh này trên Aiven dùng chung.
 Kết quả đánh giá nằm trong `scripts/evaluation/results/` (không commit).
 
 **Quy tắc:** bộ test viết trước khi chỉnh mô hình; không sửa câu hỏi hay nhãn sau khi đã thấy kết quả. Thấy nhãn sai thì
@@ -121,7 +122,7 @@ Không cần `.env`, DB hay dịch vụ AI. Lệnh này không chấm chất lư
 | 7 | Luyện thi lập trình thi đấu | [Lịch trình](docs/event-7/lich-trinh-luyen-thi.pdf) | [Phiếu tìm đường đi](docs/event-7/phieu-duong-di.docx) |
 | 8 | Thiết kế giao diện web trên điện thoại | [Lịch trình](docs/event-8/lich-trinh-giao-dien.pdf) | [Phiếu rà soát](docs/event-8/phieu-ra-soat.docx) |
 
-Lịch trình 7 và 8 dựa trên giờ, phòng, diễn giả và loại vé trong [dữ liệu mẫu](../../../database/seed.sql).
+Lịch trình 7 và 8 dựa trên giờ, phòng, diễn giả và loại vé trong [dữ liệu mẫu](seed_eval.sql).
 Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành là tình huống mô phỏng soạn riêng cho SEMS.
 
 **Thử qua giao diện** trên DB thử có seed và ai-service đang chạy. Đăng nhập `organizer2@sems.local`, mở

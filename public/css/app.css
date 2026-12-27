@@ -621,10 +621,14 @@ h6,
   border-bottom: 1px solid var(--ss-border);
   scrollbar-width: none;
 }
+.nav-pills {
+  --bs-nav-pills-link-active-bg: var(--ss-primary);
+}
 .ss-tab {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
+  gap: 0.25rem;
   min-height: var(--ss-tap);
   padding-inline: 0.875rem;
   margin-bottom: -1px;
@@ -1272,6 +1276,7 @@ h6,
 @media (min-width: 992px) {
   .ss-nav .nav-link {
     padding-inline: 0.75rem !important;
+    white-space: nowrap;
   }
   .ss-nav .nav-link::after {
     content: '';
@@ -1306,6 +1311,19 @@ h6,
 @media (min-width: 992px) {
   .ss-search {
     width: 280px;
+  }
+  /* Menu ban tổ chức có 4 mục: ô tìm kiếm co lại để chữ trong menu không xuống dòng. */
+  .ss-header .offcanvas {
+    min-width: 0;
+  }
+  .ss-header .ss-search {
+    flex: 0 1 280px;
+    min-width: 150px;
+  }
+}
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .ss-header .ss-user-name {
+    display: none;
   }
 }
 .ss-search .bi {
@@ -1468,6 +1486,9 @@ h6,
   }
   .ss-sidebar .offcanvas-body {
     padding: 0;
+  }
+  .ss-sidebar-title {
+    padding-top: 1.5rem;
   }
 }
 .ss-shell-main {
@@ -2562,8 +2583,14 @@ h6,
 /* Ô danh mục */
 .ss-cat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+}
+/* 8 danh mục chia đều hai hàng bốn ô, không để lẻ ô ở hàng cuối. */
+@media (min-width: 768px) {
+  .ss-cat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .ss-cat-tile {
   display: flex;
@@ -2706,6 +2733,20 @@ h6,
 }
 .ss-filters fieldset {
   min-width: 0;
+}
+.ss-filters .ss-filter-actions {
+  padding-inline: 0.5rem;
+}
+/* Điện thoại: nút xem kết quả dính đáy màn hình khi bộ lọc đang mở; chừa chỗ cho nút trợ lý ở góc phải. */
+@media (max-width: 991.98px) {
+  .ss-filters .ss-filter-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 0.75rem 4rem 0.75rem 0;
+    border-top: 1px solid var(--ss-border);
+    background: var(--ss-surface);
+  }
 }
 .ss-filters legend {
   margin-bottom: 0.25rem;
@@ -2970,4 +3011,26 @@ h6,
 /* Chữ ẩn cho trình đọc màn hình nằm trong bảng cuộn ngang không được đẩy rộng cả trang trên điện thoại */
 .table-responsive {
   position: relative;
+}
+
+/* Đổi trang mượt: trình duyệt hỗ trợ sẽ mờ dần nội dung, thanh menu đứng yên. Không hỗ trợ thì chuyển trang như thường. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  .ss-header {
+    view-transition-name: ss-header;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.16s;
+  }
+}
+/* Danh sách đang tải kết quả mới tại chỗ */
+[data-results] {
+  transition: opacity var(--ss-dur-fast) var(--ss-ease);
+}
+[data-results][aria-busy='true'] {
+  opacity: 0.45;
+  pointer-events: none;
 }

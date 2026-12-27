@@ -5,11 +5,14 @@
   const showForm = !request || request.status === 'rejected';
   const v = function (k) { return old && old[k] ? old[k] : ''; };
 %>
-<main class="container py-4">
+<main id="main" class="container pb-4">
   <div class="row justify-content-center">
     <div class="col-12 col-lg-8">
-      <h1 class="h4 mb-1">Đăng ký làm ban tổ chức</h1>
-      <p class="text-secondary mb-4">Ban tổ chức được tạo sự kiện, bán vé, check-in, đăng video và xem thống kê. Quản trị viên xét duyệt từng yêu cầu.</p>
+      <div class="ss-page-head">
+        <span class="ss-eyebrow">Tài khoản</span>
+        <h1>Đăng ký làm ban tổ chức</h1>
+        <p class="text-secondary mb-0">Ban tổ chức được tạo sự kiện, bán vé, check-in, đăng video và xem thống kê. Quản trị viên xét duyệt từng yêu cầu.</p>
+      </div>
 
       <% if (formError && !showForm) { %><div class="alert alert-warning" role="alert"><%= formError %></div><% } %>
       <% if (request && request.status === 'pending') { %>

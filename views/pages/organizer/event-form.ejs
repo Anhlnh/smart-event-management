@@ -131,7 +131,7 @@
         </form>
       <% } else if (step === 'sessions') { %>
         <form class="ss-panel" id="sessionsForm" novalidate>
-          <p class="small text-secondary">Các phiên phải nằm trong thời gian sự kiện (<%= ev.start_at.replace('T', ' ') %> → <%= ev.end_at.replace('T', ' ') %>).</p>
+          <p class="small text-secondary">Các phiên phải nằm trong thời gian sự kiện (<%= fmtDateTime(ev.start_at) %> – <%= fmtDateTime(ev.end_at) %>).</p>
           <div id="sessionRows" class="vstack gap-3"></div>
           <div class="ss-state small d-none" id="sessionEmpty">Chưa có phiên nào.</div>
           <button class="btn btn-outline-primary btn-sm mt-3" type="button" id="addSession"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Thêm phiên</button>

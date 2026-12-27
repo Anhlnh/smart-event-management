@@ -5,7 +5,16 @@
   if (sel) sel.addEventListener('change', () => sel.form.submit());
 
   const root = document.getElementById('statsCharts');
-  if (!root || typeof window.Chart === 'undefined') return;
+  if (!root) return;
+  if (typeof window.Chart === 'undefined') {
+    // CDN bị chặn hoặc mất mạng: báo rõ thay vì để 6 khung trắng. Bốn ô số liệu phía trên vẫn đọc được.
+    root.querySelectorAll('.ss-chart').forEach((el) => el.classList.add('d-none'));
+    root.querySelectorAll('[data-empty-for]').forEach((el) => {
+      el.textContent = 'Không tải được biểu đồ. Kiểm tra mạng rồi tải lại trang.';
+      el.classList.remove('d-none');
+    });
+    return;
+  }
   const s = JSON.parse(root.dataset.stats);
   const css = getComputedStyle(document.documentElement);
   const c = (name) => css.getPropertyValue(name).trim();

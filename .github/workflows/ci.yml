@@ -20,6 +20,46 @@ jobs:
       - name: Luật dự án (scripts/check.js)
         run: npm run check
 
+  # Chạy toàn bộ kiểm thử (vé, tài khoản, ban tổ chức, AI giả, bảo mật) trên MySQL tạm của runner.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_DATABASE: sems
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      NODE_ENV: development
+      SESSION_SECRET: ci-chi-dung-cho-kiem-thu-khong-phai-bi-mat
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_USER: root
+      DB_PASSWORD: ci
+      DB_NAME: sems
+      DB_SSL: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:schema && npm run db:procedures && npm run db:seed
+      # Lần chạy đầu session store tự tạo bảng sessions; cũng kiểm tra luôn server khởi động được.
+      - name: Khởi động server
+        run: |
+          node src/server.js & pid=$!
+          curl --silent --fail --retry 15 --retry-connrefused --retry-delay 1 http://localhost:3000/healthz
+          curl --silent --fail --output /dev/null http://localhost:3000/events
+          kill $pid
+      - run: npm test
+
   pr-format:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

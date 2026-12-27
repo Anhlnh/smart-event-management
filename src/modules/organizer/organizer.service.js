@@ -799,14 +799,16 @@ async function deleteDocument(organizerId, documentId) {
 
 // ---- P5.11 (F31, O11): thống kê sự kiện ----
 
-/** Số liệu cho 6 biểu đồ của một sự kiện. Không truyền eventId thì lấy sự kiện mới nhất của BTC. */
+/** Số liệu cho 6 biểu đồ của một sự kiện. Không truyền eventId thì lấy sự kiện gần nhất đã bắt đầu
+ * (có vé, check-in, phản hồi để xem); BTC chưa có sự kiện nào bắt đầu thì lấy sự kiện đầu danh sách. */
 async function getStats(organizerId, eventId) {
   const events = await db.query(
-    "SELECT id, title, start_at FROM events WHERE organizer_id = ? AND status <> 'draft' ORDER BY start_at DESC",
+    `SELECT id, title, start_at, status IN ('published', 'ended') AND start_at <= NOW() AS has_started
+       FROM events WHERE organizer_id = ? AND status <> 'draft' ORDER BY start_at DESC`,
     [organizerId],
   );
   if (!events.length) return { events, event: null };
-  const event = eventId ? events.find((e) => e.id === eventId) : events[0];
+  const event = eventId ? events.find((e) => e.id === eventId) : events.find((e) => e.has_started) || events[0];
   if (!event) throw AppError.notFound('Không tìm thấy sự kiện');
   const id = event.id;
 

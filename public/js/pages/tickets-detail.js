@@ -15,8 +15,8 @@ $(function () {
     ui.setLoading(this, true);
     try {
       const res = await api.post(`/api/tickets/${$btn.data('ticket-id')}/cancel`);
-      ui.toast(res.status === 'refund_pending' ? 'Đã huỷ vé, đang chờ hoàn tiền' : 'Đã huỷ vé', 'success');
-      setTimeout(() => window.location.reload(), 800);
+      ui.toastNext(res.status === 'refund_pending' ? 'Đã huỷ vé, đang chờ hoàn tiền' : 'Đã huỷ vé', 'success');
+      window.location.reload();
     } catch (err) {
       ui.toast(err.message, 'error');
       ui.setLoading(this, false);

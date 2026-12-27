@@ -74,7 +74,7 @@
         cloudinary_public_id: up.public_id,
         duration_seconds: Math.round(up.duration || 0),
       });
-      ui.toast('Đã tải video lên.', 'success');
+      ui.toastNext('Đã tải video lên.', 'success');
       window.location.reload();
     } catch (err) {
       (err.details || []).forEach((d) => {

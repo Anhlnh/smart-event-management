@@ -1,7 +1,8 @@
 // Việc chạy định kỳ (node-cron, giờ Việt Nam). Khởi động một lần ở src/server.js: require('./services/jobs').start().
 //   - Mỗi phút: huỷ đơn có phí quá hạn giữ chỗ 15 phút, trả số vé (F13, P4.05).
+//   - Mỗi phút (và ngay khi khởi động): sự kiện published đã qua giờ kết thúc → ended (F22).
 //   - 8:00 mỗi sáng: nhắc người có vé các sự kiện bắt đầu trong ngày mai (F20, P6.06).
-// Hàm chạy được độc lập (kiểm thử gọi thẳng expirePendingOrders(), sendTomorrowReminders()).
+// Hàm chạy được độc lập (kiểm thử gọi thẳng expirePendingOrders(), endFinishedEvents(), sendTomorrowReminders()).
 const cron = require('node-cron');
 const db = require('../config/db');
 const notify = require('./notify');
@@ -34,6 +35,12 @@ async function expirePendingOrders() {
     if (done) expired += 1;
   }
   return expired;
+}
+
+/** Bước cuối của vòng đời sự kiện (F22): published quá end_at → ended. Trả số sự kiện vừa chuyển. */
+async function endFinishedEvents() {
+  const result = await db.query("UPDATE events SET status = 'ended' WHERE status = 'published' AND end_at < NOW()");
+  return result.affectedRows;
 }
 
 /** Nhắc lịch: mỗi người có vé hợp lệ của sự kiện bắt đầu ngày mai nhận một thông báo (không gửi trùng). */
@@ -78,7 +85,10 @@ function start() {
   started = true;
   const opts = { timezone: 'Asia/Ho_Chi_Minh' };
   cron.schedule('* * * * *', safely('huỷ đơn quá hạn', expirePendingOrders), opts);
+  const endEvents = safely('kết thúc sự kiện đã qua', endFinishedEvents);
+  cron.schedule('* * * * *', endEvents, opts);
+  endEvents(); // server free ngủ khi vắng khách: chuyển ngay lúc thức dậy, không đợi phút kế tiếp
   cron.schedule('0 8 * * *', safely('nhắc lịch ngày mai', sendTomorrowReminders), opts);
 }
 
-module.exports = { start, expirePendingOrders, sendTomorrowReminders };
+module.exports = { start, expirePendingOrders, endFinishedEvents, sendTomorrowReminders };

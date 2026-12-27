@@ -10,6 +10,8 @@
 -- KHÔNG gọi bên trong db.tx() (START TRANSACTION trong transaction khác sẽ commit ngầm cái ngoài).
 -- =====================================================================
 
+-- Chuỗi trong procedure ghi rõ COLLATE giống các bảng: database tạo theo mặc định của MySQL 8 dùng utf8mb4_0900_ai_ci,
+-- không ghi rõ thì so sánh mã vé khi check-in báo "Illegal mix of collations".
 DROP PROCEDURE IF EXISTS sp_register_ticket;
 DROP PROCEDURE IF EXISTS sp_cancel_ticket;
 DROP PROCEDURE IF EXISTS sp_checkin_ticket;
@@ -26,7 +28,7 @@ CREATE PROCEDURE sp_register_ticket(
   IN p_user_id BIGINT UNSIGNED,
   IN p_ticket_type_id BIGINT UNSIGNED,
   IN p_quantity INT,
-  IN p_source VARCHAR(10)
+  IN p_source VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
 )
 BEGIN
   DECLARE v_event_id BIGINT UNSIGNED;
@@ -36,13 +38,13 @@ BEGIN
   DECLARE v_max_per_user INT;
   DECLARE v_sale_start DATETIME;
   DECLARE v_sale_end DATETIME;
-  DECLARE v_event_status VARCHAR(20);
+  DECLARE v_event_status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
   DECLARE v_event_start DATETIME;
   DECLARE v_locked TINYINT DEFAULT NULL;
   DECLARE v_owned INT DEFAULT 0;
   DECLARE v_order_id BIGINT UNSIGNED;
   DECLARE v_total INT UNSIGNED;
-  DECLARE v_status VARCHAR(20);
+  DECLARE v_status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
   DECLARE v_expires DATETIME DEFAULT NULL;
   DECLARE v_first_ticket BIGINT UNSIGNED DEFAULT NULL;
   DECLARE v_i INT DEFAULT 0;
@@ -164,12 +166,12 @@ CREATE PROCEDURE sp_cancel_ticket(
 )
 BEGIN
   DECLARE v_owner BIGINT UNSIGNED;
-  DECLARE v_status VARCHAR(20);
+  DECLARE v_status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
   DECLARE v_order_id BIGINT UNSIGNED;
   DECLARE v_type_id BIGINT UNSIGNED;
   DECLARE v_start DATETIME;
   DECLARE v_unit_price INT UNSIGNED DEFAULT 0;
-  DECLARE v_new_status VARCHAR(20);
+  DECLARE v_new_status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
   DECLARE v_checked INT DEFAULT 0;
   DECLARE v_left INT DEFAULT 0;
 
@@ -235,16 +237,16 @@ END;
 -- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_checkin_ticket(
   IN p_event_id BIGINT UNSIGNED,
-  IN p_qr_token VARCHAR(64),
+  IN p_qr_token VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
   IN p_staff_user_id BIGINT UNSIGNED,
-  IN p_method VARCHAR(10)
+  IN p_method VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
 )
 BEGIN
-  DECLARE v_role VARCHAR(20);
+  DECLARE v_role VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
   DECLARE v_allowed INT DEFAULT 0;
   DECLARE v_ticket_id BIGINT UNSIGNED;
   DECLARE v_ticket_event BIGINT UNSIGNED;
-  DECLARE v_status VARCHAR(20);
+  DECLARE v_status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
   DECLARE v_prev DATETIME DEFAULT NULL;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION

@@ -56,7 +56,7 @@ function page(post) {
   const location = { href: '' };
   const toasts = [];
   const ui = {
-    toast(message) {
+    toastNext(message) {
       toasts.push(message);
     },
     setLoading(button, busy) {

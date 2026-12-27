@@ -2,7 +2,8 @@
 // Khởi tạo database lần đầu khi deploy (P6.10): npm run db:init
 // Database còn trống → chạy schema.sql, procedures.sql, seed.sql. Đã có bảng events → bỏ qua (không xoá dữ liệu thật).
 // Muốn nạp lại từ đầu trên server: đặt biến DB_RESET=true cho MỘT lần deploy rồi xoá biến đó đi.
-// Database đã có dữ liệu → chỉ chạy các file trong database/migrations (viết để chạy lại nhiều lần không lỗi).
+// Database đã có dữ liệu → chạy các file trong database/migrations (viết để chạy lại nhiều lần không lỗi) rồi nạp lại
+// procedures.sql để bản sửa procedure có hiệu lực trên server.
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -50,6 +51,7 @@ async function main() {
   if (!reset && (await hasTables())) {
     console.info('[db:init] Database đã có dữ liệu, không nạp lại (đặt DB_RESET=true nếu muốn nạp lại).');
     runMigrations();
+    runSql('database/procedures.sql');
     return;
   }
   for (const file of ['database/schema.sql', 'database/procedures.sql', 'database/seed.sql']) runSql(file);

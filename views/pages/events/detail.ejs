@@ -1,6 +1,6 @@
 <%# C04 — Chi tiết sự kiện (F09, P3.04). Dữ liệu từ events.service.getDetail: event, sessions, speakers, ticketTypes,
     videos, photos, canRegister. Ô "Hỏi trợ lý" (AI03) do public/js/pages/events-detail.js gọi POST /api/events/:id/ask. %>
-<%- include('../../partials/head', { title }) %>
+<%- include('../../partials/head', { title, description: event.summary, image: coverOf(event) }) %>
 <%- include('../../partials/header') %>
 <%
   const statusText = { draft: 'Bản nháp', pending: 'Đang chờ duyệt', rejected: 'Bị từ chối', cancelled: 'Đã huỷ' };
