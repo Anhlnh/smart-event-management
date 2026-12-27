@@ -95,8 +95,37 @@ function buildIcs(ev, uid) {
   ].join('\r\n');
 }
 
+async function sendTicketEmail(rows) {
+  const first = rows[0];
+  const tickets = [];
+  const attachments = [];
+  for (const [i, t] of rows.entries()) {
+    const png = await QRCode.toBuffer(t.qr_token, { width: 360, margin: 2, errorCorrectionLevel: 'M' });
+    const cid = `qr-${t.id}@sems`;
+    attachments.push({
+      filename: `ve-${i + 1}-${first.order_code}.png`,
+      content: png,
+      contentType: 'image/png',
+      cid,
+    });
+    tickets.push({ id: t.id, type: t.ticket_type, cid, link: `${env.appUrl}/me/tickets/${t.id}` });
+  }
+  attachments.push({
+    filename: `${first.slug}.ics`,
+    content: buildIcs(first, first.order_code),
+    contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+  });
+  return mailer.sendMail({
+    to: first.email,
+    subject: `Vé của bạn: ${first.title}`,
+    template: 'tickets',
+    data: { name: first.full_name, event: first, tickets, orderCode: first.order_code },
+    attachments,
+  });
+}
+
 /**
- * Gửi email vé (mỗi vé một mã QR đính kèm dạng ảnh nhúng) + file .ics, và thông báo trong web.
+ * Phát thông báo trên web độc lập với việc tạo ảnh QR, file .ics và gửi email.
  * Gọi sau khi vé được phát hành: vé miễn phí (ngay sau sp_register_ticket), vé có phí (IPN VNPay, P4.05).
  * Không ném lỗi: gửi mail lỗi chỉ ghi log, vé vẫn hợp lệ.
  */
@@ -118,37 +147,20 @@ async function deliverTickets(orderId) {
     );
     if (!rows.length) return { sent: false };
     const first = rows[0];
-    const tickets = [];
-    const attachments = [];
-    for (const [i, t] of rows.entries()) {
-      const png = await QRCode.toBuffer(t.qr_token, { width: 360, margin: 2, errorCorrectionLevel: 'M' });
-      const cid = `qr-${t.id}@sems`;
-      attachments.push({
-        filename: `ve-${i + 1}-${first.order_code}.png`,
-        content: png,
-        contentType: 'image/png',
-        cid,
-      });
-      tickets.push({ id: t.id, type: t.ticket_type, cid, link: `${env.appUrl}/me/tickets/${t.id}` });
+    const [mail, notification] = await Promise.allSettled([
+      sendTicketEmail(rows),
+      notify.send(first.user_id, {
+        type: 'ticket_issued',
+        title: `Đã phát hành ${rows.length} vé: ${first.title}`.slice(0, 200),
+        body: 'Mở mục Vé của tôi để xem mã QR và thông tin tham gia.',
+        link: rows.length === 1 ? `/me/tickets/${first.id}` : '/me/tickets',
+      }),
+    ]);
+    if (notification.status === 'rejected') {
+      console.error(`[tickets] thông báo vé của đơn ${orderId} lỗi:`, notification.reason.message);
     }
-    attachments.push({
-      filename: `${first.slug}.ics`,
-      content: buildIcs(first, first.order_code),
-      contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
-    });
-    await mailer.sendMail({
-      to: first.email,
-      subject: `Vé của bạn: ${first.title}`,
-      template: 'tickets',
-      data: { name: first.full_name, event: first, tickets, orderCode: first.order_code },
-      attachments,
-    });
-    await notify.send(first.user_id, {
-      type: 'ticket_issued',
-      title: `Đã phát hành ${rows.length} vé: ${first.title}`.slice(0, 200),
-      body: 'Mã QR đã gửi qua email và có trong mục Vé của tôi.',
-      link: rows.length === 1 ? `/me/tickets/${first.id}` : '/me/tickets',
-    });
+    if (mail.status === 'rejected') throw mail.reason;
+    if (mail.value.preview) return { sent: false, preview: true, tickets: rows.length };
     return { sent: true, tickets: rows.length };
   } catch (err) {
     console.error(`[tickets] gửi vé của đơn ${orderId} lỗi:`, err.message);
@@ -166,10 +178,10 @@ async function register(userId, ticketTypeId, quantity) {
     deliverTickets(order.order_id); // không chờ: trang chuyển ngay, email gửi phía sau
     return { order_code: order.order_code, status: 'paid', ticket_ids: ticketIds };
   }
+  // P4.05: chỉ giữ chỗ trong lúc tạm dừng thanh toán. Chưa có cổng thanh toán để trả payment_url.
   return {
     order_code: order.order_code,
     status: 'pending',
-    payment_url: `/checkout/${order.order_code}`,
     expires_at: order.expires_at,
     ticket_ids: [],
   };

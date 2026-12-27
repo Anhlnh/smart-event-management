@@ -44,10 +44,22 @@ const infoChains = (f) => [
 
 const createEventRules = infoChains(plain);
 
+// Dòng mới chưa có id (ô ẩn rỗng). ID đã gửi phải là một số nguyên đơn, không nhận mảng hay 0.
+const rowId = (chain) =>
+  chain
+    .custom(
+      (v) =>
+        (typeof v === 'number' || typeof v === 'string') && /^[1-9]\d*$/.test(v) && Number.isSafeInteger(Number(v)),
+    )
+    .withMessage('Mã không hợp lệ. Hãy tải lại trang.')
+    .bail()
+    .toInt();
+const optionalRowId = (chain) => rowId(chain.optional({ values: 'null' }).if((v) => v !== ''));
+
 const S = forStep('sessions');
 const sessionsChains = [
   S('sessions').isArray({ max: 50 }).withMessage('Tối đa 50 phiên'),
-  S('sessions.*.id').optional({ values: 'falsy' }).isInt({ min: 1 }).toInt(),
+  optionalRowId(S('sessions.*.id')),
   S('sessions.*.title').trim().isLength({ min: 1, max: 200 }).withMessage('Tên phiên 1–200 ký tự'),
   S('sessions.*.description').optional({ values: 'falsy' }).trim().isLength({ max: 2000 }),
   S('sessions.*.room').optional({ values: 'falsy' }).trim().isLength({ max: 100 }),
@@ -56,15 +68,15 @@ const sessionsChains = [
 ];
 const SP = forStep('speakers');
 const speakersChains = [
-  SP('assignments').isArray({ max: 50 }),
-  SP('assignments.*.session_id').isInt({ min: 1 }).toInt(),
-  SP('assignments.*.speaker_ids').isArray({ max: 20 }),
-  SP('assignments.*.speaker_ids.*').isInt({ min: 1 }).toInt(),
+  SP('assignments').isArray({ max: 50 }).withMessage('Chọn tối đa 50 phiên'),
+  rowId(SP('assignments.*.session_id')),
+  SP('assignments.*.speaker_ids').isArray({ max: 20 }).withMessage('Chọn tối đa 20 diễn giả mỗi phiên'),
+  rowId(SP('assignments.*.speaker_ids.*')),
 ];
 const T = forStep('tickets');
 const ticketsChains = [
   T('tickets').isArray({ min: 1, max: 20 }).withMessage('Cần 1–20 loại vé'),
-  T('tickets.*.id').optional({ values: 'falsy' }).isInt({ min: 1 }).toInt(),
+  optionalRowId(T('tickets.*.id')),
   T('tickets.*.name').trim().isLength({ min: 1, max: 100 }).withMessage('Tên loại vé 1–100 ký tự'),
   T('tickets.*.price').isInt({ min: 0, max: 100000000 }).withMessage('Giá là số nguyên ≥ 0').toInt(),
   T('tickets.*.quantity').isInt({ min: 1, max: 100000 }).withMessage('Số lượng 1–100.000').toInt(),
@@ -75,7 +87,7 @@ const ticketsChains = [
 
 const updateEventRules = [
   ...idParam,
-  body('step').isIn(['info', 'sessions', 'speakers', 'tickets']).withMessage('Bước không hợp lệ'),
+  body('step', 'Bước không hợp lệ').isString().bail().isIn(['info', 'sessions', 'speakers', 'tickets']),
   ...infoChains(forStep('info')),
   ...sessionsChains,
   ...speakersChains,
@@ -88,13 +100,44 @@ const speakerRules = [
   body('bio').optional({ values: 'falsy' }).trim().isLength({ max: 5000 }).withMessage('Giới thiệu tối đa 5000 ký tự'),
 ];
 
+const attendeeRules = [
+  ...idParam,
+  query('q', 'Nhập một tên hoặc email, tối đa 191 ký tự').optional().isString().bail().trim().isLength({ max: 191 }),
+  query('ticket_type_id', 'Loại vé không hợp lệ')
+    .optional({ values: 'falsy' })
+    .isString()
+    .bail()
+    .isInt({ min: 1, max: Number.MAX_SAFE_INTEGER }),
+  query('checked', 'Trạng thái check-in không hợp lệ')
+    .optional({ values: 'falsy' })
+    .isString()
+    .bail()
+    .isIn(['yes', 'no']),
+  query('export', 'Chỉ hỗ trợ xuất CSV').optional().isString().bail().equals('csv'),
+  query('page', 'Trang không hợp lệ').optional().isString().bail().isInt({ min: 1, max: 2147483647 }),
+  query('limit', 'Mỗi trang có từ 1 đến 50 vé').optional().isString().bail().isInt({ min: 1, max: 50 }),
+];
+
 const checkinRules = [
-  body('event_id').isInt({ min: 1 }).withMessage('Sự kiện không hợp lệ').toInt(),
+  body('event_id', 'Sự kiện không hợp lệ')
+    .custom((value) => typeof value === 'number' || typeof value === 'string')
+    .bail()
+    .isInt({ min: 1, max: Number.MAX_SAFE_INTEGER })
+    .toInt(),
   body('qr_token')
+    .isString()
+    .withMessage('Mã vé phải là chuỗi ký tự')
+    .bail()
     .trim()
     .matches(/^[0-9a-fA-F]{8,64}$/)
-    .withMessage('Mã vé không hợp lệ'),
-  body('method').optional().isIn(['qr', 'manual']).withMessage('Cách check-in không hợp lệ'),
+    .withMessage('Mã vé không hợp lệ')
+    .bail()
+    .custom((token, { req }) => req.body.method !== 'qr' || token.length === 64)
+    .withMessage('Mã QR không đầy đủ. Hãy quét lại hoặc nhập mã tay.'),
+  body('method')
+    .optional()
+    .custom((value) => ['qr', 'manual'].includes(value))
+    .withMessage('Cách check-in không hợp lệ'),
 ];
 
 const VISIBILITY = ['public', 'attendees', 'paid'];
@@ -249,6 +292,7 @@ module.exports = {
   feedbackRules,
   createVideoRules,
   updateVideoRules,
+  attendeeRules,
   checkinRules,
   speakerRules,
   videoSignatureRules,

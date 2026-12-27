@@ -248,10 +248,10 @@
         <section class="ss-detail-block" id="dia-diem" aria-labelledby="placeTitle">
           <h2 class="ss-section-title" id="placeTitle">Địa điểm</h2>
           <% if (event.mode === 'online') { %>
-            <p class="mb-0"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>Sự kiện trực tuyến. Đường dẫn tham gia được gửi qua email vé sau khi đăng ký.</p>
+            <p class="mb-0"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>Sự kiện trực tuyến. Mở chi tiết vé trong mục <a href="/me/tickets">Vé của tôi</a> để xem đường dẫn tham gia.</p>
           <% } else if (event.address) { %>
             <p class="mb-2"><span class="fw-semibold"><%= event.venue %></span><br><span class="text-secondary"><%= event.address %></span></p>
-            <% if (event.mode === 'hybrid') { %><p class="small text-secondary">Có thể tham gia trực tuyến; đường dẫn gửi qua email vé.</p><% } %>
+            <% if (event.mode === 'hybrid') { %><p class="small text-secondary">Để tham gia trực tuyến, mở chi tiết vé trong mục <a href="/me/tickets">Vé của tôi</a>.</p><% } %>
             <div class="ss-map">
               <iframe src="https://www.google.com/maps?q=<%= mapQuery %>&output=embed" title="Bản đồ <%= event.venue %>"
                       loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>

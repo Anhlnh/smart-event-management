@@ -5,6 +5,7 @@
   if (!page) return;
   const eventId = Number(page.dataset.eventId);
   const $result = $('#ciResult');
+  const $submit = $('#manualForm [type="submit"]');
   let scanner = null;
   let busy = false;
   let lastToken = '';
@@ -36,8 +37,9 @@
   async function checkin(token, method) {
     const now = Date.now();
     // Camera đọc liên tục: bỏ qua cùng một mã trong 3 giây và khi đang chờ server
-    if (busy || (token === lastToken && now - lastAt < 3000)) return;
+    if (busy || (method === 'qr' && token === lastToken && now - lastAt < 3000)) return false;
     busy = true;
+    $submit.prop('disabled', true);
     lastToken = token;
     lastAt = now;
     try {
@@ -51,26 +53,29 @@
       $('#ciCount').text(d.checked_in_count);
       $('#ciTotal').text(d.total);
       log(true, `${d.attendee_name} (${d.ticket_type})`);
+      return true;
     } catch (err) {
       show('error', 'Từ chối', err.message);
       log(false, err.message);
+      return false;
     } finally {
       busy = false;
+      $submit.prop('disabled', false);
     }
   }
 
-  $('#manualForm').on('submit', function (e) {
+  $('#manualForm').on('submit', async function (e) {
     e.preventDefault();
-    const code = this.elements.qr_token.value.trim();
+    if (busy) return;
+    const input = this.elements.qr_token;
+    const code = input.value.trim();
     if (!/^[0-9a-fA-F]{8,64}$/.test(code)) {
       show('error', 'Mã không hợp lệ', 'Mã vé gồm chữ số và chữ a–f, ít nhất 8 ký tự.');
       return;
     }
-    lastToken = '';
-    checkin(code, 'manual').then(() => {
-      this.elements.qr_token.value = '';
-      this.elements.qr_token.focus();
-    });
+    const accepted = await checkin(code, 'manual');
+    if (accepted && input.value.trim() === code) input.value = '';
+    input.focus();
   });
 
   $('#scanStart').on('click', async () => {

@@ -101,19 +101,22 @@ const speakerAvatarApi = async (req, res) =>
 
 /** GET /organizer/events/:id/attendees (?export=csv) — O05 (P5.06) */
 async function attendeesPage(req, res) {
+  const { q, ticket_type_id, checked, export: format } = req.query;
   const filters = {
-    q: typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '',
-    ticket_type_id:
-      Number.parseInt(req.query.ticket_type_id, 10) > 0 ? Number.parseInt(req.query.ticket_type_id, 10) : '',
-    checked: ['yes', 'no'].includes(req.query.checked) ? req.query.checked : '',
+    q: typeof q === 'string' ? q.trim() : '',
+    ticket_type_id: ticket_type_id && !req.validationErrors?.ticket_type_id ? Number(ticket_type_id) : '',
+    checked: typeof checked === 'string' ? checked : '',
   };
-  if (req.query.export === 'csv') {
-    const { filename, csv } = await organizerService.exportAttendeesCsv(orgId(req), req.params.id, filters);
+  const data = await organizerService.listAttendees(orgId(req), req.params.id, filters, getPaging(req.query, 20), {
+    errors: req.validationErrors,
+    exportCsv: format === 'csv',
+  });
+  if (data.csv) {
     res.set('Content-Type', 'text/csv; charset=utf-8');
-    res.set('Content-Disposition', `attachment; filename="${filename}"`);
-    return res.send(csv);
+    res.set('Content-Disposition', `attachment; filename="${data.filename}"`);
+    return res.send(data.csv);
   }
-  const data = await organizerService.listAttendees(orgId(req), req.params.id, filters, getPaging(req.query, 20));
+  if (data.errors) res.status(400);
   return res.render('pages/organizer/attendees', { title: `Người đăng ký: ${data.event.title}`, filters, ...data });
 }
 
@@ -125,8 +128,8 @@ async function checkinPage(req, res) {
 
 /** POST /api/organizer/checkin */
 async function checkinApi(req, res) {
-  const body = { ...req.body, method: req.body.method || 'qr' };
-  res.ok(await organizerService.checkin(req.session.user.id, orgId(req), body));
+  const { event_id, qr_token, method = qr_token.length === 64 ? 'qr' : 'manual' } = req.body;
+  res.ok(await organizerService.checkin(req.session.user.id, orgId(req), { event_id, qr_token, method }));
 }
 
 /** GET /organizer/events/:id/videos — O08 (P5.08) */

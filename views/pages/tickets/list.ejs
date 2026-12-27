@@ -5,11 +5,13 @@
   <h1 class="h4 mb-3">Vé của tôi</h1>
   <% if (pending.length) { %>
     <div class="alert alert-warning">
-      <strong>Đơn chờ thanh toán:</strong>
+      <strong>Đơn đang giữ chỗ</strong>
+      <p class="mb-2">Thanh toán trực tuyến đang tạm dừng. Các đơn này chưa được thanh toán và chưa có vé.
+        Hệ thống sẽ tự trả chỗ khi hết hạn.</p>
       <% pending.forEach(function (o) { %>
         <div class="d-flex flex-wrap justify-content-between gap-2 mt-2">
-          <span><%= o.title %> · <%= fmtMoney(o.total_amount) %> · giữ chỗ đến <%= fmtDateTime(o.expires_at) %></span>
-          <a class="btn btn-sm btn-primary" href="/checkout/<%= o.order_code %>">Thanh toán</a>
+          <span><a class="alert-link" href="/events/<%= o.slug %>"><%= o.title %></a> · <%= fmtMoney(o.total_amount) %></span>
+          <span>Đơn <%= o.order_code %> · Giữ chỗ đến <%= fmtDateTime(o.expires_at) %></span>
         </div>
       <% }) %>
     </div>

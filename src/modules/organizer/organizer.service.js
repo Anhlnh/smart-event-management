@@ -273,6 +273,25 @@ async function saveInfo(organizerId, ev, data) {
   scheduleReindex();
 }
 
+/** Kiểm tra trước khi ghi để mã đã xoá hoặc thuộc sự kiện khác không bị coi là dòng mới. */
+function checkRowIds(rows, existing, group, key = 'id') {
+  const ids = new Set();
+  const details = [];
+  rows.forEach((row, i) => {
+    const id = row[key];
+    if (key === 'id' && (id === undefined || id === null || id === '')) return;
+    const field = `${group}[${i}].${key}`;
+    if (!existing.has(id)) {
+      details.push({ field, message: 'Mục này không còn trong sự kiện. Hãy tải lại trang.' });
+    } else if (ids.has(id)) {
+      details.push({ field, message: 'Mã bị lặp trong danh sách. Hãy kiểm tra lại.' });
+    }
+    ids.add(id);
+  });
+  if (details.length) throw fieldErr(details);
+  return ids;
+}
+
 /** Bước 2: thay toàn bộ lịch trình (phiên có id thì sửa, không id thì thêm, thiếu thì xoá). */
 async function saveSessions(ev, sessions) {
   const evStart = dayjs(ev.start_at);
@@ -289,13 +308,12 @@ async function saveSessions(ev, sessions) {
   if (details.length) throw fieldErr(details);
 
   await db.tx(async (conn) => {
-    const [existing] = await conn.query('SELECT id FROM event_sessions WHERE event_id = ?', [ev.id]);
+    const existing = await db.query('SELECT id FROM event_sessions WHERE event_id = ? FOR UPDATE', [ev.id], conn);
     const ids = new Set(existing.map((r) => r.id));
-    const keep = new Set();
+    const keep = checkRowIds(sessions, ids, 'sessions');
     for (const [i, se] of sessions.entries()) {
       const vals = [se.title, se.description || null, toDb(se.start_at), toDb(se.end_at), se.room || null, i];
-      if (se.id && ids.has(se.id)) {
-        keep.add(se.id);
+      if (se.id) {
         await conn.query(
           'UPDATE event_sessions SET title = ?, description = ?, start_at = ?, end_at = ?, room = ?, sort_order = ? WHERE id = ?',
           [...vals, se.id],
@@ -314,24 +332,32 @@ async function saveSessions(ev, sessions) {
 
 /** Bước 3: gắn diễn giả (của chính BTC) vào phiên của sự kiện. */
 async function saveSpeakers(organizerId, ev, assignments) {
-  const sessionRows = await db.query('SELECT id FROM event_sessions WHERE event_id = ?', [ev.id]);
-  const speakerRows = await db.query('SELECT id FROM speakers WHERE organizer_id = ?', [organizerId]);
-  const sessionIds = new Set(sessionRows.map((r) => r.id));
-  const speakerIds = new Set(speakerRows.map((r) => r.id));
-  const details = [];
-  assignments.forEach((a, i) => {
-    if (!sessionIds.has(a.session_id))
-      details.push({ field: `assignments[${i}].session_id`, message: 'Phiên không thuộc sự kiện' });
-    if ((a.speaker_ids || []).some((id) => !speakerIds.has(id))) {
-      details.push({ field: `assignments[${i}].speaker_ids`, message: 'Diễn giả không thuộc ban tổ chức' });
-    }
-  });
-  if (details.length) throw fieldErr(details);
-
+  if (!assignments.length) return;
   await db.tx(async (conn) => {
-    if (sessionIds.size) await conn.query('DELETE FROM session_speakers WHERE session_id IN (?)', [[...sessionIds]]);
+    const sessions = await db.query('SELECT id FROM event_sessions WHERE event_id = ? FOR UPDATE', [ev.id], conn);
+    const ids = new Set(sessions.map((s) => s.id));
+    const selected = checkRowIds(assignments, ids, 'assignments', 'session_id');
+    const requested = [...new Set(assignments.flatMap((a) => a.speaker_ids))];
+    const speakers = requested.length
+      ? await db.query(
+          'SELECT id FROM speakers WHERE organizer_id = ? AND id IN (?) FOR SHARE',
+          [organizerId, requested],
+          conn,
+        )
+      : [];
+    const speakerIds = new Set(speakers.map((s) => s.id));
+    const details = [];
     const pairs = [];
-    assignments.forEach((a) => [...new Set(a.speaker_ids || [])].forEach((sp) => pairs.push([a.session_id, sp])));
+    assignments.forEach((a, i) => {
+      if (a.speaker_ids.some((id) => !speakerIds.has(id))) {
+        details.push({ field: `assignments[${i}].speaker_ids`, message: 'Diễn giả không thuộc ban tổ chức' });
+      }
+      for (const id of new Set(a.speaker_ids)) pairs.push([a.session_id, id]);
+    });
+    if (details.length) throw fieldErr(details);
+
+    // Chỉ gỡ diễn giả của phiên được gửi lên, kể cả khi người dùng bỏ chọn tất cả ở phiên đó.
+    await db.query('DELETE FROM session_speakers WHERE session_id IN (?)', [[...selected]], conn);
     if (pairs.length) await conn.query('INSERT INTO session_speakers (session_id, speaker_id) VALUES ?', [pairs]);
   });
 }
@@ -347,14 +373,13 @@ async function saveTickets(ev, tickets) {
     );
     const byId = new Map(existing.map((r) => [r.id, r]));
     const details = [];
-    const keep = new Set();
+    const keep = checkRowIds(tickets, byId, 'tickets');
     tickets.forEach((t, i) => {
       if (t.sale_start_at && t.sale_end_at && !dayjs(t.sale_end_at).isAfter(dayjs(t.sale_start_at))) {
         details.push({ field: `tickets[${i}].sale_end_at`, message: 'Hạn mở bán phải sau thời điểm mở bán' });
       }
       const old = t.id ? byId.get(t.id) : null;
       if (!old) return;
-      keep.add(old.id);
       if (t.quantity < old.sold) {
         details.push({ field: `tickets[${i}].quantity`, message: `Không được nhỏ hơn số đã bán (${old.sold})` });
       }
@@ -371,7 +396,7 @@ async function saveTickets(ev, tickets) {
 
     for (const t of tickets) {
       const vals = [t.name, t.price, t.quantity, t.max_per_user, toDb(t.sale_start_at), toDb(t.sale_end_at)];
-      if (t.id && byId.has(t.id)) {
+      if (t.id) {
         await conn.query(
           'UPDATE ticket_types SET name = ?, price = ?, quantity = ?, max_per_user = ?, sale_start_at = ?, sale_end_at = ? WHERE id = ?',
           [...vals, t.id],
@@ -473,30 +498,38 @@ const ATTENDEE_FROM = `FROM tickets t
   JOIN ticket_types tt ON tt.id = t.ticket_type_id
   LEFT JOIN checkins c ON c.ticket_id = t.id
  WHERE t.event_id = ? AND t.status IN ('valid', 'refund_pending')
-   AND (? = '' OR u.full_name LIKE ? OR u.email LIKE ?)
+   AND (? = '' OR LOCATE(?, u.full_name) > 0 OR LOCATE(?, u.email) > 0)
    AND (? = 0 OR t.ticket_type_id = ?)
    AND (? = '' OR (? = 'yes' AND c.id IS NOT NULL) OR (? = 'no' AND c.id IS NULL))`;
 
 function attendeeParams(eventId, { q = '', ticket_type_id = 0, checked = '' }) {
-  const like = `%${q}%`;
+  // Tìm chuỗi nguyên văn, kể cả khi địa chỉ email chứa "_" hoặc "%".
   const tt = Number(ticket_type_id) || 0;
-  return [eventId, q, like, like, tt, tt, checked, checked, checked];
+  return [eventId, q, q, q, tt, tt, checked, checked, checked];
 }
 
 const ATTENDEE_COLS = `SELECT t.id AS ticket_id, u.full_name, u.email, u.phone, tt.name AS ticket_type, t.status,
        t.issued_at, c.checked_in_at, c.method AS checkin_method `;
 
-async function listAttendees(organizerId, eventId, filters, paging) {
+async function listAttendees(organizerId, eventId, filters, paging, { errors, exportCsv } = {}) {
   const event = await getOwnEvent(organizerId, eventId);
+  const ticketTypes = await db.query('SELECT id, name FROM ticket_types WHERE event_id = ? ORDER BY price, id', [
+    eventId,
+  ]);
+  if (filters.ticket_type_id && !ticketTypes.some((t) => t.id === Number(filters.ticket_type_id))) {
+    errors = { ...errors, ticket_type_id: 'Loại vé không thuộc sự kiện này' };
+  }
+  // Không bỏ qua bộ lọc sai rồi hiển thị hoặc tải xuống toàn bộ người đăng ký.
+  if (errors) return { event, ticketTypes, errors };
   const params = attendeeParams(eventId, filters);
-  const [items, totalRow, ticketTypes, summary] = await Promise.all([
+  if (exportCsv) return exportAttendeesCsv(event, params);
+  const [items, totalRow, summary] = await Promise.all([
     db.query(ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at DESC, t.id DESC LIMIT ? OFFSET ?', [
       ...params,
       paging.limit,
       paging.offset,
     ]),
     db.one('SELECT COUNT(*) AS n ' + ATTENDEE_FROM, params),
-    db.query('SELECT id, name FROM ticket_types WHERE event_id = ? ORDER BY price, id', [eventId]),
     db.one(
       `SELECT COUNT(*) AS total, COUNT(c.id) AS checked_in
          FROM tickets t LEFT JOIN checkins c ON c.ticket_id = t.id
@@ -506,6 +539,7 @@ async function listAttendees(organizerId, eventId, filters, paging) {
   ]);
   return {
     event,
+    errors: null,
     items,
     ticketTypes,
     summary: { total: Number(summary.total), checked_in: Number(summary.checked_in) },
@@ -521,12 +555,8 @@ function csvCell(v) {
 }
 
 /** CSV UTF-8 có BOM (Excel đọc đúng tiếng Việt), theo cùng bộ lọc với bảng. */
-async function exportAttendeesCsv(organizerId, eventId, filters) {
-  const event = await getOwnEvent(organizerId, eventId);
-  const rows = await db.query(
-    ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at, t.id',
-    attendeeParams(eventId, filters),
-  );
+async function exportAttendeesCsv(event, params) {
+  const rows = await db.query(ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at DESC, t.id DESC', params);
   const fmt = (v) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm') : '');
   const lines = [
     ['Mã vé', 'Họ tên', 'Email', 'Điện thoại', 'Loại vé', 'Trạng thái vé', 'Ngày đăng ký', 'Check-in lúc'],
@@ -560,17 +590,18 @@ async function getCheckinInfo(organizerId, eventId) {
 
 /**
  * POST /api/organizer/checkin. Quét QR gửi đủ 64 ký tự; nhập tay gửi mã ngắn (16 ký tự đầu, hiện trên trang vé)
- * → tìm vé theo tiền tố rồi gọi sp_checkin_ticket với token đầy đủ. Lỗi kèm tên người tham gia nếu tìm được vé.
+ * Chỉ dùng mã ngắn khi khớp duy nhất một vé của sự kiện. Procedure kiểm tra lại vé trước khi ghi.
  */
 async function checkin(staffUserId, organizerId, { event_id, qr_token, method }) {
   await getOwnEvent(organizerId, event_id);
   let token = qr_token.toLowerCase();
   if (token.length < 64) {
-    const rows = await db.query(
-      `SELECT qr_token FROM tickets WHERE qr_token LIKE ? ORDER BY (event_id = ?) DESC, id LIMIT 2`,
-      [`${token}%`, event_id],
-    );
-    if (rows.length === 0) throw AppError.notFound('Mã vé không hợp lệ');
+    const rows = await db.query('SELECT qr_token FROM tickets WHERE event_id = ? AND qr_token LIKE ? LIMIT 2', [
+      event_id,
+      `${token}%`,
+    ]);
+    if (!rows.length) throw AppError.notFound('Không tìm thấy mã vé trong sự kiện này.');
+    if (rows.length > 1) throw AppError.conflict('Mã ngắn trùng nhiều vé. Hãy nhập thêm ký tự hoặc quét mã QR.');
     token = rows[0].qr_token;
   }
   try {
@@ -580,8 +611,8 @@ async function checkin(staffUserId, organizerId, { event_id, qr_token, method })
   } catch (err) {
     if (err instanceof AppError && err.code === 'CONFLICT') {
       const who = await db.one(
-        'SELECT u.full_name FROM tickets t JOIN users u ON u.id = t.user_id WHERE t.qr_token = ?',
-        [token],
+        'SELECT u.full_name FROM tickets t JOIN users u ON u.id = t.user_id WHERE t.event_id = ? AND t.qr_token = ?',
+        [event_id, token],
       );
       if (who) err.message = `${err.message} — ${who.full_name}`;
     }
@@ -1147,7 +1178,6 @@ module.exports = {
   getCheckinInfo,
   checkin,
   listAttendees,
-  exportAttendeesCsv,
   listSpeakers,
   createSpeaker,
   updateSpeaker,

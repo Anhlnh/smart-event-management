@@ -3,9 +3,12 @@
 <p>Bạn đã đăng ký thành công <strong><%= event.title %></strong>.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:12px 0;font-size:14px;">
   <tr><td style="padding:4px 0;color:<%= c.muted %>;width:110px;">Thời gian</td><td><%= fmtDateTime(event.start_at) %> – <%= fmtDateTime(event.end_at) %></td></tr>
-  <tr><td style="padding:4px 0;color:<%= c.muted %>;">Địa điểm</td><td><%= event.mode === 'online' ? 'Trực tuyến (link gửi trước giờ bắt đầu)' : [event.venue, event.address].filter(Boolean).join(', ') %></td></tr>
+  <tr><td style="padding:4px 0;color:<%= c.muted %>;">Địa điểm</td><td><%= event.mode === 'online' ? 'Trực tuyến' : [event.venue, event.address].filter(Boolean).join(', ') %></td></tr>
   <tr><td style="padding:4px 0;color:<%= c.muted %>;">Mã đơn</td><td><%= orderCode %></td></tr>
 </table>
+<% if (event.mode !== 'offline' && event.online_url) { %>
+  <p>Mở vé trên web bằng liên kết bên dưới để xem đường dẫn tham gia trực tuyến.</p>
+<% } %>
 <p>Đưa mã QR dưới đây cho ban tổ chức quét khi check-in. Mỗi mã dùng cho một người, quét được một lần.</p>
 <% tickets.forEach(function (t, i) { %>
   <div style="border:1px solid <%= c.border %>;border-radius:10px;padding:16px;margin:12px 0;text-align:center;">
