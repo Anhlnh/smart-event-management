@@ -273,6 +273,25 @@ async function saveInfo(organizerId, ev, data) {
   scheduleReindex();
 }
 
+/** Kiểm tra trước khi ghi để mã đã xoá hoặc thuộc sự kiện khác không bị coi là dòng mới. */
+function checkRowIds(rows, existing, group, key = 'id') {
+  const ids = new Set();
+  const details = [];
+  rows.forEach((row, i) => {
+    const id = row[key];
+    if (key === 'id' && (id === undefined || id === null || id === '')) return;
+    const field = `${group}[${i}].${key}`;
+    if (!existing.has(id)) {
+      details.push({ field, message: 'Mục này không còn trong sự kiện. Hãy tải lại trang.' });
+    } else if (ids.has(id)) {
+      details.push({ field, message: 'Mã bị lặp trong danh sách. Hãy kiểm tra lại.' });
+    }
+    ids.add(id);
+  });
+  if (details.length) throw fieldErr(details);
+  return ids;
+}
+
 /** Bước 2: thay toàn bộ lịch trình (phiên có id thì sửa, không id thì thêm, thiếu thì xoá). */
 async function saveSessions(ev, sessions) {
   const evStart = dayjs(ev.start_at);
@@ -289,13 +308,12 @@ async function saveSessions(ev, sessions) {
   if (details.length) throw fieldErr(details);
 
   await db.tx(async (conn) => {
-    const [existing] = await conn.query('SELECT id FROM event_sessions WHERE event_id = ?', [ev.id]);
+    const existing = await db.query('SELECT id FROM event_sessions WHERE event_id = ? FOR UPDATE', [ev.id], conn);
     const ids = new Set(existing.map((r) => r.id));
-    const keep = new Set();
+    const keep = checkRowIds(sessions, ids, 'sessions');
     for (const [i, se] of sessions.entries()) {
       const vals = [se.title, se.description || null, toDb(se.start_at), toDb(se.end_at), se.room || null, i];
-      if (se.id && ids.has(se.id)) {
-        keep.add(se.id);
+      if (se.id) {
         await conn.query(
           'UPDATE event_sessions SET title = ?, description = ?, start_at = ?, end_at = ?, room = ?, sort_order = ? WHERE id = ?',
           [...vals, se.id],
@@ -314,24 +332,32 @@ async function saveSessions(ev, sessions) {
 
 /** Bước 3: gắn diễn giả (của chính BTC) vào phiên của sự kiện. */
 async function saveSpeakers(organizerId, ev, assignments) {
-  const sessionRows = await db.query('SELECT id FROM event_sessions WHERE event_id = ?', [ev.id]);
-  const speakerRows = await db.query('SELECT id FROM speakers WHERE organizer_id = ?', [organizerId]);
-  const sessionIds = new Set(sessionRows.map((r) => r.id));
-  const speakerIds = new Set(speakerRows.map((r) => r.id));
-  const details = [];
-  assignments.forEach((a, i) => {
-    if (!sessionIds.has(a.session_id))
-      details.push({ field: `assignments[${i}].session_id`, message: 'Phiên không thuộc sự kiện' });
-    if ((a.speaker_ids || []).some((id) => !speakerIds.has(id))) {
-      details.push({ field: `assignments[${i}].speaker_ids`, message: 'Diễn giả không thuộc ban tổ chức' });
-    }
-  });
-  if (details.length) throw fieldErr(details);
-
+  if (!assignments.length) return;
   await db.tx(async (conn) => {
-    if (sessionIds.size) await conn.query('DELETE FROM session_speakers WHERE session_id IN (?)', [[...sessionIds]]);
+    const sessions = await db.query('SELECT id FROM event_sessions WHERE event_id = ? FOR UPDATE', [ev.id], conn);
+    const ids = new Set(sessions.map((s) => s.id));
+    const selected = checkRowIds(assignments, ids, 'assignments', 'session_id');
+    const requested = [...new Set(assignments.flatMap((a) => a.speaker_ids))];
+    const speakers = requested.length
+      ? await db.query(
+          'SELECT id FROM speakers WHERE organizer_id = ? AND id IN (?) FOR SHARE',
+          [organizerId, requested],
+          conn,
+        )
+      : [];
+    const speakerIds = new Set(speakers.map((s) => s.id));
+    const details = [];
     const pairs = [];
-    assignments.forEach((a) => [...new Set(a.speaker_ids || [])].forEach((sp) => pairs.push([a.session_id, sp])));
+    assignments.forEach((a, i) => {
+      if (a.speaker_ids.some((id) => !speakerIds.has(id))) {
+        details.push({ field: `assignments[${i}].speaker_ids`, message: 'Diễn giả không thuộc ban tổ chức' });
+      }
+      for (const id of new Set(a.speaker_ids)) pairs.push([a.session_id, id]);
+    });
+    if (details.length) throw fieldErr(details);
+
+    // Chỉ gỡ diễn giả của phiên được gửi lên, kể cả khi người dùng bỏ chọn tất cả ở phiên đó.
+    await db.query('DELETE FROM session_speakers WHERE session_id IN (?)', [[...selected]], conn);
     if (pairs.length) await conn.query('INSERT INTO session_speakers (session_id, speaker_id) VALUES ?', [pairs]);
   });
 }
@@ -347,14 +373,13 @@ async function saveTickets(ev, tickets) {
     );
     const byId = new Map(existing.map((r) => [r.id, r]));
     const details = [];
-    const keep = new Set();
+    const keep = checkRowIds(tickets, byId, 'tickets');
     tickets.forEach((t, i) => {
       if (t.sale_start_at && t.sale_end_at && !dayjs(t.sale_end_at).isAfter(dayjs(t.sale_start_at))) {
         details.push({ field: `tickets[${i}].sale_end_at`, message: 'Hạn mở bán phải sau thời điểm mở bán' });
       }
       const old = t.id ? byId.get(t.id) : null;
       if (!old) return;
-      keep.add(old.id);
       if (t.quantity < old.sold) {
         details.push({ field: `tickets[${i}].quantity`, message: `Không được nhỏ hơn số đã bán (${old.sold})` });
       }
@@ -371,7 +396,7 @@ async function saveTickets(ev, tickets) {
 
     for (const t of tickets) {
       const vals = [t.name, t.price, t.quantity, t.max_per_user, toDb(t.sale_start_at), toDb(t.sale_end_at)];
-      if (t.id && byId.has(t.id)) {
+      if (t.id) {
         await conn.query(
           'UPDATE ticket_types SET name = ?, price = ?, quantity = ?, max_per_user = ?, sale_start_at = ?, sale_end_at = ? WHERE id = ?',
           [...vals, t.id],

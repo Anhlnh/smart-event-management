@@ -44,10 +44,22 @@ const infoChains = (f) => [
 
 const createEventRules = infoChains(plain);
 
+// Dòng mới chưa có id (ô ẩn rỗng). ID đã gửi phải là một số nguyên đơn, không nhận mảng hay 0.
+const rowId = (chain) =>
+  chain
+    .custom(
+      (v) =>
+        (typeof v === 'number' || typeof v === 'string') && /^[1-9]\d*$/.test(v) && Number.isSafeInteger(Number(v)),
+    )
+    .withMessage('Mã không hợp lệ. Hãy tải lại trang.')
+    .bail()
+    .toInt();
+const optionalRowId = (chain) => rowId(chain.optional({ values: 'null' }).if((v) => v !== ''));
+
 const S = forStep('sessions');
 const sessionsChains = [
   S('sessions').isArray({ max: 50 }).withMessage('Tối đa 50 phiên'),
-  S('sessions.*.id').optional({ values: 'falsy' }).isInt({ min: 1 }).toInt(),
+  optionalRowId(S('sessions.*.id')),
   S('sessions.*.title').trim().isLength({ min: 1, max: 200 }).withMessage('Tên phiên 1–200 ký tự'),
   S('sessions.*.description').optional({ values: 'falsy' }).trim().isLength({ max: 2000 }),
   S('sessions.*.room').optional({ values: 'falsy' }).trim().isLength({ max: 100 }),
@@ -56,15 +68,15 @@ const sessionsChains = [
 ];
 const SP = forStep('speakers');
 const speakersChains = [
-  SP('assignments').isArray({ max: 50 }),
-  SP('assignments.*.session_id').isInt({ min: 1 }).toInt(),
-  SP('assignments.*.speaker_ids').isArray({ max: 20 }),
-  SP('assignments.*.speaker_ids.*').isInt({ min: 1 }).toInt(),
+  SP('assignments').isArray({ max: 50 }).withMessage('Chọn tối đa 50 phiên'),
+  rowId(SP('assignments.*.session_id')),
+  SP('assignments.*.speaker_ids').isArray({ max: 20 }).withMessage('Chọn tối đa 20 diễn giả mỗi phiên'),
+  rowId(SP('assignments.*.speaker_ids.*')),
 ];
 const T = forStep('tickets');
 const ticketsChains = [
   T('tickets').isArray({ min: 1, max: 20 }).withMessage('Cần 1–20 loại vé'),
-  T('tickets.*.id').optional({ values: 'falsy' }).isInt({ min: 1 }).toInt(),
+  optionalRowId(T('tickets.*.id')),
   T('tickets.*.name').trim().isLength({ min: 1, max: 100 }).withMessage('Tên loại vé 1–100 ký tự'),
   T('tickets.*.price').isInt({ min: 0, max: 100000000 }).withMessage('Giá là số nguyên ≥ 0').toInt(),
   T('tickets.*.quantity').isInt({ min: 1, max: 100000 }).withMessage('Số lượng 1–100.000').toInt(),
@@ -75,7 +87,7 @@ const ticketsChains = [
 
 const updateEventRules = [
   ...idParam,
-  body('step').isIn(['info', 'sessions', 'speakers', 'tickets']).withMessage('Bước không hợp lệ'),
+  body('step', 'Bước không hợp lệ').isString().bail().isIn(['info', 'sessions', 'speakers', 'tickets']),
   ...infoChains(forStep('info')),
   ...sessionsChains,
   ...speakersChains,
