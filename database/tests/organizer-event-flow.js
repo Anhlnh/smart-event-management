@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// P5.02, P5.03, P5.11, P5.12 — npm run test:organizer trên MySQL thử đã nạp seed.
+// P5.02–03, P5.05, P5.08, P5.11–12 — npm run test:organizer trên MySQL thử đã nạp seed.
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const dayjs = require('dayjs');
 const db = require('../../src/config/db');
+const upload = require('../../src/services/upload');
 const { Browser, startApp } = require('./_browser');
 
 // Đối chiếu cả hai bản nháp và các liên kết diễn giả sau từng yêu cầu bị từ chối.
@@ -92,6 +93,88 @@ async function testFeedback(b, id) {
     assert.equal(api.data.error.code, 'VALIDATION_ERROR');
   }
   console.info('  ✔ Tổng phản hồi gồm cả dòng chưa phân tích, đúng khi lọc và phân trang trên web và API');
+}
+
+async function testSpeakers(b, eventId, sessionId, originalId) {
+  const path = '/api/organizer/speakers';
+  const name = 'Diễn giả ' + randomUUID();
+  const created = await b.api('POST', path, { full_name: name });
+  assert.equal(created.status, 201);
+  const { id } = created.data.data;
+  try {
+    const updated = await b.api('PUT', `${path}/${id}`, { full_name: name, title: 'Giảng viên', bio: 'Hồ sơ thử' });
+    assert.equal(updated.data.data.title, 'Giảng viên');
+    const link = await b.api('PUT', `/api/organizer/events/${eventId}`, {
+      step: 'speakers',
+      assignments: [{ session_id: sessionId, speaker_ids: [originalId, id] }],
+    });
+    assert.equal(link.status, 200);
+    const page = await b.req(`/organizer/events/${eventId}/speakers`);
+    assert.equal(page.status, 200);
+    assert.ok(page.html.includes(name));
+    const all = await b.api('GET', path);
+    assert.equal(all.data.data.find((s) => s.id === id).session_count, 1);
+    assert.equal((await b.api('DELETE', `${path}/${id}`)).data.data.deleted, true);
+    assert.equal((await b.api('DELETE', `${path}/${id}`)).status, 404);
+    const links = await db.query('SELECT speaker_id FROM session_speakers WHERE session_id = ?', [sessionId]);
+    assert.deepEqual(links, [{ speaker_id: originalId }]);
+    console.info('  ✔ Thêm, sửa, liên kết và xoá diễn giả, không làm mất liên kết của người khác');
+  } finally {
+    await db.query('DELETE FROM speakers WHERE id = ? AND organizer_id = ? AND full_name = ?', [id, 1, name]);
+  }
+}
+
+async function testVideos(b, eventId, sessionId, other) {
+  const path = `/api/organizer/events/${eventId}/videos`;
+  const input = {
+    title: 'Video thử',
+    session_id: sessionId,
+    visibility: 'attendees',
+    duration_seconds: 12,
+    cloudinary_public_id: upload.videoFolder(eventId) + '/clip',
+  };
+  const create = (fields) => b.api('POST', path, { ...input, ...fields });
+  for (const invalid of [
+    { session_id: other.sessions[0].id },
+    { cloudinary_public_id: upload.videoFolder(other.event.id) + '/clip' },
+    { cloudinary_public_id: upload.videoFolder(eventId) + '/' },
+    { visibility: 'paid', price: 0 },
+    { visibility: ['public'] },
+    { duration_seconds: [12] },
+  ]) {
+    assert.equal((await create(invalid)).status, 400, JSON.stringify(invalid));
+  }
+  const created = await create({});
+  assert.equal(created.status, 201);
+  const { id } = created.data.data;
+  const edit = (fields) => b.api('PUT', '/api/organizer/videos/' + id, fields);
+  const chapters = [
+    { start_seconds: 0, title: 'Mở đầu' },
+    { start_seconds: 8, title: 'Kết' },
+  ];
+  const updated = await edit({ visibility: 'public', chapters: [...chapters].reverse() });
+  assert.equal(updated.data.data.visibility, 'public');
+  assert.deepEqual(updated.data.data.chapters, chapters);
+  for (const invalid of [
+    { chapters: [chapters[0], { ...chapters[1], start_seconds: 0 }] },
+    { chapters: [{ ...chapters[0], start_seconds: 12 }] },
+    { chapters: [{ ...chapters[0], start_seconds: [2] }] },
+    { chapters: [{ ...chapters[0], title: ['Chương'] }] },
+    { visibility: 'paid', price: 1 },
+    { is_hidden: ['true'] },
+    { session_id: other.sessions[0].id },
+  ]) {
+    assert.equal((await edit(invalid)).status, 400, JSON.stringify(invalid));
+  }
+  const hidden = (await edit({ is_hidden: true })).data.data;
+  assert.equal(hidden.is_hidden, true);
+  assert.equal(hidden.session_id, sessionId);
+  assert.equal(hidden.visibility, 'public');
+  assert.deepEqual(hidden.chapters, chapters);
+  assert.equal((await edit({ is_hidden: false, visibility: 'paid', price: 1000 })).data.data.price, 1000);
+  assert.equal((await edit({ visibility: 'attendees' })).data.data.price, 0);
+  assert.equal((await b.req(`/organizer/events/${eventId}/videos`)).status, 200);
+  console.info('  ✔ Video chỉ nhận đúng sự kiện và phiên, thay quyền xem, kiểm tra mốc chương trước khi lưu');
 }
 
 async function main() {
@@ -204,6 +287,8 @@ async function main() {
     await reject({ step: 'speakers', assignments: [{ ...one, speaker_ids: [speakers] }] });
     await reject({ step: 'speakers', assignments: [{ ...one, speaker_ids: [Number.MAX_SAFE_INTEGER] }] });
     console.info('  ✔ Từ chối mã chéo sự kiện, đã xoá, trùng, dạng mảng hoặc bằng 0, giữ nguyên cả hai nháp');
+    await testSpeakers(b, id, first.id, speakers[0]);
+    await testVideos(b, id, first.id, foreign);
     const submit = () => b.api('POST', `${path}/${id}/submit`, {});
     const missing = await submit();
     assert.equal(missing.status, 400);

@@ -141,36 +141,56 @@ const checkinRules = [
 ];
 
 const VISIBILITY = ['public', 'attendees', 'paid'];
+const videoInteger = (field, message) =>
+  body(field, message)
+    .custom((v) => typeof v === 'number' || typeof v === 'string')
+    .bail();
+const videoDetails = [
+  videoInteger('session_id', 'Phiên không hợp lệ')
+    .optional({ values: 'null' })
+    .isInt({ min: 0, max: Number.MAX_SAFE_INTEGER })
+    .toInt(),
+  body('description', 'Mô tả tối đa 5.000 ký tự')
+    .optional({ values: 'null' })
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ max: 5000 }),
+];
 const createVideoRules = [
   ...idParam,
-  body('session_id').optional({ values: 'falsy' }).isInt({ min: 1 }).withMessage('Phiên không hợp lệ').toInt(),
-  body('title').trim().isLength({ min: 1, max: 200 }).withMessage('Tiêu đề 1–200 ký tự'),
-  body('description').optional({ values: 'falsy' }).trim().isLength({ max: 5000 }),
-  body('cloudinary_public_id')
+  ...videoDetails,
+  body('title', 'Tiêu đề 1–200 ký tự').isString().bail().trim().isLength({ min: 1, max: 200 }),
+  body('cloudinary_public_id', 'Mã video không hợp lệ')
     .isString()
+    .bail()
     .trim()
     .isLength({ min: 3, max: 300 })
-    .matches(/^[\w\-/.]+$/)
-    .withMessage('Mã video không hợp lệ'),
-  body('duration_seconds').isInt({ min: 0, max: 86400 }).withMessage('Thời lượng không hợp lệ').toInt(),
-  body('visibility').isIn(VISIBILITY).withMessage('Quyền xem không hợp lệ'),
-  body('price')
+    .matches(/^[\w\-/.]+$/),
+  videoInteger('duration_seconds', 'Thời lượng không hợp lệ').isInt({ min: 0, max: 86400 }).toInt(),
+  body('visibility', 'Quyền xem không hợp lệ').isString().bail().isIn(VISIBILITY),
+  body('price', 'Giá video trả phí từ 1.000 ₫')
     .if(body('visibility').equals('paid'))
+    .custom((v) => typeof v === 'number' || typeof v === 'string')
+    .bail()
     .isInt({ min: 1000, max: 10000000 })
-    .withMessage('Giá video trả phí từ 1.000 ₫')
     .toInt(),
 ];
 const updateVideoRules = [
   ...idParam,
-  body('title').optional().trim().isLength({ min: 1, max: 200 }).withMessage('Tiêu đề 1–200 ký tự'),
-  body('description').optional({ values: 'null' }).trim().isLength({ max: 5000 }),
-  body('session_id').optional({ values: 'null' }).isInt({ min: 0 }).withMessage('Phiên không hợp lệ').toInt(),
-  body('visibility').optional().isIn(VISIBILITY).withMessage('Quyền xem không hợp lệ'),
-  body('price').optional().isInt({ min: 0, max: 10000000 }).withMessage('Giá không hợp lệ').toInt(),
-  body('is_hidden').optional().isBoolean().withMessage('Ẩn/hiện không hợp lệ').toBoolean(),
+  ...videoDetails,
+  body('title', 'Tiêu đề 1–200 ký tự').optional().isString().bail().trim().isLength({ min: 1, max: 200 }),
+  body('visibility', 'Quyền xem không hợp lệ').optional().isString().bail().isIn(VISIBILITY),
+  videoInteger('price', 'Giá không hợp lệ').optional().isInt({ min: 0, max: 10000000 }).toInt(),
+  body('is_hidden', 'Ẩn/hiện không hợp lệ')
+    .optional()
+    .custom((v) => !Array.isArray(v))
+    .bail()
+    .isBoolean()
+    .toBoolean(),
   body('chapters').optional().isArray({ max: 100 }).withMessage('Tối đa 100 chương'),
-  body('chapters.*.start_seconds').isInt({ min: 0, max: 86400 }).withMessage('Mốc giây không hợp lệ').toInt(),
-  body('chapters.*.title').trim().isLength({ min: 1, max: 200 }).withMessage('Tên chương 1–200 ký tự'),
+  videoInteger('chapters.*.start_seconds', 'Mốc giây không hợp lệ').isInt({ min: 0, max: 86400 }).toInt(),
+  body('chapters.*.title', 'Tên chương 1–200 ký tự').isString().bail().trim().isLength({ min: 1, max: 200 }),
 ];
 
 const feedbackRules = [

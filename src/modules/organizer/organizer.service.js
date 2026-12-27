@@ -679,7 +679,9 @@ async function checkSession(eventId, sessionId) {
 async function createVideo(organizerId, eventId, data) {
   await getOwnEvent(organizerId, eventId);
   // Chỉ nhận public_id nằm trong thư mục đã ký cho sự kiện này (không cho gắn video của nơi khác)
-  if (!data.cloudinary_public_id.startsWith(`${upload.videoFolder(eventId)}/`)) {
+  const prefix = upload.videoFolder(eventId) + '/';
+  const parts = data.cloudinary_public_id.slice(prefix.length).split('/');
+  if (!data.cloudinary_public_id.startsWith(prefix) || parts.some((part) => !part || part === '.' || part === '..')) {
     throw fieldErr([{ field: 'cloudinary_public_id', message: 'Video không thuộc thư mục tải lên của sự kiện' }]);
   }
   const sessionId = await checkSession(eventId, data.session_id);
@@ -716,12 +718,16 @@ async function updateVideo(organizerId, videoId, data) {
     is_hidden: has('is_hidden') ? Boolean(data.is_hidden) : v.is_hidden,
   };
   next.price = next.visibility === 'paid' ? (has('price') ? data.price : v.price) : 0;
-  if (next.visibility === 'paid' && !(next.price > 0)) {
-    throw fieldErr([{ field: 'price', message: 'Video trả phí cần giá lớn hơn 0' }]);
+  if (next.visibility === 'paid' && !(next.price >= 1000)) {
+    throw fieldErr([{ field: 'price', message: 'Giá video trả phí từ 1.000 ₫' }]);
   }
   if (has('chapters')) {
     const bad = data.chapters.findIndex((c) => v.duration_seconds > 0 && c.start_seconds >= v.duration_seconds);
     if (bad >= 0) throw fieldErr([{ field: `chapters[${bad}].start_seconds`, message: 'Mốc vượt quá độ dài video' }]);
+    const starts = new Set(data.chapters.map((c) => c.start_seconds));
+    if (starts.size !== data.chapters.length) {
+      throw fieldErr([{ field: 'chapters', message: 'Mỗi chương cần một mốc thời gian khác nhau' }]);
+    }
   }
   await db.tx(async (conn) => {
     await conn.query(
