@@ -60,6 +60,9 @@ async function testCheckin(staff, holder, eventId, [cancelledId, ticketId], othe
   assert.equal(manual.data.data.ticket_id, ticketId);
   assert.equal(manual.data.data.checked_in_count, 1);
   assert.equal(manual.data.data.total, 1);
+  const early = await holder.req('/me/tickets/' + ticketId);
+  assert.equal(early.status, 200);
+  assert.doesNotMatch(early.html, /Gửi phản hồi/, 'check-in sớm chưa mở phản hồi trước giờ bắt đầu');
   const duplicate = await scan(eventId, token, 'qr');
   assert.equal(duplicate.status, 409);
   assert.match(duplicate.data.error.message, /Vé đã check-in lúc/);

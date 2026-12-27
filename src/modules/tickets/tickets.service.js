@@ -51,7 +51,24 @@ async function getRegisterInfo(slug, userId) {
 function icsEscape(s) {
   return String(s || '')
     .replace(/([\\,;])/g, '\\$1')
-    .replace(/\n/g, '\\n');
+    .replace(/\r\n?|\n/g, '\\n');
+}
+
+// RFC 5545 §3.1: gấp theo byte UTF-8, tính cả dấu cách đầu dòng tiếp theo.
+function foldIcsLine(line) {
+  if (Buffer.byteLength(line) <= 75) return line;
+  let result = '';
+  let bytes = 0;
+  for (const char of line) {
+    const size = Buffer.byteLength(char);
+    if (bytes + size > 75) {
+      result += '\r\n ';
+      bytes = 1;
+    }
+    result += char;
+    bytes += size;
+  }
+  return result;
 }
 
 /** Ngày giờ DB (giờ VN, dạng 'YYYY-MM-DD HH:mm:ss') → UTC dạng iCalendar 20261220T110000Z. */
@@ -92,7 +109,9 @@ function buildIcs(ev, uid) {
     'END:VEVENT',
     'END:VCALENDAR',
     '',
-  ].join('\r\n');
+  ]
+    .map(foldIcsLine)
+    .join('\r\n');
 }
 
 async function sendTicketEmail(rows) {
@@ -193,8 +212,10 @@ const TICKET_COLUMNS = `
   e.id AS event_id, e.slug, e.title, e.cover_url, e.mode, e.online_url, e.start_at, e.end_at, e.status AS event_status,
   v.name AS venue, v.address,
   c.checked_in_at,
-  e.start_at > NOW() + INTERVAL 24 HOUR AS can_cancel_time,
-  (c.checked_in_at IS NOT NULL AND NOW() <= e.end_at + INTERVAL 7 DAY) AS can_feedback_time`;
+  e.start_at >= NOW() + INTERVAL 24 HOUR AS can_cancel_time,
+  (c.checked_in_at IS NOT NULL AND e.status IN ('published', 'ended')
+    AND NOW() BETWEEN e.start_at AND e.end_at + INTERVAL 7 DAY
+    AND NOT EXISTS (SELECT 1 FROM feedbacks f WHERE f.event_id = t.event_id AND f.user_id = t.user_id)) AS can_feedback_time`;
 const TICKET_FROM = `
   FROM tickets t
   JOIN ticket_types tt ON tt.id = t.ticket_type_id

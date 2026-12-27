@@ -224,6 +224,9 @@ async function main() {
     assert.ok(saved.sentiment_model, 'có ghi mô hình gắn nhãn');
     r = await b.api('POST', `/api/events/${ok.id}/feedback`, { rating: 1 });
     assert.equal(r.status, 409, 'mỗi người một lần');
+    r = await b.req('/me/tickets/' + ok.ticketId);
+    assert.equal(r.status, 200);
+    assert.doesNotMatch(r.html, /Gửi phản hồi/, 'vé không mời người dùng gửi phản hồi lần thứ hai');
     r = await b.req(`/events/${ok.slug}/feedback`);
     assert.match(r.html, /Cảm ơn bạn đã gửi phản hồi/);
     assert.doesNotMatch(r.html, /data-feedback-form/);
