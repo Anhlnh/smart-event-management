@@ -23,7 +23,7 @@ cho hành động chính, vàng cho điểm nhấn trên nền xanh, tím chỉ 
 
 Gắn `<%= topicClass(danh mục) %>` (tên hoặc slug) lên khối cha, bên trong dùng `var(--tp)` (đậm), `var(--tp-soft)` (nền),
 `var(--tp-deep)` (chữ trên nền nhạt) hoặc class `ss-badge-topic`. Ảnh bìa luôn lấy qua `coverOf(event)`: sự kiện chưa có ảnh dùng
-hình minh hoạ của danh mục ở `public/img/covers/`. Quy tắc chọn màu ở `src/utils/topic.js`; danh mục mới tự nhận một màu.
+hình minh hoạ của danh mục ở `public/img/covers/` (mỗi danh mục 3 hình, chọn theo tên rồi theo id). Quy tắc chọn màu ở `src/utils/topic.js`; danh mục mới tự nhận một màu.
 
 | Danh mục | Khoá | Màu |
 | --- | --- | --- |

@@ -36,7 +36,28 @@ function topicOf(category) {
 
 const topicClass = (category) => `ss-topic-${topicOf(category)}`;
 
+// Mỗi danh mục có 3 hình ở public/img/covers: <khoá>.svg, <khoá>-2.svg, <khoá>-3.svg.
+// Tên sự kiện gợi ý rõ nội dung thì chọn đúng hình (giải bóng đá không dùng hình cắm trại), còn lại chia đều theo id.
+const COVER_HINTS = [
+  ['culture', /bong-da|league|co-vua|the-thao/, 1],
+  ['culture', /nhac|acoustic|trien-lam|show/, 2],
+  ['culture', /trai|ky-phuc/, 3],
+  ['tech', /chatbot|ngon-ngu/, 1],
+  ['tech', /wecode|ucpc|lap-trinh|giao-dien/, 2],
+  ['tech', /hoc-may|thi-giac|devops|phan-mem|hackathon/, 3],
+  ['skill', /thuyet-trinh/, 3],
+  ['career', /cv|phong-van/, 2],
+  ['start', /demo-day|khoi-nghiep/, 2],
+];
+
 /** Ảnh bìa của sự kiện; chưa có thì dùng hình minh hoạ theo danh mục. */
-const coverOf = (event) => event.cover_url || `/img/covers/${topicOf(event.category)}.svg`;
+function coverOf(event) {
+  if (event.cover_url) return event.cover_url;
+  const topic = topicOf(event.category);
+  const title = toSlug(event.title);
+  const hint = COVER_HINTS.find(([t, words]) => t === topic && words.test(title));
+  const n = hint ? hint[2] : (Number(event.id || 0) % 3) + 1;
+  return `/img/covers/${topic}${n > 1 ? `-${n}` : ''}.svg`;
+}
 
 module.exports = { TOPICS, topicOf, topicClass, coverOf };

@@ -43,8 +43,14 @@ async function testAgentSearch() {
   assert.ok(web.events.every((e) => ['online', 'hybrid'].includes(e.mode)));
   const online = await ask('sự kiện online', 'online');
   assert.ok(online.result.count && online.result.events.every((e) => e.mode === 'online'));
-  const hybrid = await ask('sự kiện hybrid', 'hybrid');
-  assert.deepEqual(ids(hybrid.cards), [3, 11]);
+  const hybrid = await ask('sự kiện hybrid', 'hybrid', 5);
+  const hybridInDb = await db.query(
+    "SELECT id FROM events WHERE mode = 'hybrid' AND status = 'published' AND end_at >= NOW() ORDER BY id",
+  );
+  assert.deepEqual(
+    ids(hybrid.cards).sort((a, b) => a - b),
+    ids(hybridInDb).slice(0, 5),
+  );
   const keyword = await ask('AI tạo sinh hybrid', 'hybrid');
   assert.equal(keyword.result.engine, 'fulltext');
   assert.equal(keyword.cards[0].id, 3);
@@ -80,11 +86,20 @@ async function main() {
   const titles = async (q, filters, options) => (await search(q, filters, options)).events.map((e) => e.title);
 
   // Bộ câu đánh giá đã dùng để chỉnh thuật toán: đây là chốt chặn hồi quy, không phải số liệu đánh giá độc lập.
+  // Seed web demo đã rút gọn: chỉ hỏi các câu còn đủ đáp án trong DB đang chạy (nạp db:seed:eval thì chạy đủ bộ).
+  const inDb = new Set();
+  for (const [type, table] of [
+    ['event', 'events'],
+    ['video', 'videos'],
+  ]) {
+    const rows = await db.query(`SELECT id FROM ${table}`);
+    rows.forEach((row) => inDb.add(`${type}:${row.id}`));
+  }
   let asked = 0;
   let hits = 0;
   for (const { query, types = [], relevant } of items) {
     const wanted = relevant.filter((id) => !id.startsWith('speaker:'));
-    if (!wanted.length) continue;
+    if (!wanted.length || !wanted.every((id) => inDb.has(id))) continue;
     asked += 1;
     const r = await search(query, { type: types.length === 1 ? types[0] : undefined });
     const top = [
@@ -93,6 +108,7 @@ async function main() {
     ];
     if (top.some((id) => wanted.includes(id))) hits += 1;
   }
+  assert.ok(asked >= 40, `chỉ còn ${asked} câu dùng được, kiểm tra lại seed`);
   assert.ok(hits / asked >= MIN_HIT_AT_5, `chỉ ${hits}/${asked} câu có kết quả đúng trong top 5`);
   console.info(`  ✔ ${hits}/${asked} câu đánh giá có kết quả đúng trong top 5`);
 

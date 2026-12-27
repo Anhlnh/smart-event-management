@@ -43,7 +43,7 @@ Nếu chưa có `.env`, chạy `cp .env.example .env` (Windows dùng `copy .env.
 ### B. Khởi tạo MySQL riêng trên máy
 
 Kiểm tra `DB_HOST=localhost`, `DB_SSL=false` và `DB_NAME` trỏ tới DB thử riêng có thể xóa dữ liệu.
-Tạo DB rỗng bằng MySQL Workbench với `CREATE DATABASE sems CHARACTER SET utf8mb4;` nếu chưa có.
+Tạo DB rỗng bằng MySQL Workbench với `CREATE DATABASE sems CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` nếu chưa có.
 
 ```bash
 npm run db:schema               # tạo lại bảng, xoá dữ liệu cũ
@@ -56,9 +56,11 @@ Tài khoản demo (mật khẩu `Demo@123`): `admin@`, `admin2@`, `admin3@`, `or
 `attendee@`, `attendee2@`, `attendee3@` (đuôi `sems.local`); thêm `sv01@` … `sv27@` là người tham dự để có dữ liệu phản hồi
 (đăng nhập dùng được từ P4.01).
 
-`doanhoi@sems.local` là ban tổ chức **Đoàn - Hội Khoa học Máy tính UIT** với 72 sự kiện thật từ 06/2022 đến 12/2026 (Mùa Hè Xanh,
+`doanhoi@sems.local` là ban tổ chức **Đoàn - Hội Khoa học Máy tính UIT** với 10 sự kiện thật nổi bật (Mùa Hè Xanh,
 Xuân Tình Nguyện, Hội trại CS2, CS League, UCPC, Trainee Program, CS Alumni Day…), tổng hợp từ fanpage
 [facebook.com/DoanHoiKHMT](https://www.facebook.com/DoanHoiKHMT). Ngày giờ của sự kiện không ghi rõ trong bài đăng là ước lượng.
+Seed còn có 10 sự kiện mẫu từ 01 đến 05/2027 để lúc demo luôn có lịch sắp tới. Bản đủ 72 sự kiện chỉ dùng để đánh giá AI
+(`npm run db:seed:eval`, xem `scripts/evaluation/datasets/README.md`).
 
 ## 2. Cấu trúc thư mục
 

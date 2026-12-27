@@ -19,6 +19,7 @@
     "db:init": "node scripts/db-init.js",
     "db:procedures": "node scripts/db-run.js database/procedures.sql",
     "db:seed": "node scripts/db-run.js database/seed.sql",
+    "db:seed:eval": "node scripts/db-run.js scripts/evaluation/datasets/seed_eval.sql",
     "test:race": "node database/tests/race.js",
     "test:rag": "node database/tests/rag-indexer.js",
     "ai:check": "node scripts/ai-check.js",
