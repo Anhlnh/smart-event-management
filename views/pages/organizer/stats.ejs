@@ -28,7 +28,7 @@
         <div class="ss-stat-grid mb-4">
           <div class="ss-stat"><span class="ss-stat-value"><%= stats.daily.reduce(function (a, d) { return a + d.n; }, 0) %></span><span class="ss-stat-label">Vé đã phát hành</span></div>
           <div class="ss-stat"><span class="ss-stat-value"><%= stats.checkin.total ? Math.round(stats.checkin.checked * 100 / stats.checkin.total) : 0 %>%</span><span class="ss-stat-label">Tỉ lệ check-in</span></div>
-          <div class="ss-stat"><span class="ss-stat-value"><%= fmtMoney(stats.revenue.reduce(function (a, r) { return a + r.revenue; }, 0)).replace('Miễn phí', '0 ₫') %></span><span class="ss-stat-label">Doanh thu</span></div>
+          <div class="ss-stat ss-stat-revenue"><span class="ss-stat-value"><%= fmtMoney(stats.revenue.reduce(function (a, r) { return a + r.revenue; }, 0)).replace('Miễn phí', '0 ₫') %></span><span class="ss-stat-label">Doanh thu</span></div>
           <div class="ss-stat"><span class="ss-stat-value"><%= stats.ratings.total ? stats.ratings.avg : '–' %></span><span class="ss-stat-label">Điểm TB (<%= stats.ratings.total %> phản hồi)</span></div>
         </div>
         <div class="row g-3" id="statsCharts" data-stats="<%= JSON.stringify(stats) %>">

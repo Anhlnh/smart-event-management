@@ -42,10 +42,10 @@
             <tbody>
               <% logs.forEach(function (l) { const st = statusInfo[l.status]; %>
                 <tr>
-                  <td class="text-nowrap"><%= fmtDateTime(l.created_at) %><% if (l.user_email) { %><div class="text-secondary"><%= l.user_email %></div><% } %></td>
+                  <td class="ss-table-text"><%= fmtDateTime(l.created_at) %><% if (l.user_email) { %><div class="text-secondary"><%= l.user_email %></div><% } %></td>
                   <td><%= l.feature %></td>
                   <td><%= l.kind %><div class="text-secondary"><%= l.model %></div></td>
-                  <td class="text-break"><%= l.input_summary || '—' %><% if (l.output_summary) { %><div class="text-secondary">→ <%= l.output_summary.length > 200 ? l.output_summary.slice(0, 200) + '…' : l.output_summary %></div><% } %></td>
+                  <td class="ss-table-text"><%= l.input_summary || '—' %><% if (l.output_summary) { %><div class="text-secondary">→ <%= l.output_summary.length > 200 ? l.output_summary.slice(0, 200) + '…' : l.output_summary %></div><% } %></td>
                   <td class="text-end"><%= l.latency_ms === null ? '—' : l.latency_ms %></td>
                   <td><span class="ss-badge <%= st.badge %>"><%= st.label %></span><% if (l.error_message) { %><div class="text-danger"><%= l.error_message %></div><% } %></td>
                 </tr>

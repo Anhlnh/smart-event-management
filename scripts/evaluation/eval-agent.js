@@ -5,39 +5,55 @@
 // --retry-errors: chỉ chạy lại các câu bị lỗi dịch vụ (503/429) trong results/agent.csv cũ rồi ghi đè kết quả gộp.
 // Ghi results/agent.csv và results/agent_summary.json.
 const crypto = require('crypto');
-const {
-  db,
-  readJson,
-  readCsv,
-  mergeRetry,
-  sleep,
-  writeCsv,
-  writeJson,
-  sessionUser,
-  withRetry,
-  pct,
-  arg,
-} = require('./_common');
-const { runAgentTurn } = require('../../src/ai/agent');
+const { TOOLS } = require('../../src/ai/agent/tools');
 
-const sameValue = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+const schemas = new Map(TOOLS.map((tool) => [tool.name, tool.parametersJsonSchema]));
+const normalize = (value) => String(value).trim().toLowerCase();
 
-function judge(expect, first) {
-  const accepted = Array.isArray(expect.tool) ? expect.tool : [expect.tool];
-  const got = first ? first.name : null;
-  const toolOk = accepted.includes(got);
-  if (!toolOk || !first) return { toolOk, argsOk: toolOk, missing: [] };
-  const args = first.args || {};
-  const missing = [
-    ...Object.entries(expect.args || {})
-      .filter(([k, v]) => !(k in args) || !sameValue(args[k], v))
-      .map(([k]) => k),
-    ...(expect.args_present || []).filter((k) => args[k] === undefined || args[k] === ''),
-  ];
-  return { toolOk, argsOk: missing.length === 0, missing };
+function hasValue(value, type) {
+  if (type !== 'integer') return typeof value === 'string' && value.trim() !== '';
+  const number = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  return Number.isSafeInteger(number) && number > 0;
 }
 
-(async () => {
+function judge(expect, first, error) {
+  // Chỉ một lượt thành công mới có thể được tính đúng khi nhãn cho phép không gọi hàm.
+  if (error) return { toolOk: false, argsOk: false, missing: [] };
+  const accepted = Array.isArray(expect.tool) ? expect.tool : [expect.tool];
+  if (!first) {
+    const allowed = accepted.includes(null);
+    return { toolOk: allowed, argsOk: allowed, missing: [] };
+  }
+  const schema = schemas.get(first.name);
+  if (!schema || !accepted.includes(first.name)) return { toolOk: false, argsOk: false, missing: [] };
+  const args = first.args || {};
+  const fixed = expect.args || {};
+  // Với nhãn nhiều lựa chọn (a40), chỉ xét tham số bắt buộc của hàm thực sự được gọi.
+  const keys = new Set([...Object.keys(fixed), ...(expect.args_present || []), ...(schema.required || [])]);
+  const missing = [...keys].filter((key) => {
+    const value = args[key];
+    if (!hasValue(value, schema.properties[key]?.type)) return true;
+    return Object.hasOwn(fixed, key) && normalize(value) !== normalize(fixed[key]);
+  });
+  return { toolOk: true, argsOk: missing.length === 0, missing };
+}
+
+async function main() {
+  const {
+    db,
+    readJson,
+    readCsv,
+    mergeRetry,
+    sleep,
+    writeCsv,
+    writeJson,
+    sessionUser,
+    withRetry,
+    pct,
+    arg,
+  } = require('./_common');
+  const env = require('../../src/config/env');
+  const { runAgentTurn } = require('../../src/ai/agent');
   const items = readJson('agent.json');
   const retryErrors = process.argv.includes('--retry-errors');
   const old = retryErrors ? readCsv('agent.csv') : [];
@@ -72,14 +88,14 @@ function judge(expect, first) {
         first = { name: tools[0].content, args: (p && p.args) || {} };
       }
     } catch (err) {
-      error = `${err.code || ''} ${err.message}`.trim();
+      error = `${err.code || ''} ${err.message}`.trim() || 'Lượt đánh giá thất bại';
     }
-    const v = judge(it.expect, first);
+    const v = judge(it.expect, first, error);
     rows.push({
       id: it.id,
       user: it.user,
       message: it.message,
-      expected_tool: Array.isArray(it.expect.tool) ? it.expect.tool.join('|') : String(it.expect.tool),
+      expected_tool: Array.isArray(it.expect.tool) ? it.expect.tool.map(String).join(' / ') : String(it.expect.tool),
       got_tool: first ? first.name : 'null',
       got_args: first ? first.args : {},
       tool_ok: v.toolOk ? 1 : 0,
@@ -99,7 +115,7 @@ function judge(expect, first) {
   const answered = all.filter((r) => !r.error);
   const summary = {
     feature: 'AI02',
-    model: process.env.GEMINI_MODEL_MAIN,
+    model: env.gemini.modelMain,
     items: n,
     errors: n - answered.length,
     tool_accuracy: pct(all.filter((r) => Number(r.tool_ok)).length, n),
@@ -119,7 +135,13 @@ function judge(expect, first) {
   writeJson('agent_summary.json', summary);
   console.info(summary);
   await db.pool.end();
-})().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+}
+
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+module.exports = { judge };

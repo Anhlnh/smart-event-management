@@ -48,7 +48,7 @@
             <tbody>
               <% users.forEach(function (u) { %>
                 <tr data-user-id="<%= u.id %>" data-user-name="<%= u.full_name %>">
-                  <td><div class="fw-semibold"><%= u.full_name %></div><div class="small text-secondary"><%= u.email %></div></td>
+                  <td class="ss-table-text"><div class="fw-semibold"><%= u.full_name %></div><div class="small text-secondary"><%= u.email %></div></td>
                   <td><%= roleLabels[u.role] %></td>
                   <td class="text-end"><%= u.ticket_count %></td>
                   <td class="small"><%= fmtDate(u.created_at) %></td>

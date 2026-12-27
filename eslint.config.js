@@ -3,7 +3,7 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 module.exports = [
-  { ignores: ['node_modules/**', 'scripts/evaluation/results/**'] },
+  { ignores: ['node_modules/**', '**/.venv/**', 'scripts/evaluation/results/**'] },
   js.configs.recommended,
   {
     files: ['src/**/*.js', 'scripts/**/*.js', 'database/**/*.js', 'eslint.config.js'],

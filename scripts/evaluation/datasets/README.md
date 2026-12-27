@@ -71,6 +71,16 @@ nên Recall@5 của riêng câu đó tối đa là 5/13 theo cách tính của `
 - Chỉ số: tỉ lệ đúng hàm (40 câu) và tỉ lệ đúng cả hàm lẫn tham số. Phân bố: search_events 11, get_event_detail 5,
   get_my_tickets 5, ask_event_docs 6, search_faq 6, handoff_to_staff 3, từ chối 3, đặt vé hộ 1.
 
+Chạy `node --test scripts/evaluation/eval-agent.test.js` để kiểm tra cách chấm ngoại tuyến. Lệnh dùng nhãn
+trong `agent.json`, không cần `.env`, MySQL hay Gemini và không ghi kết quả vào `results/`.
+
+- Lượt lỗi nhận 0 điểm cho cả hàm và tham số. Chỉ lượt thành công mới có thể khớp nhãn `null` ở a37–a40.
+  Với a40, nếu gọi `get_event_detail` thì phải có `event_id` hợp lệ. Tham số văn bản bắt buộc không được để trắng.
+- Đối chiếu ngưỡng AI02 trong SPEC bằng `tool_accuracy` trên đủ 40 câu (ít nhất 34/40). Chỉ số có hậu tố
+  `_answered` loại các lượt lỗi khỏi mẫu số. Ví dụ, 33 đúng, 3 sai và 4 lỗi cho 82,5% trên cả bộ và 91,7% trên 36 lượt trả lời.
+- `node scripts/evaluation/eval-agent.js --retry-errors` gọi lại dịch vụ cho các dòng có lỗi trong `results/agent.csv`.
+  Các dòng còn lại giữ nguyên điểm cũ. Khi đổi cách chấm tham số, chạy lại cả bộ trước khi dùng số liệu cho báo cáo.
+
 ## Tài liệu theo sự kiện (AI03)
 
 Chạy `node scripts/evaluation/check-docs.js` từ thư mục gốc sau khi cài thư viện Node. Lệnh dùng chính bộ tách chữ
@@ -145,6 +155,33 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
 - Đây là tập **test trong miền**. Train/dev lấy từ bộ công khai (ví dụ UIT-VSFC) đặt ở `ai-service/training/data/`
   (không commit). Không trộn 300 câu này vào tập train.
 - Nhận xét trong `database/seed.sql` chỉ có 36 câu khác nhau, nên không dùng làm tập đánh giá.
+
+### Chạy baseline AI05 trên CPU (P1.11)
+
+Chạy từ thư mục gốc trong môi trường Python riêng. Nguồn mặc định là
+[UIT-VSFC của nhóm UIT NLP](https://huggingface.co/datasets/uitnlp/vietnamese_students_feedback).
+Script giữ cách chia gốc gồm 11.426 câu train, 1.583 câu dev và 3.166 câu test. Tập validation được lưu thành `dev.csv`.
+
+```sh
+python -m pip install datasets pyarrow pandas scikit-learn pytest
+python scripts/evaluation/prepare_sentiment.py
+python -m pytest -q scripts/evaluation/test_prepare_sentiment.py
+python scripts/evaluation/eval_sentiment.py
+```
+
+Nếu đã có [tệp gốc của UIT](https://huggingface.co/datasets/uitnlp/vietnamese_students_feedback/blob/7b56c6cb1c9c8523249f407044c838660df3811a/vietnamese_students_feedback.py),
+đặt từng cặp `sents.txt` và `sentiments.txt` trong các thư mục `train/`, `dev/`, `test/` dưới
+`ai-service/training/data/uit-vsfc/`. Thay lệnh chuẩn bị ở trên bằng
+`python scripts/evaluation/prepare_sentiment.py --raw-dir ai-service/training/data/uit-vsfc`.
+Chế độ này chỉ dùng thư viện chuẩn Python. Mỗi dòng văn bản tương ứng một dòng nhãn (0 tiêu cực, 1 trung tính, 2 tích cực).
+
+Trước khi ghi CSV, script kiểm tra số dòng, nhãn, văn bản trống và câu trùng giữa các tập, kể cả tập SEMS.
+So sánh sau khi chuẩn hóa Unicode NFC, chữ hoa thường và khoảng trắng. Câu lặp trong cùng tập được giữ nguyên.
+
+Không truyền `--model` để chỉ chạy TF-IDF (1–2 gram) và Logistic Regression với seed 42. Mô hình học từ
+`train.csv` của UIT. Đọc riêng hai dòng `uit_vsfc` và `sems_events` trong `scripts/evaluation/results/sentiment.csv`
+để so sánh accuracy và macro-F1. Trong `sentiment_confusion.json`, hàng là nhãn thật và cột là nhãn dự đoán
+theo thứ tự `negative`, `neutral`, `positive`. Sao lưu kết quả cần giữ trước khi chạy lại vì hai tệp này sẽ được ghi đè.
 
 ## Chạy đánh giá (P1.12)
 
