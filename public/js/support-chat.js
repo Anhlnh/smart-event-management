@@ -11,6 +11,8 @@
 
   const IDLE_STATUS = 'Hỏi về sự kiện, vé và lịch';
   const state = () => chat.getState();
+  let syncVersion = 0;
+  let pendingMessages = null;
 
   function show(m) {
     const st = state();
@@ -18,6 +20,12 @@
     st.support.last_id = m.id;
     const role = m.sender === 'user' ? 'user' : m.sender === 'system' ? 'system' : 'bot';
     chat.push({ role, text: m.content });
+  }
+
+  function flushMessages() {
+    const pending = pendingMessages;
+    pendingMessages = null;
+    pending?.forEach(show);
   }
 
   function sendToStaff(content) {
@@ -44,31 +52,60 @@
     chat.save();
   }
 
-  function detach(note) {
+  function detach() {
+    flushMessages();
     const st = state();
-    if (!st.support) return;
+    const previous = st.support;
     st.support = null;
     chat.setSupportSender(null);
+    if (!previous) return;
     chat.setStatus(IDLE_STATUS);
-    if (note) chat.push({ role: 'system', text: note });
-    chat.save();
+    chat.push({ role: 'system', text: 'Phiên hỗ trợ đã kết thúc. Bạn có thể tiếp tục hỏi trợ lý.' });
   }
 
   async function sync() {
+    const version = ++syncVersion;
+    // Đọc lịch sử trước để tin trực tiếp không đẩy last_id vượt qua các tin chưa hiển thị.
+    pendingMessages ??= [];
+    let timer;
     try {
-      const current = await window.api.get('/api/support/current'); // api.get trả thẳng data (null nếu không có phiên)
-      if (current) attach(current);
-      else detach(state().support ? 'Phiên hỗ trợ đã kết thúc. Bạn có thể tiếp tục hỏi trợ lý.' : null);
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Quá thời gian tải phiên hỗ trợ')), 8000);
+      });
+      const current = await Promise.race([window.api.get('/api/support/current'), timeout]);
+      if (version !== syncVersion) return;
+      if (current && current.status !== 'closed') attach(current);
+      else detach();
     } catch {
-      /* lỗi mạng: giữ nguyên trạng thái */
+      if (version !== syncVersion) return;
+      // Nếu còn mã phiên trong bộ nhớ, chỉ gửi tới nhân viên. Máy chủ kiểm tra lại quyền và trạng thái.
+      chat.setSupportSender(state().support ? sendToStaff : null);
+      if (state().support) chat.setStatus('Chưa đồng bộ được tin nhắn hỗ trợ');
+    } finally {
+      clearTimeout(timer);
+      if (version === syncVersion) flushMessages();
     }
   }
 
-  document.addEventListener('ss:support-requested', sync);
+  document.addEventListener('ss:support-requested', ({ detail }) => {
+    // POST đã xác nhận mã phiên. Chuyển người nhận ngay, không chờ tải lịch sử mới chuyển.
+    if (detail?.support_session_id) {
+      attach({ id: detail.support_session_id, status: detail.status, messages: [] });
+    }
+    sync();
+  });
   if (socket) {
     socket.on('support:accepted', sync);
-    socket.on('support:message', show);
-    socket.on('support:closed', sync);
+    socket.on('support:message', (message) => {
+      if (pendingMessages) pendingMessages.push(message);
+      else show(message);
+    });
+    socket.on('support:closed', ({ support_session_id: id }) => {
+      if (!state().support) return sync();
+      if (state().support.id !== id) return;
+      syncVersion++; // Bỏ phản hồi GET đang chờ để không nối lại phiên đã đóng.
+      detach();
+    });
     socket.on('connect', () => {
       if (state().support) sync(); // kết nối lại: lấy tin bị lỡ
     });

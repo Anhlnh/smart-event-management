@@ -11,7 +11,21 @@ const { buildRagPrompt, NOT_FOUND_ANSWER } = require('../prompts/rag');
 const CANDIDATES = 10; // tầng 1: cosine
 const CONTEXT = 5; // tầng 2: sau rerank, đưa vào prompt
 
-const toVector = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
+// MySQL có thể trả JSON dạng chuỗi hoặc mảng. Không chấm một phần tài liệu nếu chỉ mục bị hỏng hoặc đã đổi số chiều.
+function toVector(embedding, dimensions) {
+  let vector = embedding;
+  if (typeof embedding === 'string') {
+    try {
+      vector = JSON.parse(embedding);
+    } catch {
+      vector = null;
+    }
+  }
+  if (!aiService.isUnitVector(vector, dimensions)) {
+    throw new AppError('AI_UNAVAILABLE', 'Chỉ mục tài liệu chưa tương thích. Vui lòng liên hệ ban tổ chức.', 503);
+  }
+  return vector;
+}
 
 /** Sự kiện công khai (published/ended). Không có → NOT_FOUND. */
 async function publicEvent(eventId) {
@@ -38,7 +52,7 @@ async function retrieve(eventId, question, { userId, rerank = true, minScore = e
 
   const [qVec] = await aiService.embed([question], { kind: 'query', feature: 'AI03', userId });
   const top = chunks
-    .map((c) => ({ ...c, cosine: gemini.cosine(qVec, toVector(c.embedding)) }))
+    .map((c) => ({ ...c, cosine: gemini.cosine(qVec, toVector(c.embedding, qVec.length)) }))
     .sort((a, b) => b.cosine - a.cosine)
     .slice(0, CANDIDATES);
 
@@ -49,7 +63,7 @@ async function retrieve(eventId, question, { userId, rerank = true, minScore = e
       top.map((c) => c.content),
       { feature: 'AI03', userId },
     );
-    ranked = top.map((c, i) => ({ ...c, score: Number(scores[i]) })).sort((a, b) => b.score - a.score);
+    ranked = top.map((c, i) => ({ ...c, score: scores[i] })).sort((a, b) => b.score - a.score);
   } else {
     ranked = top.map((c) => ({ ...c, score: c.cosine }));
   }

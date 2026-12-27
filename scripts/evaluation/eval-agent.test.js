@@ -50,6 +50,29 @@ test('so giá trị nhãn cố định và chỉ báo một lần nếu thiếu 
   assert.deepEqual(judge(expected('a01'), { name: 'search_events', args }), correct);
 });
 
+test('ngày không tồn tại, khoảng ngược và bộ lọc tự thêm sai không được tính đúng tham số', () => {
+  const search = (args) => judge(expected('a02'), { name: 'search_events', args });
+  const args = { query: 'robotics', from_date: '2028-02-29', to_date: '2028-03-02' };
+  assert.deepEqual(search(args), correct);
+  for (const [key, value] of [
+    ['from_date', '2027-02-29'],
+    ['to_date', '2028-02-28'],
+    ['mode', 'remote'],
+    ['category_slug', ['ai']],
+    ['limit', 10],
+  ]) {
+    assert.deepEqual(search({ ...args, [key]: value }), { toolOk: true, argsOk: false, missing: [key] });
+  }
+});
+
+test('phân biệt tham số tùy chọn được bỏ trống với đối tượng tham số sai kiểu', () => {
+  const expect = { tool: 'get_my_tickets' };
+  assert.deepEqual(judge(expect, { name: expect.tool }), correct);
+  for (const args of [false, null, 0, [], '']) {
+    assert.deepEqual(judge(expect, { name: expect.tool, args }), { toolOk: true, argsOk: false, missing: ['args'] });
+  }
+});
+
 test('lỗi khi đọc kết quả luôn được ưu tiên kể cả khi đã có thông tin hàm', () => {
   const first = { name: 'get_my_tickets', args: {} };
   assert.deepEqual(judge(expected('a17'), first), correct);

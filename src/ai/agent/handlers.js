@@ -7,10 +7,7 @@ const eventSearch = require('../../modules/events/events.search');
 const tickets = require('../../modules/tickets/tickets.service');
 const support = require('../../modules/support/support.service');
 const { answerQuestion } = require('../rag/answer');
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-const int = (v) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : null);
+const { parseToolArgs } = require('./arguments');
 
 /** EventCard rút gọn cho giao diện (đúng AgentReply.cards trong API_CONTRACT). */
 function toCard(e) {
@@ -38,28 +35,23 @@ const brief = (e) => ({
   price_from: e.price_from === null || e.price_from === undefined ? null : Number(e.price_from),
 });
 
-async function search_events(args) {
-  const query = str(args.query, 300);
-  if (!query) return { result: { error: 'Thiếu query' } };
-  const limit = Math.min(Math.max(int(args.limit) || 3, 1), 5);
+async function search_events({ query, limit = 3, from_date, to_date, category_slug, price, mode }) {
   const filters = { type: 'event' };
-  if (DATE.test(args.from_date || '')) filters.from = args.from_date;
-  if (DATE.test(args.to_date || '')) filters.to = args.to_date;
-  if (/^[a-z0-9-]{1,100}$/.test(args.category_slug || '')) filters.category = args.category_slug;
-  if (['free', 'paid'].includes(args.price)) filters.price = args.price;
-  const mode = ['offline', 'online', 'hybrid'].includes(args.mode) ? args.mode : null;
+  if (from_date) filters.from = from_date;
+  if (to_date) filters.to = to_date;
+  if (category_slug) filters.category = category_slug;
+  if (price) filters.price = price;
+  if (mode) filters.exactMode = mode;
 
   const { events: found, engine } = await eventSearch.search(query, filters, { includePast: false });
-  const list = found.filter((e) => !mode || e.mode === mode).slice(0, limit);
+  const list = found.slice(0, limit);
   return {
     result: { engine, count: list.length, events: list.map(brief) },
     cards: list.map(toCard),
   };
 }
 
-async function get_event_detail(args, ctx) {
-  const id = int(args.event_id);
-  if (!id) return { result: { error: 'event_id không hợp lệ' } };
+async function get_event_detail({ event_id: id }, ctx) {
   const row = await db.one("SELECT slug FROM events WHERE id = ? AND status IN ('published', 'ended')", [id]);
   if (!row) return { result: { error: 'Không tìm thấy sự kiện đã công bố với id này' } };
   const d = await events.getDetail(row.slug, ctx.user);
@@ -96,9 +88,8 @@ async function get_event_detail(args, ctx) {
   };
 }
 
-async function get_my_tickets(args, ctx) {
+async function get_my_tickets({ scope = 'upcoming' }, ctx) {
   if (!ctx.user) return { result: { error: 'login_required', message: 'Người dùng cần đăng nhập để xem vé.' } };
-  const scope = ['upcoming', 'past', 'all'].includes(args.scope) ? args.scope : 'upcoming';
   const mine = await tickets.listMine(ctx.user.id);
   const list = scope === 'all' ? [...mine.upcoming, ...mine.past] : mine[scope];
   return {
@@ -118,10 +109,7 @@ async function get_my_tickets(args, ctx) {
   };
 }
 
-async function ask_event_docs(args, ctx) {
-  const id = int(args.event_id);
-  const question = str(args.question, 500);
-  if (!id || !question) return { result: { error: 'Thiếu event_id hoặc question' } };
+async function ask_event_docs({ event_id: id, question }, ctx) {
   try {
     return { result: await answerQuestion(id, question, { userId: ctx.user && ctx.user.id }) };
   } catch (err) {
@@ -130,9 +118,7 @@ async function ask_event_docs(args, ctx) {
   }
 }
 
-async function search_faq(args) {
-  const question = str(args.question, 300);
-  if (!question) return { result: { error: 'Thiếu question' } };
+async function search_faq({ question }) {
   let rows = await db.query(
     `SELECT title, content, MATCH (title, content) AGAINST (? IN NATURAL LANGUAGE MODE) AS score
        FROM kb_documents
@@ -159,10 +145,12 @@ const HANDLERS = { search_events, get_event_detail, get_my_tickets, ask_event_do
 
 /** Chạy một tool. Tên lạ → lỗi trả về cho model (không ném), lỗi AI_UNAVAILABLE của tool con cũng vậy. */
 async function runTool(name, args, ctx) {
-  const fn = HANDLERS[name];
-  if (!fn) return { result: { error: `Không có công cụ ${name}` } };
+  const parsed = parseToolArgs(name, args, { capLimit: true });
+  if (!parsed || !Object.hasOwn(HANDLERS, name)) return { result: { error: 'Tên công cụ không hợp lệ.' } };
+  const errors = Object.values(parsed.errors);
+  if (errors.length) return { result: { error: errors.join(' ') } };
   try {
-    return await fn(args && typeof args === 'object' ? args : {}, ctx);
+    return await HANDLERS[name](parsed.values, ctx);
   } catch (err) {
     if (err.code === 'AI_UNAVAILABLE') return { result: { error: 'Dịch vụ AI phụ trợ đang bận' } };
     throw err;

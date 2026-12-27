@@ -24,6 +24,13 @@
          data-sessions="<%= editor ? JSON.stringify(editor.sessions) : '[]' %>"
          data-tickets="<%= editor ? JSON.stringify(editor.tickets) : '[]' %>"
          data-speakers="<%= editor ? JSON.stringify(editor.speakers) : '[]' %>">
+      <% if (editor) { %>
+        <div class="alert alert-warning" role="alert" id="eventFormConflict" hidden>
+          Sự kiện vừa được sửa ở tab khác. Hãy sao chép nội dung chưa lưu rồi
+          <a class="alert-link" href="/organizer/events/<%= ev.id %>/edit?step=<%= step %>">tải lại bước này</a>
+          để tránh ghi đè dữ liệu mới.
+        </div>
+      <% } %>
       <div class="ss-page-head">
         <span class="ss-eyebrow">Khu ban tổ chức</span>
         <h1><%= editor ? 'Sửa sự kiện' : 'Tạo sự kiện' %></h1>

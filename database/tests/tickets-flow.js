@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Kiểm thử luồng vé qua HTTP (P4.04, P4.06, P4.07): npm run test:tickets
+// Kiểm thử luồng vé, người đăng ký và check-in qua HTTP (P4.04–P4.07, P5.06–P5.07): npm run test:tickets
 // Đăng nhập → trang chọn vé → đăng ký vé miễn phí (email QR + .ics + thông báo) → vé của tôi → huỷ; vé có phí → pending.
 const assert = require('node:assert/strict');
 const db = require('../../src/config/db');
@@ -7,7 +7,7 @@ const mailer = require('../../src/services/mailer');
 const tickets = require('../../src/modules/tickets/tickets.service');
 const { Browser, startApp } = require('./_browser');
 
-const created = { events: [] };
+const created = { events: [], users: [] };
 
 async function makeEvent({ price, quantity = 5, startInHours = 72, maxPerUser = 2 }) {
   const slug = `ve-thu-${Date.now()}-${created.events.length}`;
@@ -33,6 +33,111 @@ const waitFor = async (fn, ms = 3000) => {
   }
   return null;
 };
+
+async function testCheckin(staff, holder, eventId, [cancelledId, ticketId], otherEventId, otherTicketId) {
+  const scan = (event_id, qr_token, method) =>
+    staff.api('POST', '/api/organizer/checkin', { event_id, qr_token, method });
+  const tokenFor = async (id) => (await db.one('SELECT qr_token FROM tickets WHERE id = ?', [id])).qr_token;
+  const token = await tokenFor(ticketId);
+  const ticket = await holder.req(`/me/tickets/${ticketId}`);
+  const code = ticket.html.match(/<code class="user-select-all">([a-f\d]{16})<\/code>/i)?.[1];
+  assert.ok(code && code === token.slice(0, 16), 'sao chép được nguyên mã ngắn, không kèm dấu ba chấm');
+
+  assert.equal((await scan(eventId, code, 'qr')).status, 400, 'không xử lý QR bị cắt như mã nhập tay');
+  assert.equal((await scan([eventId, otherEventId], code, 'manual')).status, 400);
+  assert.equal((await scan(eventId, [code], 'manual')).status, 400);
+  assert.equal((await scan(eventId, code, ['manual'])).status, 400);
+  assert.equal((await scan(otherEventId, code, 'manual')).status, 404);
+  const wrong = await scan(otherEventId, token, 'qr');
+  assert.equal(wrong.status, 409);
+  assert.equal(wrong.data.error.message, 'Vé thuộc sự kiện khác', 'không kèm tên khách sự kiện khác');
+  const cancelled = await scan(eventId, await tokenFor(cancelledId), 'qr');
+  assert.equal(cancelled.status, 409);
+  assert.match(cancelled.data.error.message, /Vé đã bị huỷ/);
+
+  const manual = await scan(eventId, code.toUpperCase());
+  assert.equal(manual.status, 200);
+  assert.equal(manual.data.data.ticket_id, ticketId);
+  assert.equal(manual.data.data.checked_in_count, 1);
+  assert.equal(manual.data.data.total, 1);
+  const duplicate = await scan(eventId, token, 'qr');
+  assert.equal(duplicate.status, 409);
+  assert.match(duplicate.data.error.message, /Vé đã check-in lúc/);
+  assert.ok(duplicate.data.error.message.includes(manual.data.data.attendee_name));
+  const qr = await scan(otherEventId, await tokenFor(otherTicketId), 'qr');
+  assert.equal(qr.status, 200);
+  assert.equal(qr.data.data.ticket_id, otherTicketId);
+  const records = await db.query('SELECT ticket_id, method FROM checkins WHERE event_id IN (?) ORDER BY ticket_id', [
+    [eventId, otherEventId],
+  ]);
+  assert.deepEqual(records, [
+    { ticket_id: ticketId, method: 'manual' },
+    { ticket_id: otherTicketId, method: 'qr' },
+  ]);
+  const page = await staff.req(`/organizer/events/${eventId}/checkin`);
+  assert.equal(page.status, 200);
+  assert.match(page.html, /id="ciCount">1<\/span>/);
+  assert.match(page.html, /id="ciTotal">1<\/span>/);
+  console.info('  ✔ Check-in nhập tay và QR, chặn mã sai sự kiện, QR thiếu, vé huỷ và quét lặp');
+}
+
+async function testAttendees(staff, event, otherTypeId) {
+  const email = `thu_50%-${event.id}@example.invalid`;
+  const user = await db.query('INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)', [
+    'Hà, "An"',
+    email,
+    'x',
+  ]);
+  created.users.push(user.insertId);
+  await db.callProc('sp_register_ticket', [user.insertId, event.typeId, 1, 'web']);
+  const path = `/organizer/events/${event.id}/attendees`;
+  const list = (query) => staff.req(`${path}?${query}`);
+  for (const q of ['_', '%', 'Hà, "An"', email]) {
+    const page = await list(new URLSearchParams({ q }));
+    assert.equal(page.status, 200);
+    assert.ok(page.html.includes(email));
+    assert.doesNotMatch(page.html, /attendee2@sems.local/);
+    const href = page.html.match(/href="(\?export=csv[^"]*)"/)?.[1];
+    assert.ok(href);
+    const csv = await staff.req(path + href.replaceAll('&amp;', '&'));
+    assert.equal(csv.status, 200);
+    assert.match(csv.headers.get('content-type'), /text\/csv; charset=utf-8/i);
+    assert.match(csv.headers.get('content-disposition'), /^attachment;/);
+    assert.match(csv.html, /"Hà, ""An"""/);
+    assert.ok(csv.html.includes(email));
+    assert.doesNotMatch(csv.html, /attendee2@sems.local/);
+  }
+  const filter = `ticket_type_id=${event.typeId}`;
+  const page = await list(filter + '&limit=1');
+  assert.match(page.html, /Có 2 vé khớp bộ lọc/);
+  assert.match(page.html, /limit=1&amp;page=2/);
+  const all = await list(filter + '&export=csv&limit=1&page=2');
+  assert.equal(all.html.trim().split('\r\n').length, 3, 'CSV gồm cả hai trang và dòng tiêu đề');
+  const checked = await list(filter + '&checked=yes&export=csv');
+  assert.match(checked.html, /attendee2@sems.local/);
+  assert.ok(!checked.html.includes(email));
+  const missing = await list(filter + '&checked=no&export=csv');
+  assert.ok(missing.html.includes(email));
+  assert.doesNotMatch(missing.html, /attendee2@sems.local/);
+  for (const invalid of [
+    'q=a&q=b',
+    'checked=yes&checked=no',
+    'checked=wrong',
+    'ticket_type_id=1abc',
+    `ticket_type_id=${otherTypeId}`,
+    'page=0',
+    'limit=51',
+    'export=csv',
+  ]) {
+    const error = await list('export=csv&' + invalid);
+    assert.equal(error.status, 400, invalid);
+    assert.equal(error.headers.has('content-disposition'), false);
+    assert.match(error.html, /Đặt lại bộ lọc/);
+    assert.doesNotMatch(error.html, /Xuất CSV|attendee2@sems.local/);
+    assert.ok(!error.html.includes(email));
+  }
+  console.info('  ✔ Bảng và CSV lọc đúng tên/email, loại vé và check-in, từ chối bộ lọc sai');
+}
 
 async function main() {
   const app = startApp();
@@ -74,11 +179,14 @@ async function main() {
     );
     assert.match(mail.html, /cid:qr-\d+@sems/);
     const noti = await waitFor(() =>
-      db.one("SELECT id FROM notifications WHERE user_id = 8 AND type = 'ticket_issued' AND title LIKE ?", [
+      db.one("SELECT body, link FROM notifications WHERE user_id = 8 AND type = 'ticket_issued' AND title LIKE ?", [
         `%${free.slug}%`,
       ]),
     );
     assert.ok(noti, 'phải có thông báo vé phát hành');
+    assert.equal(noti.link, '/me/tickets');
+    assert.match(noti.body, /Vé của tôi/);
+    assert.doesNotMatch(noti.body, /đã gửi/i);
     console.info(
       '  ✔ Đăng ký vé miễn phí: chặn vượt giới hạn, phát vé ngay, email 2 mã QR + .ics, thông báo trong web',
     );
@@ -122,13 +230,39 @@ async function main() {
     assert.equal(r.data.error.code, 'CONFLICT');
     console.info('  ✔ Huỷ vé: trả trạng thái cancelled, ẩn QR; sát giờ thì ẩn nút và API từ chối');
 
+    const staff = new Browser(app.base);
+    await staff.login('organizer@sems.local');
+    await testCheckin(staff, b, free.id, reg.ticket_ids, soon.id, soonId);
+    await testAttendees(staff, free, soon.typeId);
+
     const paid = await makeEvent({ price: 75000 });
+    r = await b.req(`/events/${paid.slug}/register`);
+    assert.equal(r.status, 200);
+    assert.match(r.html, /Thanh toán trực tuyến đang tạm dừng/);
+    assert.match(r.html, /Giữ chỗ 15 phút/);
     r = await b.api('POST', '/api/tickets/register', { ticket_type_id: paid.typeId, quantity: 2 });
-    assert.equal(r.data.data.status, 'pending');
-    assert.match(r.data.data.payment_url, /^\/checkout\/SE\d+$/);
+    const hold = r.data.data;
+    assert.equal(hold.status, 'pending');
+    assert.equal(hold.payment_url, undefined);
+    assert.deepEqual(hold.ticket_ids, []);
+    const order = await db.one(
+      `SELECT total_amount, expires_at, TIMESTAMPDIFF(SECOND, created_at, expires_at) AS seconds,
+              (SELECT COUNT(*) FROM tickets WHERE order_id = o.id) AS issued
+         FROM orders o WHERE order_code = ?`,
+      [hold.order_code],
+    );
+    assert.equal(order.total_amount, 150000);
+    assert.equal(order.expires_at, hold.expires_at);
+    assert.equal(order.seconds, 900);
+    assert.equal(order.issued, 0);
     r = await b.req('/me/tickets');
-    assert.match(r.html, /Đơn chờ thanh toán/);
-    console.info('  ✔ Vé có phí: đơn pending giữ chỗ, có payment_url, hiện ở "Đơn chờ thanh toán"');
+    assert.equal(r.status, 200);
+    assert.match(r.html, /Đơn đang giữ chỗ/);
+    assert.ok(r.html.includes(hold.order_code));
+    assert.ok(r.html.includes(`href="/events/${paid.slug}"`));
+    assert.doesNotMatch(r.html, /\/checkout\//);
+    assert.ok(!(await other.req('/me/tickets')).html.includes(hold.order_code));
+    console.info('  ✔ Vé có phí chỉ giữ chỗ 15 phút, không phát vé và không dẫn tới trang thanh toán chưa mở');
     console.info('Tất cả kiểm thử đều qua.');
   } finally {
     app.close();
@@ -153,6 +287,7 @@ main()
         await db.query('DELETE FROM orders WHERE event_id IN (?)', [ev]);
         await db.query('DELETE FROM events WHERE id IN (?)', [ev]);
       }
+      if (created.users.length) await db.query('DELETE FROM users WHERE id IN (?)', [created.users]);
     } finally {
       process.exit(process.exitCode || 0);
     }

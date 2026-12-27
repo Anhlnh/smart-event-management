@@ -1558,9 +1558,9 @@ INSERT INTO notifications (user_id, type, title, body, link, is_read) VALUES
   (11, 'review_result', 'Yêu cầu làm ban tổ chức bị từ chối', 'Thiếu minh chứng hoạt động, vui lòng bổ sung.', '/become-organizer', 0);
 
 INSERT INTO kb_documents (title, content, updated_by) VALUES
-  ('Cách đăng ký vé', 'Vào trang chi tiết sự kiện, chọn loại vé và số lượng (tối đa theo quy định của từng loại vé), bấm Đăng ký. Vé miễn phí được phát hành ngay và gửi qua email kèm mã QR.', 1),
+  ('Cách đăng ký vé', 'Vào trang chi tiết sự kiện, chọn loại vé và số lượng (tối đa theo quy định của từng loại vé), bấm Đăng ký. Vé miễn phí được phát hành ngay. Mở mục Vé của tôi để xem mã QR, kể cả khi chưa nhận được email.', 1),
   ('Chính sách huỷ vé', 'Có thể huỷ vé trước giờ bắt đầu sự kiện ít nhất 24 giờ tại mục Vé của tôi. Vé miễn phí được huỷ ngay; vé có phí được đánh dấu chờ hoàn tiền và ban tổ chức liên hệ trong 7 ngày.', 1),
-  ('Thanh toán vé có phí', 'Vé có phí thanh toán qua VNPay. Sau khi bấm Đăng ký, bạn có 15 phút để thanh toán; quá hạn đơn tự huỷ và chỗ được trả lại.', 1),
+  ('Thanh toán vé có phí', 'Thanh toán trực tuyến đang tạm dừng. Bạn chỉ có thể giữ chỗ 15 phút, chưa bị thu tiền và chưa được phát vé. Xem thời hạn trong mục Vé của tôi. Hết hạn, chỗ được trả lại.', 1),
   ('Check-in tại sự kiện', 'Mở mục Vé của tôi, bấm vào vé để hiện mã QR lớn và đưa cho ban tổ chức quét. Mỗi vé chỉ check-in được một lần.', 1),
   ('Xem lại video sự kiện', 'Video ghi hình nằm ở mục Thư viện video. Video công khai ai cũng xem được; video dành cho người tham dự chỉ mở với người có vé sự kiện đó.', 1),
   ('Gửi phản hồi sau sự kiện', 'Người đã check-in có thể chấm sao và viết nhận xét trong 7 ngày sau khi sự kiện kết thúc. Mỗi người gửi một lần cho mỗi sự kiện.', 1),

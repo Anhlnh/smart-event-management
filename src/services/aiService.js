@@ -54,8 +54,19 @@ async function health() {
   }
 }
 
-/** AI01/AI03: vector cho mảng chuỗi. kind = 'query' cho câu hỏi, 'passage' cho tài liệu. */
-async function embed(texts, { kind = 'passage', feature, userId } = {}) {
+// Dùng chung cho phản hồi /embed và vector đã lưu. FastAPI làm tròn từng phần tử đến 6 chữ số.
+function isUnitVector(vector, dimensions) {
+  if (!Array.isArray(vector) || !vector.length || vector.length !== dimensions) return false;
+  let sum = 0;
+  for (const value of vector) {
+    if (!Number.isFinite(value)) return false;
+    sum += value * value;
+  }
+  return Math.abs(Math.sqrt(sum) - 1) <= 0.001;
+}
+
+/** kind = 'query' cho câu hỏi, 'passage' cho tài liệu. expectedDimensions lấy từ lô trước nếu có. */
+async function embed(texts, { kind = 'passage', feature, userId, expectedDimensions } = {}) {
   const data = await call(
     '/embed',
     { texts, kind },
@@ -63,6 +74,16 @@ async function embed(texts, { kind = 'passage', feature, userId } = {}) {
       feature,
       userId,
       kind: 'embed',
+      validateResult(data) {
+        const vectors = data?.vectors;
+        if (!Array.isArray(vectors) || vectors.length !== texts.length) {
+          throw new Error(`/embed cần đúng ${texts.length} vector`);
+        }
+        const dimensions = expectedDimensions ?? vectors[0]?.length;
+        if (!vectors.every((v) => isUnitVector(v, dimensions))) {
+          throw new Error('/embed trả vector sai số chiều hoặc chưa chuẩn hóa L2');
+        }
+      },
       summary: { input: `${texts.length} đoạn (${kind})`, output: (d) => `${d.vectors.length} vector` },
     },
   );
@@ -74,7 +95,22 @@ async function rerank(query, passages, { feature = 'AI03', userId } = {}) {
   const data = await call(
     '/rerank',
     { query, passages },
-    { feature, userId, kind: 'rerank', summary: { input: `${query} | ${passages.length} đoạn`, output: () => 'ok' } },
+    {
+      feature,
+      userId,
+      kind: 'rerank',
+      validateResult(data) {
+        const scores = data?.scores;
+        if (
+          !Array.isArray(scores) ||
+          scores.length !== passages.length ||
+          !scores.every((score) => Number.isFinite(score) && score >= 0 && score <= 1)
+        ) {
+          throw new Error('/rerank cần đúng một điểm từ 0 đến 1 cho mỗi đoạn');
+        }
+      },
+      summary: { input: `${query} | ${passages.length} đoạn`, output: () => 'ok' },
+    },
   );
   return data.scores;
 }
@@ -91,6 +127,11 @@ async function indexSearch(documents) {
       feature: 'AI01',
       kind: 'embed',
       timeoutMs: 120000,
+      validateResult(data) {
+        if (data?.indexed !== documents.length) {
+          throw new Error(`/search/index chưa xác nhận đủ ${documents.length} tài liệu`);
+        }
+      },
       summary: { input: `${documents.length} tài liệu`, output: (d) => `${d.indexed} đã lập chỉ mục` },
     },
   );
@@ -108,6 +149,25 @@ async function search({ query, types, topK = 10, mode = 'hybrid_rerank' }, { use
       feature: 'AI01',
       userId,
       kind: 'search',
+      validateResult(data) {
+        if (data?.mode !== mode || !Array.isArray(data.results) || data.results.length > topK) {
+          throw new Error('/search trả sai chế độ hoặc danh sách kết quả không hợp lệ');
+        }
+        const seen = new Set();
+        for (const hit of data.results) {
+          const match = typeof hit?.id === 'string' && /^(event|video|speaker):([1-9]\d*)$/.exec(hit.id);
+          if (!match || !Number.isSafeInteger(Number(match[2])) || seen.has(hit.id)) {
+            throw new Error('/search trả mã tài liệu không hợp lệ hoặc bị lặp');
+          }
+          if (hit.type !== match[1] || (types && !types.includes(hit.type))) {
+            throw new Error('/search trả sai loại tài liệu');
+          }
+          if (!Number.isFinite(hit.score) || hit.score < 0) {
+            throw new Error('/search trả điểm xếp hạng không hợp lệ');
+          }
+          seen.add(hit.id);
+        }
+      },
       summary: { input: `${mode}: ${query}`, output: (d) => d.results.map((r) => r.id).join(',') },
     },
   );
@@ -178,9 +238,27 @@ async function sentiment(texts, { userId } = {}) {
       feature: 'AI05',
       userId,
       kind: 'classify',
+      validateResult(data) {
+        const model = typeof data?.model === 'string' ? data.model.trim() : '';
+        if (!model || model.toLowerCase() === 'rating') {
+          throw new Error('/sentiment thiếu tên mô hình hợp lệ');
+        }
+        // Kết quả ghép theo vị trí. Thiếu một phần tử có thể làm lệch nhãn của cả lô.
+        if (!Array.isArray(data.results) || data.results.length !== texts.length) {
+          throw new Error(`/sentiment cần đúng ${texts.length} kết quả`);
+        }
+        for (const result of data.results) {
+          if (!['positive', 'neutral', 'negative'].includes(result?.label)) {
+            throw new Error('/sentiment trả nhãn cảm xúc không hợp lệ');
+          }
+          if (!Number.isFinite(result.score) || result.score < 0 || result.score > 1) {
+            throw new Error('/sentiment cần điểm từ 0 đến 1 cho mỗi nhận xét');
+          }
+        }
+      },
       summary: { input: `${texts.length} nhận xét`, output: (d) => d.results.map((r) => r.label).join(',') },
     },
   );
 }
 
-module.exports = { isConfigured, health, embed, rerank, indexSearch, search, generatePoster, sentiment };
+module.exports = { isConfigured, health, isUnitVector, embed, rerank, indexSearch, search, generatePoster, sentiment };

@@ -116,20 +116,39 @@ async function buildDocuments() {
   ];
 }
 
+let aiDownUntil = 0;
+let indexFailed = false;
+let indexing = null;
+
 /** Nạp lại toàn bộ kho vào ai-service. Trả số tài liệu. Ném AI_UNAVAILABLE nếu ai-service tắt. */
 async function rebuildIndex() {
-  const documents = await buildDocuments();
-  const { indexed } = await aiService.indexSearch(documents);
-  return indexed;
+  if (indexing) return indexing;
+  indexing = buildDocuments()
+    .then(aiService.indexSearch)
+    .then(({ indexed }) => indexed);
+  try {
+    const count = await indexing;
+    indexFailed = false;
+    aiDownUntil = 0;
+    return count;
+  } catch (err) {
+    indexFailed = true;
+    aiDownUntil = Date.now() + AI_RETRY_MS;
+    throw err;
+  } finally {
+    indexing = null;
+  }
 }
 
-// Chỉ mục từ khoá trong bộ nhớ: { index, builtAt }. Vài trăm tài liệu, dựng mất vài chục mili giây.
+function rebuildInBackground() {
+  rebuildIndex().catch((err) => console.error('[AI01] nạp lại kho tìm kiếm thất bại:', err.message));
+}
+
+// Dùng chung một lần dựng BM25 cho các lượt tìm đồng thời.
 let lexical = null;
 
-async function lexicalIndex() {
-  if (lexical && Date.now() - lexical.builtAt < INDEX_TTL_MS) return lexical.index;
-  const documents = await buildDocuments();
-  const index = buildIndex(
+function buildLexicalIndex(documents) {
+  return buildIndex(
     documents.map((d) => ({
       id: d.id,
       fields: [
@@ -138,8 +157,19 @@ async function lexicalIndex() {
       ],
     })),
   );
+}
+
+async function lexicalIndex() {
+  if (lexical && Date.now() - lexical.builtAt < INDEX_TTL_MS) return lexical.index;
+  // Lưu trước khi chờ MySQL để lượt cũ hoàn thành muộn không ghi đè kho sau khi công bố.
+  const index = buildDocuments().then(buildLexicalIndex);
   lexical = { index, builtAt: Date.now() };
-  return index;
+  try {
+    return await index;
+  } catch (err) {
+    if (lexical?.index === index) lexical = null;
+    throw err;
+  }
 }
 
 let reindexTimer = null;
@@ -149,10 +179,16 @@ let reindexTimer = null;
  */
 function scheduleReindex(delayMs = 3000) {
   lexical = null;
+  if (!aiService.isConfigured()) return;
   clearTimeout(reindexTimer);
-  reindexTimer = setTimeout(() => {
-    rebuildIndex().catch((err) => console.error('[AI01] nạp lại kho tìm kiếm thất bại:', err.message));
+  const timer = setTimeout(async () => {
+    // Mỗi lần nạp thay toàn bộ kho. Chờ lượt trước xong rồi mới đọc các thay đổi mới hơn.
+    if (indexing) await indexing.catch(() => {}); // nơi bắt đầu lượt nạp đã xử lý lỗi
+    if (timer !== reindexTimer) return;
+    reindexTimer = null;
+    rebuildInBackground();
   }, delayMs);
+  reindexTimer = timer;
   if (reindexTimer.unref) reindexTimer.unref();
 }
 
@@ -165,7 +201,11 @@ function eventFilterSql(filters, includePast) {
   const params = [];
   if (filters.time === 'upcoming') where.push(upcoming);
   if (filters.time === 'past') where.push('e.end_at < NOW()');
-  if (filters.mode) {
+  // Agent yêu cầu đúng hình thức trước khi giới hạn kết quả. Ý lọc từ câu tìm vẫn chấp nhận sự kiện kết hợp.
+  if (filters.exactMode) {
+    where.push('e.mode = ?');
+    params.push(filters.exactMode);
+  } else if (filters.mode) {
     where.push(filters.mode === 'online' ? "e.mode IN ('online', 'hybrid')" : "e.mode IN ('offline', 'hybrid')");
   }
   if (filters.year) {
@@ -280,17 +320,22 @@ async function rankLexical(q, type) {
   return { hits, corrected, engine: 'fulltext' };
 }
 
-let aiDownUntil = 0;
 async function rank(q, type, userId, mode) {
-  if (aiService.isConfigured() && Date.now() >= aiDownUntil) {
-    try {
-      return await rankSemantic(q, type, userId, mode);
-    } catch (err) {
-      if (err.code !== 'AI_UNAVAILABLE') throw err;
-      aiDownUntil = Date.now() + AI_RETRY_MS;
-    }
+  if (!aiService.isConfigured() || reindexTimer || indexing || Date.now() < aiDownUntil) {
+    return rankLexical(q, type);
   }
-  return rankLexical(q, type);
+  // Sau lỗi nạp kho, /search vẫn có thể trả 200 với kho cũ hoặc rỗng. Thử nạp lại mà không bắt người dùng chờ.
+  if (indexFailed) {
+    rebuildInBackground();
+    return rankLexical(q, type);
+  }
+  try {
+    return await rankSemantic(q, type, userId, mode);
+  } catch (err) {
+    if (err.code !== 'AI_UNAVAILABLE') throw err;
+    aiDownUntil = Date.now() + AI_RETRY_MS;
+    return rankLexical(q, type);
+  }
 }
 
 async function hydrate(hits, filters, userId, includePast) {
@@ -325,12 +370,12 @@ async function browse(filters, includePast) {
  *   applied   ý lọc đọc được từ câu tìm và đang dùng ("Miễn phí", "Cuối tuần").
  *   dropped   ý lọc đã bỏ vì không có gì khớp, để người dùng vẫn thấy kết quả gần đúng.
  *   corrected câu đã sửa lỗi gõ, null nếu không sửa.
- * includePast = false: chỉ sự kiện còn tham gia được (AI02). mode chỉ dùng khi đánh giá (mặc định hybrid_rerank).
+ * AI02 dùng includePast = false và filters.exactMode để lọc hình thức. Tuỳ chọn mode là thuật toán xếp hạng.
  */
 async function search(q, filters = {}, { userId, mode = 'hybrid_rerank', includePast = true } = {}) {
   const { text, intent, labels } = parseIntent(q, filters);
   const applied = labels.map((l) => l.label);
-  if (!hasKeywords(text) && (labels.length || isGeneric(q))) {
+  if (!hasKeywords(text) && (labels.length || filters.exactMode || isGeneric(q))) {
     const found = await browse({ ...filters, ...intent }, includePast);
     return { ...found, engine: 'fulltext', applied, dropped: [], corrected: null };
   }
