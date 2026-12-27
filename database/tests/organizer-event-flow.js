@@ -1,10 +1,16 @@
 #!/usr/bin/env node
-// P5.02–03, P5.05, P5.08, P5.11–12 — npm run test:organizer trên MySQL thử đã nạp seed.
+// P5.02–03, P5.05, P5.08–09, P5.11–12 — npm run test:organizer trên MySQL thử đã nạp seed.
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const { setTimeout: wait } = require('node:timers/promises');
 const dayjs = require('dayjs');
 const db = require('../../src/config/db');
 const upload = require('../../src/services/upload');
+const aiService = require('../../src/services/aiService');
+const { MIME_PDF, MIME_DOCX } = require('../../src/ai/rag/indexer');
+const { hashVector } = require('./_fake_ai');
 const { Browser, startApp } = require('./_browser');
 
 // Đối chiếu cả hai bản nháp và các liên kết diễn giả sau từng yêu cầu bị từ chối.
@@ -177,6 +183,53 @@ async function testVideos(b, eventId, sessionId, other) {
   console.info('  ✔ Video chỉ nhận đúng sự kiện và phiên, thay quyền xem, kiểm tra mốc chương trước khi lưu');
 }
 
+async function testDocuments(b, eventId) {
+  const base = `/organizer/events/${eventId}/documents`;
+  const docs = path.join(__dirname, '..', '..', 'scripts', 'evaluation', 'datasets', 'docs');
+  const originalUpload = upload.uploadDocument;
+  const originalEmbed = aiService.embed;
+  // Đọc PDF và DOCX thật từ bộ mẫu. Hai dịch vụ bên ngoài được thay trong tiến trình kiểm thử.
+  upload.uploadDocument = async () => ({ url: 'https://example.invalid/test' });
+  aiService.embed = async (batch) => batch.map(hashVector);
+  try {
+    for (const [name, type] of [
+      ['the-le-hackathon.pdf', MIME_PDF],
+      ['lich-trinh-hackathon.docx', MIME_DOCX],
+    ]) {
+      const body = new FormData();
+      body.append('file', new Blob([readFileSync(path.join(docs, name))], { type }), name);
+      const r = await b.req('/api' + base, { method: 'POST', headers: { 'X-CSRF-Token': b.token }, body });
+      assert.equal(r.status, 201);
+      const { id, status } = r.data.data;
+      assert.equal(status, 'processing');
+      let doc;
+      for (let i = 0; i < 100; i++) {
+        const list = await b.api('GET', '/api' + base);
+        doc = list.data.data.find((d) => d.id === id);
+        assert.ok(doc);
+        if (doc.status !== 'processing') break;
+        await wait(100);
+      }
+      assert.equal(doc.status, 'ready', doc.error_message);
+      assert.equal(doc.mime_type, type);
+      assert.ok(doc.chunk_count > 0);
+      if (type === MIME_PDF) assert.equal(doc.page_count, 3);
+      const page = await b.req(base);
+      assert.equal(page.status, 200);
+      assert.ok(page.html.includes(`data-doc-id="${id}" data-status="ready"`));
+      assert.ok(page.html.includes(`${doc.chunk_count} đoạn đã lập chỉ mục`));
+      const deletePath = '/api/organizer/documents/' + id;
+      assert.equal((await b.api('DELETE', deletePath)).data.data.deleted, true);
+      assert.equal((await b.api('DELETE', deletePath)).status, 404);
+      assert.equal(await db.one('SELECT id FROM document_chunks WHERE document_id = ? LIMIT 1', [id]), null);
+    }
+    console.info('  ✔ PDF và DOCX mẫu qua HTTP, lập chỉ mục nền và xoá cả đoạn (giả lập Cloudinary và vector)');
+  } finally {
+    upload.uploadDocument = originalUpload;
+    aiService.embed = originalEmbed;
+  }
+}
+
 async function main() {
   const app = startApp();
   const b = new Browser(app.base);
@@ -289,6 +342,7 @@ async function main() {
     console.info('  ✔ Từ chối mã chéo sự kiện, đã xoá, trùng, dạng mảng hoặc bằng 0, giữ nguyên cả hai nháp');
     await testSpeakers(b, id, first.id, speakers[0]);
     await testVideos(b, id, first.id, foreign);
+    await testDocuments(b, id);
     const submit = () => b.api('POST', `${path}/${id}/submit`, {});
     const missing = await submit();
     assert.equal(missing.status, 400);

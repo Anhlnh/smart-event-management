@@ -8,7 +8,7 @@
 <main id="main" class="container pb-5">
   <div class="ss-shell">
     <%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %>
-    <div class="ss-shell-main" id="docsPage" data-event-id="<%= event.id %>">
+    <div class="ss-shell-main" id="docsPage" data-event-id="<%= event.id %>" data-statuses="<%= JSON.stringify(st) %>">
       <div class="ss-page-head">
         <span class="ss-eyebrow"><a class="text-reset" href="/organizer/events/<%= event.id %>/edit"><%= event.title %></a></span>
         <h1>Tài liệu cho trợ lý</h1>
@@ -24,9 +24,11 @@
         <p class="small text-secondary mt-2 mb-0">Tài liệu dạng ảnh scan không đọc được chữ sẽ báo lỗi.</p>
       </form>
 
-      <% if (documents.length === 0) { %>
+      <p class="small text-secondary" id="docRefresh" role="status" hidden>Chưa cập nhật được trạng thái tài liệu. Hệ thống sẽ thử lại.</p>
+      <div id="docsEmpty" <%= documents.length ? 'hidden' : '' %>>
         <%- include('../../partials/components/empty-state', { message: 'Chưa có tài liệu nào.', icon: 'bi-file-earmark-text' }) %>
-      <% } else { %>
+      </div>
+      <% if (documents.length) { %>
         <ul class="list-unstyled mb-0" id="docList">
           <% documents.forEach(function (d) { %>
             <li class="ss-panel ss-org-event" data-doc-id="<%= d.id %>" data-status="<%= d.status %>">
@@ -34,10 +36,12 @@
               <div class="ss-upcoming-text">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                   <h2 class="h6 fw-bold mb-0"><%= d.title %></h2>
-                  <span class="ss-badge <%= st[d.status].badge %>" data-doc-badge><% if (d.status === 'processing') { %><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><% } %><%= st[d.status].label %></span>
+                  <span class="ss-badge <%= st[d.status].badge %>" data-doc-badge role="status"><% if (d.status === 'processing') { %><span class="spinner-border spinner-border-sm" aria-hidden="true"></span><% } %><%= st[d.status].label %></span>
                 </div>
-                <p class="small text-secondary mb-0" data-doc-meta>
+                <p class="small text-secondary mb-0">
+                  <span data-doc-meta>
                   <% if (d.status === 'ready') { %><%= d.page_count ? d.page_count + ' trang · ' : '' %><%= d.chunk_count %> đoạn đã lập chỉ mục<% } else if (d.status === 'failed') { %><span class="text-danger"><%= d.error_message %></span><% } else { %>Đang tách chữ và lập chỉ mục…<% } %>
+                  </span>
                   · tải lúc <%= fmtDateTime(d.created_at) %>
                 </p>
               </div>
