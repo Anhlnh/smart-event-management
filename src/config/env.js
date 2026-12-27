@@ -65,13 +65,6 @@ const env = {
     password: process.env.SMTP_PASSWORD || '',
     from: process.env.MAIL_FROM || 'SEMS <no-reply@sems.local>',
   },
-
-  vnpay: {
-    tmnCode: process.env.VNPAY_TMN_CODE || '',
-    hashSecret: process.env.VNPAY_HASH_SECRET || '',
-    url: process.env.VNPAY_URL || 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
-    returnUrl: process.env.VNPAY_RETURN_URL || 'http://localhost:3000/payments/vnpay/return',
-  },
 };
 
 module.exports = env;

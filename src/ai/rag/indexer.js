@@ -87,7 +87,13 @@ async function embedAll(contents, userId) {
   const vectors = [];
   for (let i = 0; i < contents.length; i += EMBED_BATCH) {
     const batch = contents.slice(i, i + EMBED_BATCH);
-    vectors.push(...(await aiService.embed(batch, { kind: 'passage', feature: 'AI03', userId })));
+    const embedded = await aiService.embed(batch, {
+      kind: 'passage',
+      feature: 'AI03',
+      userId,
+      expectedDimensions: vectors[0]?.length,
+    });
+    vectors.push(...embedded);
   }
   return vectors;
 }
@@ -144,7 +150,8 @@ async function indexDocument(documentId, buffer, { userId } = {}) {
   } catch (err) {
     let message = 'Không xử lý được tài liệu, vui lòng thử lại';
     if (err instanceof IndexError) message = err.message;
-    else if (err.code === 'AI_UNAVAILABLE') message = 'Dịch vụ AI đang tắt, tài liệu sẽ cần lập chỉ mục lại';
+    else if (err.code === 'AI_UNAVAILABLE')
+      message = 'Dịch vụ AI đang tắt hoặc trả dữ liệu không hợp lệ. Vui lòng lập chỉ mục lại tài liệu sau.';
     else console.error(`[AI03] lập chỉ mục tài liệu ${documentId} lỗi:`, err.message);
     await markFailed(documentId, message);
     return { status: 'failed', chunks: 0, error: message };

@@ -46,17 +46,26 @@
   $(form).on('submit', async (e) => {
     e.preventDefault();
     const btn = form.querySelector('[type="submit"]');
+    if (btn.disabled) return;
     const file = document.getElementById('vFile').files[0];
     $(form).find('.is-invalid').removeClass('is-invalid');
     if (!file) return ui.toast('Chọn tệp video.', 'error');
+    if (!file.size) return ui.toast('Tệp video trống. Hãy chọn tệp khác.', 'error');
     if (file.size > MAX) return ui.toast('Video vượt quá 500 MB.', 'error');
     const data = Object.fromEntries(new FormData(form).entries());
+    if (data.visibility === 'paid') {
+      const price = Number(data.price);
+      if (!Number.isInteger(price) || price < 1000 || price > 10000000) {
+        return ui.toast('Nhập giá từ 1.000 đến 10.000.000 ₫ trước khi tải video.', 'error');
+      }
+    }
     if (!data.title.trim()) data.title = file.name.replace(/\.[^.]+$/, '').slice(0, 200);
     ui.setLoading(btn, true);
     try {
       const sig = await api.post('/api/organizer/uploads/video-signature', { event_id: Number(eventId) });
       setProgress(0);
       const up = await uploadToCloudinary(file, sig);
+      if (!up?.public_id || up.done === false) throw new Error('Cloudinary chưa xác nhận tải xong video.');
       await api.post(`/api/organizer/events/${eventId}/videos`, {
         title: data.title,
         session_id: data.session_id || undefined,
@@ -100,7 +109,8 @@
     const t = String(txt).trim();
     if (/^\d+$/.test(t)) return Number(t);
     const m = /^(?:(\d+):)?(\d+):(\d{1,2})$/.exec(t);
-    return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : NaN;
+    if (!m || Number(m[3]) >= 60 || (m[1] && Number(m[2]) >= 60)) return NaN;
+    return Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
   };
   const addChapter = (c) => {
     const node = tpl.content.firstElementChild.cloneNode(true);
@@ -133,12 +143,16 @@
     $('#chapterRows [data-chapter]').each(function () {
       const start = parseTime($(this).find('[data-c="start"]').val());
       const title = $(this).find('[data-c="title"]').val().trim();
-      if (Number.isNaN(start) || !title) bad = 'Mỗi chương cần mốc thời gian hợp lệ và tên.';
+      if (!Number.isSafeInteger(start) || !title) bad = 'Mỗi chương cần mốc thời gian hợp lệ và tên.';
+      else if (current.duration_seconds > 0 && start >= current.duration_seconds)
+        bad = 'Mốc chương phải trước khi video kết thúc.';
+      else if (chapters.some((c) => c.start_seconds === start)) bad = 'Mỗi chương cần một mốc thời gian khác nhau.';
       else chapters.push({ start_seconds: start, title });
     });
     if (bad) return $('#videoFormError').text(bad);
     const f = vform.elements;
     const btn = vform.querySelector('[type="submit"]');
+    if (btn.disabled) return;
     ui.setLoading(btn, true);
     try {
       await api.put(`/api/organizer/videos/${current.id}`, {

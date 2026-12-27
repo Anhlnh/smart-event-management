@@ -1,11 +1,14 @@
-// Kiểm tra tìm kiếm dự phòng (AI01 khi ai-service tắt). Cần MySQL đã nạp schema + seed. Chạy: npm run test:search
+// Kiểm tra tìm kiếm dự phòng AI01 và bộ lọc của agent AI02. Cần MySQL đã nạp schema + seed. Chạy: npm run test:search
 const assert = require('node:assert/strict');
+const { mock } = require('node:test');
 process.env.AI_SERVICE_URL = '';
 
 const dayjs = require('dayjs');
 const db = require('../../src/config/db');
 const { parseIntent } = require('../../src/modules/events/events.intent');
 const { search } = require('../../src/modules/events/events.search');
+const aiService = require('../../src/services/aiService');
+const { runTool } = require('../../src/ai/agent/handlers');
 const items = require('../../scripts/evaluation/datasets/search.json');
 
 const MIN_HIT_AT_5 = 0.9;
@@ -29,6 +32,47 @@ function testIntent() {
   assert.deepEqual(at('hội trại CS2').intent, {});
   assert.deepEqual(at('miễn phí', { price: 'paid' }).intent, {}, 'bộ lọc tự chọn thắng ý đoán được');
   console.info('  ✔ Đọc ý lọc từ câu tìm: giá, ngày, thứ, tháng, năm');
+}
+
+async function testAgentSearch() {
+  const ask = (query, mode, limit) => runTool('search_events', { query, mode, limit }, { user: null });
+  const ids = (rows) => rows.map((row) => row.id);
+  // Hình thức do agent chỉ định phải khớp chính xác. Trên web, sự kiện kết hợp vẫn có thể tham dự trực tuyến.
+  const web = await search('sự kiện online', { type: 'event', time: 'upcoming' });
+  assert.ok(web.events.some((e) => e.mode === 'hybrid'));
+  assert.ok(web.events.every((e) => ['online', 'hybrid'].includes(e.mode)));
+  const online = await ask('sự kiện online', 'online');
+  assert.ok(online.result.count && online.result.events.every((e) => e.mode === 'online'));
+  const hybrid = await ask('sự kiện hybrid', 'hybrid');
+  assert.deepEqual(ids(hybrid.cards), [3, 11]);
+  const keyword = await ask('AI tạo sinh hybrid', 'hybrid');
+  assert.equal(keyword.result.engine, 'fulltext');
+  assert.equal(keyword.cards[0].id, 3);
+
+  // Xếp 12 sự kiện khác hình thức lên trước hai sự kiện hybrid. Dùng MySQL thật để lọc trạng thái và hình thức.
+  const ranked = [1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 11, 3, 21, 24];
+  mock.method(aiService, 'isConfigured', () => true);
+  mock.method(aiService, 'search', async () =>
+    ranked.map((id, i) => ({ id: `event:${id}`, type: 'event', score: 1 - i / 100 })),
+  );
+  try {
+    const { result, cards } = await ask('robotics', 'hybrid');
+    assert.equal(result.engine, 'semantic');
+    assert.deepEqual(ids(result.events), [11, 3]);
+    assert.deepEqual(ids(cards), [11, 3]);
+    const relaxed = await ask('robotics năm 2019', 'hybrid', 1);
+    assert.deepEqual(ids(relaxed.cards), [11]);
+    const offline = await ask('robotics', 'offline', 10);
+    assert.equal(offline.result.count, 5);
+    assert.ok(offline.result.events.every((e) => e.mode === 'offline'));
+    aiService.search.mock.mockImplementation(async () => [{ id: 'event:8', type: 'event', score: 1 }]);
+    const missing = await ask('robotics năm 2019', 'hybrid');
+    assert.equal(missing.result.count, 0);
+    assert.deepEqual(missing.cards, []);
+  } finally {
+    mock.restoreAll();
+  }
+  console.info('  ✔ AI02 lọc hình thức trước khi giới hạn kết quả, kể cả khi nới điều kiện thời gian');
 }
 
 async function main() {
@@ -69,6 +113,7 @@ async function main() {
   assert.ok((await search('tình nguyện', { time: 'past' })).events.every((e) => e.is_past));
   assert.ok((await search('tình nguyện', {}, { includePast: false })).events.every((e) => !e.is_past));
   console.info('  ✔ Ý lọc, nới lọc khi không có kết quả, sắp/đã diễn ra');
+  await testAgentSearch();
 }
 
 main()

@@ -6,14 +6,25 @@
   const eventId = root.dataset.eventId;
   const step = root.dataset.step;
   const nextStep = root.dataset.nextStep;
-  const parse = (v) => {
-    try {
-      return JSON.parse(v || '[]');
-    } catch {
-      return [];
-    }
-  };
   const editUrl = (id, s) => `/organizer/events/${id}/edit?step=${s}`;
+  let saving = false;
+  let savedUrl = '';
+
+  // Khi bấm Quay lại, trình duyệt có thể khôi phục cả nút đang khoá và danh sách chưa có id mới.
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && savedUrl) window.location.replace(savedUrl);
+  });
+
+  // Các tab cùng trình duyệt chỉ cần báo cho nhau bước đã lưu, không gửi nội dung biểu mẫu.
+  const conflict = document.getElementById('eventFormConflict');
+  const changes = eventId && window.BroadcastChannel ? new window.BroadcastChannel(`sems-event-${eventId}`) : null;
+  if (changes && conflict) {
+    changes.onmessage = ({ data }) => {
+      if (data === step || (data === 'sessions' && step === 'speakers') || (data === 'info' && step === 'sessions')) {
+        conflict.hidden = false;
+      }
+    };
+  }
 
   // ---- Lỗi theo field ----
   function clearErrors(form) {
@@ -21,52 +32,72 @@
     $(form).find('[data-error-for], [data-row-error]').text('');
   }
   function showErrors(form, err) {
-    const details = err.details || [];
-    let shown = false;
+    const details = Array.isArray(err.details) ? err.details : [];
+    const messages = new Set([err.message]);
     details.forEach((d) => {
       // Lỗi dòng: sessions[1].title, tickets[0].quantity
       const m = /^(sessions|tickets|assignments)\[(\d+)\]\.?(\w*)/.exec(d.field || '');
       if (m) {
-        const $row = $(form).find('[data-row]').eq(Number(m[2]));
+        const assignment = m[1] === 'assignments';
+        const $row = $(form)
+          .find(assignment ? '[data-session-id]' : '[data-row]')
+          .eq(Number(m[2]));
         $row.find(`[data-f="${m[3]}"]`).addClass('is-invalid');
-        const $e = $row.find('[data-row-error]');
-        $e.text($e.text() ? `${$e.text()}; ${d.message}` : d.message);
-        shown = true;
+        let $e = $row.find('[data-row-error]');
+        if (assignment && $row.length && !$e.length) {
+          $e = $('<div class="small text-danger mt-1" data-row-error role="alert">').appendTo($row);
+        }
+        if ($e.length) $e.text($e.text() ? `${$e.text()} · ${d.message}` : d.message);
+        else messages.add(d.message);
         return;
       }
       const $f = $(form).find(`[name="${d.field}"]`);
-      if ($f.length) {
-        $f.addClass('is-invalid');
-        $(form).find(`[data-error-for="${d.field}"]`).text(d.message);
-        shown = true;
-      }
+      $f.addClass('is-invalid');
+      const $error = $(form).find(`[data-error-for="${d.field}"]`);
+      if ($error.length) $error.text(d.message);
+      else messages.add(d.message);
     });
-    const extra = details.filter((d) => !/^(sessions|tickets|assignments)\[/.test(d.field || '')).map((d) => d.message);
-    ui.toast(shown && !extra.length ? err.message : [err.message].concat(extra).join(': '), 'error');
+    ui.toast([...messages].join(' · '), 'error');
   }
 
   async function save(form, submitter, payload) {
+    if (saving) return;
+    if (conflict && !conflict.hidden) {
+      ui.toast('Bước này đã thay đổi ở tab khác. Hãy tải lại trước khi lưu.', 'error');
+      return;
+    }
+    saving = true;
     clearErrors(form);
-    const then = submitter && submitter.dataset.then;
+    const destination = submitter?.dataset.then === 'next' ? nextStep : '';
+    const $buttons = $(form).find('[type="submit"]');
+    $buttons.prop('disabled', true);
     ui.setLoading(submitter, true);
     try {
       if (!eventId) {
         const res = await api.post('/api/organizer/events', payload);
-        window.location.href = editUrl(res.event.id, 'sessions');
+        // Bỏ trang tạo mới khỏi lịch sử để nút Quay lại không mở lại form POST đã gửi.
+        window.location.replace(editUrl(res.event.id, destination || 'info'));
         return;
       }
       await api.put(`/api/organizer/events/${eventId}`, { step, ...payload });
-      if (then === 'next' && nextStep) {
-        window.location.href = editUrl(eventId, nextStep);
+      changes?.postMessage(step);
+      if (destination) {
+        savedUrl = editUrl(eventId, step);
+        window.location.href = editUrl(eventId, destination);
         return;
       }
       ui.toast('Đã lưu.', 'success');
-      if (step === 'sessions' || step === 'tickets') window.location.reload();
+      if (step === 'sessions' || step === 'tickets') {
+        window.location.reload();
+        return;
+      }
     } catch (err) {
       showErrors(form, err);
-    } finally {
-      ui.setLoading(submitter, false);
     }
+    // Chỉ mở lại khi ở nguyên trang, tránh tạo thêm bản nháp trong lúc chuyển trang.
+    ui.setLoading(submitter, false);
+    $buttons.prop('disabled', false);
+    saving = false;
   }
 
   // ---- Bước 1: thông tin chung ----
@@ -85,7 +116,7 @@
     $(infoForm).on('submit', (e) => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(infoForm).entries());
-      save(infoForm, e.originalEvent && e.originalEvent.submitter, data);
+      return save(infoForm, e.originalEvent?.submitter, data);
     });
     $('#coverInput').on('change', async function () {
       const file = this.files[0];
@@ -104,9 +135,24 @@
   }
 
   // ---- Bước 2 & 4: danh sách dòng dựng từ <template> ----
-  function rowList(formId, rowsId, tplId, addId, items, defaults, decorate) {
+  function rowList(formId, rowsId, tplId, addId, json, defaults, decorate) {
     const form = document.getElementById(formId);
     if (!form) return;
+    // PUT thay toàn bộ danh sách. Không biến lỗi đọc dữ liệu thành yêu cầu xoá các dòng đã lưu.
+    let items;
+    try {
+      items = JSON.parse(json);
+    } catch {
+      items = null;
+    }
+    if (!Array.isArray(items) || items.some((item) => !item?.id)) {
+      $(form).on('submit', (e) => e.preventDefault());
+      $(form).find('button').prop('disabled', true);
+      $('<div class="alert alert-danger" role="alert">')
+        .text('Không đọc được dữ liệu đã lưu. Hãy tải lại trang trước khi chỉnh sửa.')
+        .prependTo(form);
+      return;
+    }
     const rows = document.getElementById(rowsId);
     const tpl = document.getElementById(tplId);
     const empty = document.getElementById('sessionEmpty');
@@ -140,19 +186,19 @@
           });
           return o;
         });
-      save(form, e.originalEvent && e.originalEvent.submitter, {
+      return save(form, e.originalEvent?.submitter, {
         [formId === 'sessionsForm' ? 'sessions' : 'tickets']: list,
       });
     });
   }
 
-  rowList('sessionsForm', 'sessionRows', 'sessionTpl', 'addSession', parse(root.dataset.sessions), {});
+  rowList('sessionsForm', 'sessionRows', 'sessionTpl', 'addSession', root.dataset.sessions, {});
   rowList(
     'ticketsForm',
     'ticketRows',
     'ticketTpl',
     'addTicket',
-    parse(root.dataset.tickets),
+    root.dataset.tickets,
     { price: 0, quantity: 100, max_per_user: 5 },
     (node, item) => {
       if (item.sold > 0) {
@@ -178,7 +224,7 @@
             .toArray()
             .map((i) => Number(i.value)),
         }));
-      save(speakersForm, e.originalEvent && e.originalEvent.submitter, { assignments });
+      return save(speakersForm, e.originalEvent?.submitter, { assignments });
     });
   }
 })(jQuery);

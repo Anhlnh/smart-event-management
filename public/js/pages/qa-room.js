@@ -12,7 +12,13 @@
   const nameInput = document.getElementById('qaName');
   const content = document.getElementById('qaContent');
   const STATUS_LABEL = { pinned: 'Đang ghim', answered: 'Đã trả lời' };
-  let qaId = null;
+  const qaId = Number(root.dataset.qaId);
+  const submit = form.querySelector('[type=submit]');
+  const pendingVotes = new Set();
+  let version = 0;
+  let statusVersion = 0;
+  let ready = false;
+  let sending = false;
   let voted = new Set();
   let loaded = false;
 
@@ -20,9 +26,28 @@
     window.ssNotifySocket ||
     (typeof window.io === 'function' ? window.io({ transports: ['websocket', 'polling'] }) : null);
   if (!socket) {
+    $('[data-qa-conn]').text('Không thể kết nối');
     $('[data-qa-loading]').prop('hidden', true);
     $('[data-qa-error]').prop('hidden', false);
     return;
+  }
+
+  function canSend() {
+    return ready && !form.hidden && socket.connected;
+  }
+
+  function updateVote(btn) {
+    const id = Number(btn.dataset.vote);
+    const liked = voted.has(id);
+    btn.disabled = !canSend() || liked || pendingVotes.has(id);
+    btn.classList.toggle('btn-primary', liked);
+    btn.classList.toggle('btn-outline-primary', !liked);
+    btn.setAttribute('aria-pressed', String(liked));
+  }
+
+  function updateControls() {
+    submit.disabled = sending || !canSend();
+    root.querySelectorAll('[data-vote]').forEach(updateVote);
   }
 
   function el(tag, className, text) {
@@ -43,10 +68,10 @@
         'li',
         `ss-panel ss-qa-item mb-2${q.status === 'pinned' ? ' is-pinned' : ''}${q.status === 'answered' ? ' is-answered' : ''}`,
       );
-      const btn = el('button', `btn btn-sm ss-qa-vote ${voted.has(q.id) ? 'btn-primary' : 'btn-outline-primary'}`);
+      const btn = el('button', 'btn btn-sm ss-qa-vote');
       btn.type = 'button';
       btn.dataset.vote = q.id;
-      btn.disabled = voted.has(q.id);
+      updateVote(btn);
       btn.setAttribute('aria-label', `Thích câu hỏi, hiện có ${q.vote_count} lượt`);
       const icon = el('i', 'bi bi-hand-thumbs-up');
       icon.setAttribute('aria-hidden', 'true');
@@ -79,13 +104,26 @@
   }
 
   async function join() {
+    const current = ++version;
+    const previousStatus = statusVersion;
+    ready = false;
+    updateControls();
+    $('[data-qa-conn]').text('Đang kết nối…');
     try {
       const res = await emit('qa:join', { code });
-      qaId = res.qa_session_id;
+      if (version !== current) return;
+      if (res?.qa_session_id !== qaId || !['open', 'closed'].includes(res.status)) {
+        throw new Error('Không thể vào đúng phiên hỏi đáp. Hãy tải lại trang.');
+      }
       voted = new Set(res.voted || []);
-      setOpen(res.status === 'open');
+      ready = true;
+      // Trong lúc chờ xác nhận, phòng có thể đã nhận thông báo đóng của MC.
+      if (statusVersion === previousStatus) setOpen(res.status === 'open');
+      updateControls();
       $('[data-qa-conn]').text('Trực tiếp');
     } catch (err) {
+      if (version !== current) return;
+      $('[data-qa-conn]').text('Không thể vào phiên');
       $('[data-qa-loading]').prop('hidden', true);
       $('[data-qa-error]').prop('hidden', false).find('p').text(err.message);
     }
@@ -97,29 +135,50 @@
   }
 
   socket.on('connect', join);
-  if (socket.connected) join();
-  socket.on('disconnect', () => $('[data-qa-conn]').text('Mất kết nối, đang thử lại…'));
+  socket.on('disconnect', () => {
+    version++;
+    ready = false;
+    pendingVotes.clear();
+    updateControls();
+    $('[data-qa-conn]').text('Mất kết nối, đang thử lại…');
+  });
   socket.on('qa:questions', (p) => render(p.questions || []));
   socket.on('qa:status', (p) => {
+    if (!['open', 'closed'].includes(p?.status)) return;
+    statusVersion++;
     setOpen(p.status === 'open');
+    updateControls();
     if (p.status !== 'open') ui.toast('Phiên hỏi đáp đã đóng.', 'info');
   });
+  if (socket.connected) join();
 
-  if (nameInput) nameInput.value = window.localStorage.getItem(NAME_KEY) || '';
+  // Một số trình duyệt trên điện thoại chặn lưu trữ. Hỏi đáp vẫn hoạt động khi không nhớ được tên.
+  function guestName(value) {
+    if (!nameInput) return;
+    try {
+      if (value === undefined) nameInput.value = window.localStorage.getItem(NAME_KEY) || '';
+      else window.localStorage.setItem(NAME_KEY, value);
+    } catch {
+      // Giữ tên người dùng đã nhập trong biểu mẫu hiện tại.
+    }
+  }
+  guestName();
   $(content).on('input', () => $('[data-qa-count]').text(content.value.length));
 
   $(form).on('submit', async (e) => {
     e.preventDefault();
+    if (!canSend() || sending) return;
     $(form).find('.is-invalid').removeClass('is-invalid');
-    const payload = { qa_session_id: qaId, content: content.value.trim() };
+    const draft = content.value;
+    const payload = { qa_session_id: qaId, content: draft.trim() };
     if (nameInput) payload.display_name = nameInput.value.trim();
-    const btn = form.querySelector('[type=submit]');
-    ui.setLoading(btn, true);
+    sending = true;
+    ui.setLoading(submit, true);
     try {
       await emit('qa:ask', payload);
-      if (nameInput) window.localStorage.setItem(NAME_KEY, payload.display_name);
-      content.value = '';
-      $('[data-qa-count]').text('0');
+      guestName(payload.display_name);
+      if (content.value === draft) content.value = '';
+      $('[data-qa-count]').text(content.value.length);
       ui.toast('Đã gửi câu hỏi.', 'success');
     } catch (err) {
       (err.details || []).forEach((d) => {
@@ -128,23 +187,32 @@
       });
       ui.toast(err.message, 'error');
     } finally {
-      ui.setLoading(btn, false);
+      sending = false;
+      ui.setLoading(submit, false);
+      updateControls();
     }
   });
 
   $list.on('click', '[data-vote]', async function () {
     const id = Number(this.dataset.vote);
-    this.disabled = true;
+    if (!canSend() || voted.has(id) || pendingVotes.has(id)) return;
+    const current = version;
+    pendingVotes.add(id);
+    updateVote(this);
     try {
       await emit('qa:vote', { question_id: id });
-      voted.add(id);
+      if (version === current) voted.add(id);
     } catch (err) {
-      this.disabled = false;
-      ui.toast(err.message, 'error');
+      if (version === current) ui.toast(err.message, 'error');
+    } finally {
+      if (version === current) {
+        pendingVotes.delete(id);
+        updateControls();
+      }
     }
   });
 
   setTimeout(() => {
-    if (!loaded) $('[data-qa-conn]').text('Kết nối chậm…');
+    if (!loaded && socket.connected && !$('[data-qa-error]').is(':visible')) $('[data-qa-conn]').text('Kết nối chậm…');
   }, 5000);
 })(jQuery, window, document);

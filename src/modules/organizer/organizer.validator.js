@@ -7,9 +7,30 @@ const videoSignatureRules = [body('event_id').isInt({ min: 1 }).withMessage('S�
 
 const idParam = [param('id').isInt({ min: 1 }).withMessage('Mã không hợp lệ').toInt()];
 
+const pageRules = [
+  query('page', 'Trang không hợp lệ').optional().isString().bail().isInt({ min: 1, max: 2147483647 }),
+  query('limit', 'Mỗi trang có từ 1 đến 50 dòng').optional().isString().bail().isInt({ min: 1, max: 50 }),
+];
 const listEventsRules = [
-  query('status').optional({ values: 'falsy' }).isIn(EVENT_STATUSES).withMessage('Trạng thái không hợp lệ'),
-  query('q').optional({ values: 'falsy' }).trim().isLength({ max: 100 }).withMessage('Từ khoá tối đa 100 ký tự'),
+  ...pageRules,
+  query('status', 'Trạng thái không hợp lệ').optional({ values: 'falsy' }).isString().bail().isIn(EVENT_STATUSES),
+  query('q', 'Từ khoá tối đa 100 ký tự').optional().isString().bail().trim().isLength({ max: 100 }),
+];
+const statsRules = [
+  query('event_id', 'Sự kiện không hợp lệ')
+    .optional({ values: 'falsy' })
+    .isString()
+    .bail()
+    .isInt({ min: 1, max: Number.MAX_SAFE_INTEGER }),
+];
+const orderRules = [
+  ...statsRules,
+  ...pageRules,
+  query('status', 'Trạng thái đơn không hợp lệ')
+    .optional({ values: 'falsy' })
+    .isString()
+    .bail()
+    .isIn(['pending', 'paid', 'expired', 'cancelled', 'refund_pending']),
 ];
 
 // f(field) trả về chuỗi kiểm tra gốc; với PUT thì f đã gắn .if(step = …) ở ĐẦU chuỗi để bước khác bỏ qua.
@@ -44,10 +65,22 @@ const infoChains = (f) => [
 
 const createEventRules = infoChains(plain);
 
+// Dòng mới chưa có id (ô ẩn rỗng). ID đã gửi phải là một số nguyên đơn, không nhận mảng hay 0.
+const rowId = (chain) =>
+  chain
+    .custom(
+      (v) =>
+        (typeof v === 'number' || typeof v === 'string') && /^[1-9]\d*$/.test(v) && Number.isSafeInteger(Number(v)),
+    )
+    .withMessage('Mã không hợp lệ. Hãy tải lại trang.')
+    .bail()
+    .toInt();
+const optionalRowId = (chain) => rowId(chain.optional({ values: 'null' }).if((v) => v !== ''));
+
 const S = forStep('sessions');
 const sessionsChains = [
   S('sessions').isArray({ max: 50 }).withMessage('Tối đa 50 phiên'),
-  S('sessions.*.id').optional({ values: 'falsy' }).isInt({ min: 1 }).toInt(),
+  optionalRowId(S('sessions.*.id')),
   S('sessions.*.title').trim().isLength({ min: 1, max: 200 }).withMessage('Tên phiên 1–200 ký tự'),
   S('sessions.*.description').optional({ values: 'falsy' }).trim().isLength({ max: 2000 }),
   S('sessions.*.room').optional({ values: 'falsy' }).trim().isLength({ max: 100 }),
@@ -56,15 +89,15 @@ const sessionsChains = [
 ];
 const SP = forStep('speakers');
 const speakersChains = [
-  SP('assignments').isArray({ max: 50 }),
-  SP('assignments.*.session_id').isInt({ min: 1 }).toInt(),
-  SP('assignments.*.speaker_ids').isArray({ max: 20 }),
-  SP('assignments.*.speaker_ids.*').isInt({ min: 1 }).toInt(),
+  SP('assignments').isArray({ max: 50 }).withMessage('Chọn tối đa 50 phiên'),
+  rowId(SP('assignments.*.session_id')),
+  SP('assignments.*.speaker_ids').isArray({ max: 20 }).withMessage('Chọn tối đa 20 diễn giả mỗi phiên'),
+  rowId(SP('assignments.*.speaker_ids.*')),
 ];
 const T = forStep('tickets');
 const ticketsChains = [
   T('tickets').isArray({ min: 1, max: 20 }).withMessage('Cần 1–20 loại vé'),
-  T('tickets.*.id').optional({ values: 'falsy' }).isInt({ min: 1 }).toInt(),
+  optionalRowId(T('tickets.*.id')),
   T('tickets.*.name').trim().isLength({ min: 1, max: 100 }).withMessage('Tên loại vé 1–100 ký tự'),
   T('tickets.*.price').isInt({ min: 0, max: 100000000 }).withMessage('Giá là số nguyên ≥ 0').toInt(),
   T('tickets.*.quantity').isInt({ min: 1, max: 100000 }).withMessage('Số lượng 1–100.000').toInt(),
@@ -75,7 +108,7 @@ const ticketsChains = [
 
 const updateEventRules = [
   ...idParam,
-  body('step').isIn(['info', 'sessions', 'speakers', 'tickets']).withMessage('Bước không hợp lệ'),
+  body('step', 'Bước không hợp lệ').isString().bail().isIn(['info', 'sessions', 'speakers', 'tickets']),
   ...infoChains(forStep('info')),
   ...sessionsChains,
   ...speakersChains,
@@ -88,65 +121,120 @@ const speakerRules = [
   body('bio').optional({ values: 'falsy' }).trim().isLength({ max: 5000 }).withMessage('Giới thiệu tối đa 5000 ký tự'),
 ];
 
+const attendeeRules = [
+  ...idParam,
+  query('q', 'Nhập một tên hoặc email, tối đa 191 ký tự').optional().isString().bail().trim().isLength({ max: 191 }),
+  query('ticket_type_id', 'Loại vé không hợp lệ')
+    .optional({ values: 'falsy' })
+    .isString()
+    .bail()
+    .isInt({ min: 1, max: Number.MAX_SAFE_INTEGER }),
+  query('checked', 'Trạng thái check-in không hợp lệ')
+    .optional({ values: 'falsy' })
+    .isString()
+    .bail()
+    .isIn(['yes', 'no']),
+  query('export', 'Chỉ hỗ trợ xuất CSV').optional().isString().bail().equals('csv'),
+  query('page', 'Trang không hợp lệ').optional().isString().bail().isInt({ min: 1, max: 2147483647 }),
+  query('limit', 'Mỗi trang có từ 1 đến 50 vé').optional().isString().bail().isInt({ min: 1, max: 50 }),
+];
+
 const checkinRules = [
-  body('event_id').isInt({ min: 1 }).withMessage('Sự kiện không hợp lệ').toInt(),
+  body('event_id', 'Sự kiện không hợp lệ')
+    .custom((value) => typeof value === 'number' || typeof value === 'string')
+    .bail()
+    .isInt({ min: 1, max: Number.MAX_SAFE_INTEGER })
+    .toInt(),
   body('qr_token')
+    .isString()
+    .withMessage('Mã vé phải là chuỗi ký tự')
+    .bail()
     .trim()
     .matches(/^[0-9a-fA-F]{8,64}$/)
-    .withMessage('Mã vé không hợp lệ'),
-  body('method').optional().isIn(['qr', 'manual']).withMessage('Cách check-in không hợp lệ'),
+    .withMessage('Mã vé không hợp lệ')
+    .bail()
+    .custom((token, { req }) => req.body.method !== 'qr' || token.length === 64)
+    .withMessage('Mã QR không đầy đủ. Hãy quét lại hoặc nhập mã tay.'),
+  body('method')
+    .optional()
+    .custom((value) => ['qr', 'manual'].includes(value))
+    .withMessage('Cách check-in không hợp lệ'),
 ];
 
 const VISIBILITY = ['public', 'attendees', 'paid'];
+const videoInteger = (field, message) =>
+  body(field, message)
+    .custom((v) => typeof v === 'number' || typeof v === 'string')
+    .bail();
+const videoDetails = [
+  videoInteger('session_id', 'Phiên không hợp lệ')
+    .optional({ values: 'null' })
+    .isInt({ min: 0, max: Number.MAX_SAFE_INTEGER })
+    .toInt(),
+  body('description', 'Mô tả tối đa 5.000 ký tự')
+    .optional({ values: 'null' })
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ max: 5000 }),
+];
 const createVideoRules = [
   ...idParam,
-  body('session_id').optional({ values: 'falsy' }).isInt({ min: 1 }).withMessage('Phiên không hợp lệ').toInt(),
-  body('title').trim().isLength({ min: 1, max: 200 }).withMessage('Tiêu đề 1–200 ký tự'),
-  body('description').optional({ values: 'falsy' }).trim().isLength({ max: 5000 }),
-  body('cloudinary_public_id')
+  ...videoDetails,
+  body('title', 'Tiêu đề 1–200 ký tự').isString().bail().trim().isLength({ min: 1, max: 200 }),
+  body('cloudinary_public_id', 'Mã video không hợp lệ')
     .isString()
+    .bail()
     .trim()
     .isLength({ min: 3, max: 300 })
-    .matches(/^[\w\-/.]+$/)
-    .withMessage('Mã video không hợp lệ'),
-  body('duration_seconds').isInt({ min: 0, max: 86400 }).withMessage('Thời lượng không hợp lệ').toInt(),
-  body('visibility').isIn(VISIBILITY).withMessage('Quyền xem không hợp lệ'),
-  body('price')
+    .matches(/^[\w\-/.]+$/),
+  videoInteger('duration_seconds', 'Thời lượng không hợp lệ').isInt({ min: 0, max: 86400 }).toInt(),
+  body('visibility', 'Quyền xem không hợp lệ').isString().bail().isIn(VISIBILITY),
+  body('price', 'Giá video trả phí từ 1.000 ₫')
     .if(body('visibility').equals('paid'))
+    .custom((v) => typeof v === 'number' || typeof v === 'string')
+    .bail()
     .isInt({ min: 1000, max: 10000000 })
-    .withMessage('Giá video trả phí từ 1.000 ₫')
     .toInt(),
 ];
 const updateVideoRules = [
   ...idParam,
-  body('title').optional().trim().isLength({ min: 1, max: 200 }).withMessage('Tiêu đề 1–200 ký tự'),
-  body('description').optional({ values: 'null' }).trim().isLength({ max: 5000 }),
-  body('session_id').optional({ values: 'null' }).isInt({ min: 0 }).withMessage('Phiên không hợp lệ').toInt(),
-  body('visibility').optional().isIn(VISIBILITY).withMessage('Quyền xem không hợp lệ'),
-  body('price').optional().isInt({ min: 0, max: 10000000 }).withMessage('Giá không hợp lệ').toInt(),
-  body('is_hidden').optional().isBoolean().withMessage('Ẩn/hiện không hợp lệ').toBoolean(),
+  ...videoDetails,
+  body('title', 'Tiêu đề 1–200 ký tự').optional().isString().bail().trim().isLength({ min: 1, max: 200 }),
+  body('visibility', 'Quyền xem không hợp lệ').optional().isString().bail().isIn(VISIBILITY),
+  videoInteger('price', 'Giá không hợp lệ').optional().isInt({ min: 0, max: 10000000 }).toInt(),
+  body('is_hidden', 'Ẩn/hiện không hợp lệ')
+    .optional()
+    .custom((v) => !Array.isArray(v))
+    .bail()
+    .isBoolean()
+    .toBoolean(),
   body('chapters').optional().isArray({ max: 100 }).withMessage('Tối đa 100 chương'),
-  body('chapters.*.start_seconds').isInt({ min: 0, max: 86400 }).withMessage('Mốc giây không hợp lệ').toInt(),
-  body('chapters.*.title').trim().isLength({ min: 1, max: 200 }).withMessage('Tên chương 1–200 ký tự'),
+  videoInteger('chapters.*.start_seconds', 'Mốc giây không hợp lệ').isInt({ min: 0, max: 86400 }).toInt(),
+  body('chapters.*.title', 'Tên chương 1–200 ký tự').isString().bail().trim().isLength({ min: 1, max: 200 }),
 ];
 
 const feedbackRules = [
   ...idParam,
-  query('sentiment')
+  query('sentiment', 'Nhãn cảm xúc không hợp lệ')
     .optional({ values: 'falsy' })
-    .isIn(['positive', 'neutral', 'negative'])
-    .withMessage('Nhãn không hợp lệ'),
+    .isString()
+    .bail()
+    .isIn(['positive', 'neutral', 'negative']),
+  query('page', 'Trang không hợp lệ').optional().isString().bail().isInt({ min: 1, max: 2147483647 }),
+  query('limit', 'Mỗi trang có từ 1 đến 50 phản hồi').optional().isString().bail().isInt({ min: 1, max: 50 }),
 ];
 
 const announcementRules = [
   ...idParam,
-  body('subject').trim().isLength({ min: 3, max: 150 }).withMessage('Tiêu đề 3–150 ký tự'),
-  body('body').trim().isLength({ min: 1, max: 5000 }).withMessage('Nội dung 1–5000 ký tự'),
-  body('audience').isIn(['all', 'not_checked_in', 'ticket_type']).withMessage('Nhóm nhận không hợp lệ'),
-  body('ticket_type_id')
+  body('subject', 'Tiêu đề 3–150 ký tự').isString().bail().trim().isLength({ min: 3, max: 150 }),
+  body('body', 'Nội dung 1–5000 ký tự').isString().bail().trim().isLength({ min: 1, max: 5000 }),
+  body('audience', 'Nhóm nhận không hợp lệ').isString().bail().isIn(['all', 'not_checked_in', 'ticket_type']),
+  body('ticket_type_id', 'Chọn loại vé')
     .if(body('audience').equals('ticket_type'))
-    .isInt({ min: 1 })
-    .withMessage('Chọn loại vé')
+    .custom((value) => typeof value === 'number' || typeof value === 'string')
+    .bail()
+    .isInt({ min: 1, max: Number.MAX_SAFE_INTEGER })
     .toInt(),
 ];
 
@@ -249,10 +337,13 @@ module.exports = {
   feedbackRules,
   createVideoRules,
   updateVideoRules,
+  attendeeRules,
   checkinRules,
   speakerRules,
   videoSignatureRules,
   idParam,
+  statsRules,
+  orderRules,
   listEventsRules,
   createEventRules,
   updateEventRules,

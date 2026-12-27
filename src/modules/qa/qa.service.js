@@ -38,11 +38,22 @@ function listQuestions(qaSessionId, { includeHidden = false } = {}) {
   );
 }
 
-/** Phát danh sách mới cho cả phòng (không gồm câu đã ẩn; màn hình MC nghe sự kiện này rồi tải lại qua API). */
+// Một lượt đọc mới hơn đã bắt đầu thì không phát kết quả cũ, kể cả khi MySQL trả về ngược thứ tự.
+const broadcasts = new Map();
+
+/** Phát danh sách công khai sau khi đã ghi xong. MC tải lại cả câu ẩn qua API riêng. */
 async function broadcast(qaSessionId) {
   const s = io();
   if (!s) return;
-  s.to(room(qaSessionId)).emit('qa:questions', { questions: await listQuestions(qaSessionId) });
+  const key = room(qaSessionId);
+  const pending = listQuestions(qaSessionId);
+  broadcasts.set(key, pending);
+  try {
+    const questions = await pending;
+    if (broadcasts.get(key) === pending) s.to(key).emit('qa:questions', { questions });
+  } finally {
+    if (broadcasts.get(key) === pending) broadcasts.delete(key);
+  }
 }
 
 /** P5.10: báo mở/đóng phiên cho khán giả. */
@@ -66,11 +77,12 @@ function checkAskRate(voterKey) {
   askLog.set(voterKey, list);
 }
 
-const validId = (id) => Number.isInteger(id) && id > 0;
+const validId = (id) => Number.isSafeInteger(id) && id > 0;
 
-async function getOpenSession(qaSessionId) {
+async function getOpenSession(qaSessionId, conn) {
   if (!validId(qaSessionId)) throw AppError.notFound('Không tìm thấy phiên hỏi đáp');
-  const s = await db.one('SELECT id, status FROM qa_sessions WHERE id = ?', [qaSessionId]);
+  // Giữ trạng thái phiên đến hết giao dịch. MC đóng phiên phải đợi các lượt ghi đã bắt đầu.
+  const s = await db.one('SELECT id, status FROM qa_sessions WHERE id = ? FOR SHARE', [qaSessionId], conn);
   if (!s) throw AppError.notFound('Không tìm thấy phiên hỏi đáp');
   if (s.status !== 'open') throw new AppError('CONFLICT', 'Phiên hỏi đáp đã đóng', 409);
   return s;
@@ -81,36 +93,41 @@ async function getOpenSession(qaSessionId) {
  * Người đã đăng nhập dùng họ tên trong tài khoản; khách bắt buộc nhập tên hiển thị.
  */
 async function ask(actor, { qa_session_id: qaSessionId, content, display_name: displayName }) {
-  const text = String(content || '').trim();
+  const text = typeof content === 'string' ? content.trim() : '';
   const details = [];
   if (!text) details.push({ field: 'content', message: 'Nhập câu hỏi' });
   else if (text.length > 300) details.push({ field: 'content', message: 'Câu hỏi tối đa 300 ký tự' });
-  const name = actor.user ? actor.user.full_name : String(displayName || '').trim();
+  const name = actor.user ? actor.user.full_name : typeof displayName === 'string' ? displayName.trim() : '';
   if (!name) details.push({ field: 'display_name', message: 'Nhập tên hiển thị' });
   else if (name.length > 60) details.push({ field: 'display_name', message: 'Tên tối đa 60 ký tự' });
   if (details.length) throw new AppError('VALIDATION_ERROR', details[0].message, 400, details);
 
-  await getOpenSession(qaSessionId);
-  checkAskRate(actor.voterKey);
-  const { insertId } = await db.query(
-    'INSERT INTO qa_questions (qa_session_id, user_id, display_name, content) VALUES (?, ?, ?, ?)',
-    [qaSessionId, actor.user ? actor.user.id : null, name.slice(0, 60), text],
-  );
+  const { insertId } = await db.tx(async (conn) => {
+    await getOpenSession(qaSessionId, conn);
+    checkAskRate(actor.voterKey);
+    return db.query(
+      'INSERT INTO qa_questions (qa_session_id, user_id, display_name, content) VALUES (?, ?, ?, ?)',
+      [qaSessionId, actor.user ? actor.user.id : null, name, text],
+      conn,
+    );
+  });
   await broadcast(qaSessionId);
   return { id: insertId };
 }
 
 /** Thích câu hỏi: mỗi người (tài khoản hoặc session khách) một lần. */
-async function vote(actor, questionId) {
+async function vote(actor, qaSessionId, questionId) {
   if (!validId(questionId)) throw AppError.notFound('Không tìm thấy câu hỏi');
-  const q = await db.one(
-    `SELECT qq.id, qq.qa_session_id, qq.status, qs.status AS session_status
-       FROM qa_questions qq JOIN qa_sessions qs ON qs.id = qq.qa_session_id WHERE qq.id = ?`,
-    [questionId],
-  );
-  if (!q || q.status === 'hidden') throw AppError.notFound('Không tìm thấy câu hỏi');
-  if (q.session_status !== 'open') throw new AppError('CONFLICT', 'Phiên hỏi đáp đã đóng', 409);
   const voted = await db.tx(async (conn) => {
+    await getOpenSession(qaSessionId, conn);
+    // Khóa câu hỏi trước khi ghi lượt thích. Nếu chèn vào qa_votes trước, khóa ngoại
+    // có thể khiến hai lượt thích cùng chờ nhau khi tăng vote_count.
+    const q = await db.one(
+      'SELECT status FROM qa_questions WHERE id = ? AND qa_session_id = ? FOR UPDATE',
+      [questionId, qaSessionId],
+      conn,
+    );
+    if (!q || q.status === 'hidden') throw AppError.notFound('Không tìm thấy câu hỏi');
     const [r] = await conn.query('INSERT IGNORE INTO qa_votes (question_id, voter_key) VALUES (?, ?)', [
       questionId,
       actor.voterKey,
@@ -119,7 +136,7 @@ async function vote(actor, questionId) {
       await conn.query('UPDATE qa_questions SET vote_count = vote_count + 1 WHERE id = ?', [questionId]);
     return Boolean(r.affectedRows);
   });
-  if (voted) await broadcast(q.qa_session_id);
+  if (voted) await broadcast(qaSessionId);
   return { voted };
 }
 

@@ -33,7 +33,7 @@ const STATUS_KEYS = ['draft', 'pending', 'published', 'rejected', 'ended', 'canc
 
 /** P5.01 (F21, O01): số sự kiện theo trạng thái, vé phát hành 7 ngày qua, sự kiện sắp tới kèm lối tắt. */
 async function getDashboard(organizerId) {
-  const [statusRows, ticketRows, upcoming] = await Promise.all([
+  const [statusRows, ticketRows, upcoming, calendar] = await Promise.all([
     db.query('SELECT status, COUNT(*) AS n FROM events WHERE organizer_id = ? GROUP BY status', [organizerId]),
     db.query(
       `SELECT DATE_FORMAT(t.issued_at, '%Y-%m-%d') AS day, COUNT(*) AS n
@@ -54,6 +54,7 @@ async function getDashboard(organizerId) {
         LIMIT 5`,
       [organizerId],
     ),
+    db.one('SELECT CURDATE() AS today'),
   ]);
 
   const counts = Object.fromEntries(STATUS_KEYS.map((k) => [k, 0]));
@@ -64,8 +65,10 @@ async function getDashboard(organizerId) {
 
   const byDay = Object.fromEntries(ticketRows.map((r) => [r.day, Number(r.n)]));
   const ticketsWeek = [];
+  // Dùng cùng ngày Việt Nam với truy vấn vé, kể cả khi Node chạy ở múi giờ khác.
+  const today = dayjs(calendar.today);
   for (let i = 6; i >= 0; i -= 1) {
-    const d = dayjs().subtract(i, 'day');
+    const d = today.subtract(i, 'day');
     ticketsWeek.push({ date: d.format('DD/MM'), count: byDay[d.format('YYYY-MM-DD')] || 0 });
   }
   const weekMax = Math.max(1, ...ticketsWeek.map((d) => d.count));
@@ -89,21 +92,21 @@ async function getDashboard(organizerId) {
 /** P5.02 (O02): sự kiện của BTC, lọc trạng thái + tìm theo tên, mới nhất trước. */
 async function listMyEvents(organizerId, { status, q }, paging) {
   // SQL cố định: bộ lọc rỗng thì điều kiện tự bỏ qua (không ghép chuỗi vào SQL)
-  const params = [organizerId, status || '', status || '', q || '', `%${q || ''}%`];
+  const params = [organizerId, status || '', status || '', q || '', q || ''];
   const [rows, totalRow] = await Promise.all([
     db.query(
       `SELECT e.id, e.title, e.slug, e.status, e.reject_reason, e.start_at, e.end_at, e.cover_url, e.updated_at,
               (SELECT COUNT(*) FROM ticket_types tt WHERE tt.event_id = e.id) AS ticket_type_count,
               (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status = 'valid') AS tickets_valid
          FROM events e
-        WHERE e.organizer_id = ? AND (? = '' OR e.status = ?) AND (? = '' OR e.title LIKE ?)
+        WHERE e.organizer_id = ? AND (? = '' OR e.status = ?) AND (? = '' OR LOCATE(?, e.title) > 0)
         ORDER BY e.updated_at DESC, e.id DESC
         LIMIT ? OFFSET ?`,
       [...params, paging.limit, paging.offset],
     ),
     db.one(
       `SELECT COUNT(*) AS n FROM events e
-        WHERE e.organizer_id = ? AND (? = '' OR e.status = ?) AND (? = '' OR e.title LIKE ?)`,
+        WHERE e.organizer_id = ? AND (? = '' OR e.status = ?) AND (? = '' OR LOCATE(?, e.title) > 0)`,
       params,
     ),
   ]);
@@ -119,7 +122,7 @@ async function listMyEvents(organizerId, { status, q }, paging) {
 /** P5.02: gửi duyệt draft/rejected → pending. Kiểm tra đủ thông tin tối thiểu trước khi gửi. */
 async function submitEvent(organizerId, eventId) {
   const ev = await db.one(
-    `SELECT e.id, e.status, e.start_at, e.end_at, e.description,
+    `SELECT e.id, e.status, e.start_at, e.end_at, e.description, e.start_at <= NOW() AS started,
             (SELECT COUNT(*) FROM ticket_types tt WHERE tt.event_id = e.id) AS ticket_type_count
        FROM events e WHERE e.id = ? AND e.organizer_id = ?`,
     [eventId, organizerId],
@@ -130,7 +133,7 @@ async function submitEvent(organizerId, eventId) {
   }
   const details = [];
   if (!ev.description || !ev.description.trim()) details.push({ field: 'description', message: 'Chưa có mô tả' });
-  if (dayjs(ev.start_at).isBefore(dayjs())) details.push({ field: 'start_at', message: 'Thời gian bắt đầu đã qua' });
+  if (ev.started) details.push({ field: 'start_at', message: 'Thời gian bắt đầu đã qua' });
   if (!dayjs(ev.end_at).isAfter(dayjs(ev.start_at))) {
     details.push({ field: 'end_at', message: 'Thời gian kết thúc phải sau thời gian bắt đầu' });
   }
@@ -273,6 +276,25 @@ async function saveInfo(organizerId, ev, data) {
   scheduleReindex();
 }
 
+/** Kiểm tra trước khi ghi để mã đã xoá hoặc thuộc sự kiện khác không bị coi là dòng mới. */
+function checkRowIds(rows, existing, group, key = 'id') {
+  const ids = new Set();
+  const details = [];
+  rows.forEach((row, i) => {
+    const id = row[key];
+    if (key === 'id' && (id === undefined || id === null || id === '')) return;
+    const field = `${group}[${i}].${key}`;
+    if (!existing.has(id)) {
+      details.push({ field, message: 'Mục này không còn trong sự kiện. Hãy tải lại trang.' });
+    } else if (ids.has(id)) {
+      details.push({ field, message: 'Mã bị lặp trong danh sách. Hãy kiểm tra lại.' });
+    }
+    ids.add(id);
+  });
+  if (details.length) throw fieldErr(details);
+  return ids;
+}
+
 /** Bước 2: thay toàn bộ lịch trình (phiên có id thì sửa, không id thì thêm, thiếu thì xoá). */
 async function saveSessions(ev, sessions) {
   const evStart = dayjs(ev.start_at);
@@ -289,13 +311,12 @@ async function saveSessions(ev, sessions) {
   if (details.length) throw fieldErr(details);
 
   await db.tx(async (conn) => {
-    const [existing] = await conn.query('SELECT id FROM event_sessions WHERE event_id = ?', [ev.id]);
+    const existing = await db.query('SELECT id FROM event_sessions WHERE event_id = ? FOR UPDATE', [ev.id], conn);
     const ids = new Set(existing.map((r) => r.id));
-    const keep = new Set();
+    const keep = checkRowIds(sessions, ids, 'sessions');
     for (const [i, se] of sessions.entries()) {
       const vals = [se.title, se.description || null, toDb(se.start_at), toDb(se.end_at), se.room || null, i];
-      if (se.id && ids.has(se.id)) {
-        keep.add(se.id);
+      if (se.id) {
         await conn.query(
           'UPDATE event_sessions SET title = ?, description = ?, start_at = ?, end_at = ?, room = ?, sort_order = ? WHERE id = ?',
           [...vals, se.id],
@@ -314,24 +335,32 @@ async function saveSessions(ev, sessions) {
 
 /** Bước 3: gắn diễn giả (của chính BTC) vào phiên của sự kiện. */
 async function saveSpeakers(organizerId, ev, assignments) {
-  const sessionRows = await db.query('SELECT id FROM event_sessions WHERE event_id = ?', [ev.id]);
-  const speakerRows = await db.query('SELECT id FROM speakers WHERE organizer_id = ?', [organizerId]);
-  const sessionIds = new Set(sessionRows.map((r) => r.id));
-  const speakerIds = new Set(speakerRows.map((r) => r.id));
-  const details = [];
-  assignments.forEach((a, i) => {
-    if (!sessionIds.has(a.session_id))
-      details.push({ field: `assignments[${i}].session_id`, message: 'Phiên không thuộc sự kiện' });
-    if ((a.speaker_ids || []).some((id) => !speakerIds.has(id))) {
-      details.push({ field: `assignments[${i}].speaker_ids`, message: 'Diễn giả không thuộc ban tổ chức' });
-    }
-  });
-  if (details.length) throw fieldErr(details);
-
+  if (!assignments.length) return;
   await db.tx(async (conn) => {
-    if (sessionIds.size) await conn.query('DELETE FROM session_speakers WHERE session_id IN (?)', [[...sessionIds]]);
+    const sessions = await db.query('SELECT id FROM event_sessions WHERE event_id = ? FOR UPDATE', [ev.id], conn);
+    const ids = new Set(sessions.map((s) => s.id));
+    const selected = checkRowIds(assignments, ids, 'assignments', 'session_id');
+    const requested = [...new Set(assignments.flatMap((a) => a.speaker_ids))];
+    const speakers = requested.length
+      ? await db.query(
+          'SELECT id FROM speakers WHERE organizer_id = ? AND id IN (?) FOR SHARE',
+          [organizerId, requested],
+          conn,
+        )
+      : [];
+    const speakerIds = new Set(speakers.map((s) => s.id));
+    const details = [];
     const pairs = [];
-    assignments.forEach((a) => [...new Set(a.speaker_ids || [])].forEach((sp) => pairs.push([a.session_id, sp])));
+    assignments.forEach((a, i) => {
+      if (a.speaker_ids.some((id) => !speakerIds.has(id))) {
+        details.push({ field: `assignments[${i}].speaker_ids`, message: 'Diễn giả không thuộc ban tổ chức' });
+      }
+      for (const id of new Set(a.speaker_ids)) pairs.push([a.session_id, id]);
+    });
+    if (details.length) throw fieldErr(details);
+
+    // Chỉ gỡ diễn giả của phiên được gửi lên, kể cả khi người dùng bỏ chọn tất cả ở phiên đó.
+    await db.query('DELETE FROM session_speakers WHERE session_id IN (?)', [[...selected]], conn);
     if (pairs.length) await conn.query('INSERT INTO session_speakers (session_id, speaker_id) VALUES ?', [pairs]);
   });
 }
@@ -347,14 +376,13 @@ async function saveTickets(ev, tickets) {
     );
     const byId = new Map(existing.map((r) => [r.id, r]));
     const details = [];
-    const keep = new Set();
+    const keep = checkRowIds(tickets, byId, 'tickets');
     tickets.forEach((t, i) => {
       if (t.sale_start_at && t.sale_end_at && !dayjs(t.sale_end_at).isAfter(dayjs(t.sale_start_at))) {
         details.push({ field: `tickets[${i}].sale_end_at`, message: 'Hạn mở bán phải sau thời điểm mở bán' });
       }
       const old = t.id ? byId.get(t.id) : null;
       if (!old) return;
-      keep.add(old.id);
       if (t.quantity < old.sold) {
         details.push({ field: `tickets[${i}].quantity`, message: `Không được nhỏ hơn số đã bán (${old.sold})` });
       }
@@ -371,7 +399,7 @@ async function saveTickets(ev, tickets) {
 
     for (const t of tickets) {
       const vals = [t.name, t.price, t.quantity, t.max_per_user, toDb(t.sale_start_at), toDb(t.sale_end_at)];
-      if (t.id && byId.has(t.id)) {
+      if (t.id) {
         await conn.query(
           'UPDATE ticket_types SET name = ?, price = ?, quantity = ?, max_per_user = ?, sale_start_at = ?, sale_end_at = ? WHERE id = ?',
           [...vals, t.id],
@@ -473,30 +501,38 @@ const ATTENDEE_FROM = `FROM tickets t
   JOIN ticket_types tt ON tt.id = t.ticket_type_id
   LEFT JOIN checkins c ON c.ticket_id = t.id
  WHERE t.event_id = ? AND t.status IN ('valid', 'refund_pending')
-   AND (? = '' OR u.full_name LIKE ? OR u.email LIKE ?)
+   AND (? = '' OR LOCATE(?, u.full_name) > 0 OR LOCATE(?, u.email) > 0)
    AND (? = 0 OR t.ticket_type_id = ?)
    AND (? = '' OR (? = 'yes' AND c.id IS NOT NULL) OR (? = 'no' AND c.id IS NULL))`;
 
 function attendeeParams(eventId, { q = '', ticket_type_id = 0, checked = '' }) {
-  const like = `%${q}%`;
+  // Tìm chuỗi nguyên văn, kể cả khi địa chỉ email chứa "_" hoặc "%".
   const tt = Number(ticket_type_id) || 0;
-  return [eventId, q, like, like, tt, tt, checked, checked, checked];
+  return [eventId, q, q, q, tt, tt, checked, checked, checked];
 }
 
 const ATTENDEE_COLS = `SELECT t.id AS ticket_id, u.full_name, u.email, u.phone, tt.name AS ticket_type, t.status,
        t.issued_at, c.checked_in_at, c.method AS checkin_method `;
 
-async function listAttendees(organizerId, eventId, filters, paging) {
+async function listAttendees(organizerId, eventId, filters, paging, { errors, exportCsv } = {}) {
   const event = await getOwnEvent(organizerId, eventId);
+  const ticketTypes = await db.query('SELECT id, name FROM ticket_types WHERE event_id = ? ORDER BY price, id', [
+    eventId,
+  ]);
+  if (filters.ticket_type_id && !ticketTypes.some((t) => t.id === Number(filters.ticket_type_id))) {
+    errors = { ...errors, ticket_type_id: 'Loại vé không thuộc sự kiện này' };
+  }
+  // Không bỏ qua bộ lọc sai rồi hiển thị hoặc tải xuống toàn bộ người đăng ký.
+  if (errors) return { event, ticketTypes, errors };
   const params = attendeeParams(eventId, filters);
-  const [items, totalRow, ticketTypes, summary] = await Promise.all([
+  if (exportCsv) return exportAttendeesCsv(event, params);
+  const [items, totalRow, summary] = await Promise.all([
     db.query(ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at DESC, t.id DESC LIMIT ? OFFSET ?', [
       ...params,
       paging.limit,
       paging.offset,
     ]),
     db.one('SELECT COUNT(*) AS n ' + ATTENDEE_FROM, params),
-    db.query('SELECT id, name FROM ticket_types WHERE event_id = ? ORDER BY price, id', [eventId]),
     db.one(
       `SELECT COUNT(*) AS total, COUNT(c.id) AS checked_in
          FROM tickets t LEFT JOIN checkins c ON c.ticket_id = t.id
@@ -506,6 +542,7 @@ async function listAttendees(organizerId, eventId, filters, paging) {
   ]);
   return {
     event,
+    errors: null,
     items,
     ticketTypes,
     summary: { total: Number(summary.total), checked_in: Number(summary.checked_in) },
@@ -521,12 +558,8 @@ function csvCell(v) {
 }
 
 /** CSV UTF-8 có BOM (Excel đọc đúng tiếng Việt), theo cùng bộ lọc với bảng. */
-async function exportAttendeesCsv(organizerId, eventId, filters) {
-  const event = await getOwnEvent(organizerId, eventId);
-  const rows = await db.query(
-    ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at, t.id',
-    attendeeParams(eventId, filters),
-  );
+async function exportAttendeesCsv(event, params) {
+  const rows = await db.query(ATTENDEE_COLS + ATTENDEE_FROM + ' ORDER BY t.issued_at DESC, t.id DESC', params);
   const fmt = (v) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm') : '');
   const lines = [
     ['Mã vé', 'Họ tên', 'Email', 'Điện thoại', 'Loại vé', 'Trạng thái vé', 'Ngày đăng ký', 'Check-in lúc'],
@@ -560,17 +593,18 @@ async function getCheckinInfo(organizerId, eventId) {
 
 /**
  * POST /api/organizer/checkin. Quét QR gửi đủ 64 ký tự; nhập tay gửi mã ngắn (16 ký tự đầu, hiện trên trang vé)
- * → tìm vé theo tiền tố rồi gọi sp_checkin_ticket với token đầy đủ. Lỗi kèm tên người tham gia nếu tìm được vé.
+ * Chỉ dùng mã ngắn khi khớp duy nhất một vé của sự kiện. Procedure kiểm tra lại vé trước khi ghi.
  */
 async function checkin(staffUserId, organizerId, { event_id, qr_token, method }) {
   await getOwnEvent(organizerId, event_id);
   let token = qr_token.toLowerCase();
   if (token.length < 64) {
-    const rows = await db.query(
-      `SELECT qr_token FROM tickets WHERE qr_token LIKE ? ORDER BY (event_id = ?) DESC, id LIMIT 2`,
-      [`${token}%`, event_id],
-    );
-    if (rows.length === 0) throw AppError.notFound('Mã vé không hợp lệ');
+    const rows = await db.query('SELECT qr_token FROM tickets WHERE event_id = ? AND qr_token LIKE ? LIMIT 2', [
+      event_id,
+      `${token}%`,
+    ]);
+    if (!rows.length) throw AppError.notFound('Không tìm thấy mã vé trong sự kiện này.');
+    if (rows.length > 1) throw AppError.conflict('Mã ngắn trùng nhiều vé. Hãy nhập thêm ký tự hoặc quét mã QR.');
     token = rows[0].qr_token;
   }
   try {
@@ -580,8 +614,8 @@ async function checkin(staffUserId, organizerId, { event_id, qr_token, method })
   } catch (err) {
     if (err instanceof AppError && err.code === 'CONFLICT') {
       const who = await db.one(
-        'SELECT u.full_name FROM tickets t JOIN users u ON u.id = t.user_id WHERE t.qr_token = ?',
-        [token],
+        'SELECT u.full_name FROM tickets t JOIN users u ON u.id = t.user_id WHERE t.event_id = ? AND t.qr_token = ?',
+        [event_id, token],
       );
       if (who) err.message = `${err.message} — ${who.full_name}`;
     }
@@ -648,7 +682,9 @@ async function checkSession(eventId, sessionId) {
 async function createVideo(organizerId, eventId, data) {
   await getOwnEvent(organizerId, eventId);
   // Chỉ nhận public_id nằm trong thư mục đã ký cho sự kiện này (không cho gắn video của nơi khác)
-  if (!data.cloudinary_public_id.startsWith(`${upload.videoFolder(eventId)}/`)) {
+  const prefix = upload.videoFolder(eventId) + '/';
+  const parts = data.cloudinary_public_id.slice(prefix.length).split('/');
+  if (!data.cloudinary_public_id.startsWith(prefix) || parts.some((part) => !part || part === '.' || part === '..')) {
     throw fieldErr([{ field: 'cloudinary_public_id', message: 'Video không thuộc thư mục tải lên của sự kiện' }]);
   }
   const sessionId = await checkSession(eventId, data.session_id);
@@ -685,12 +721,16 @@ async function updateVideo(organizerId, videoId, data) {
     is_hidden: has('is_hidden') ? Boolean(data.is_hidden) : v.is_hidden,
   };
   next.price = next.visibility === 'paid' ? (has('price') ? data.price : v.price) : 0;
-  if (next.visibility === 'paid' && !(next.price > 0)) {
-    throw fieldErr([{ field: 'price', message: 'Video trả phí cần giá lớn hơn 0' }]);
+  if (next.visibility === 'paid' && !(next.price >= 1000)) {
+    throw fieldErr([{ field: 'price', message: 'Giá video trả phí từ 1.000 ₫' }]);
   }
   if (has('chapters')) {
     const bad = data.chapters.findIndex((c) => v.duration_seconds > 0 && c.start_seconds >= v.duration_seconds);
     if (bad >= 0) throw fieldErr([{ field: `chapters[${bad}].start_seconds`, message: 'Mốc vượt quá độ dài video' }]);
+    const starts = new Set(data.chapters.map((c) => c.start_seconds));
+    if (starts.size !== data.chapters.length) {
+      throw fieldErr([{ field: 'chapters', message: 'Mỗi chương cần một mốc thời gian khác nhau' }]);
+    }
   }
   await db.tx(async (conn) => {
     await conn.query(
@@ -770,7 +810,7 @@ async function getStats(organizerId, eventId) {
   if (!event) throw AppError.notFound('Không tìm thấy sự kiện');
   const id = event.id;
 
-  const [daily, checkin, revenue, videoViews, ratings, sentiments] = await Promise.all([
+  const [daily, checkin, revenue, videoViews, feedback] = await Promise.all([
     db.query(
       `SELECT DATE_FORMAT(issued_at, '%Y-%m-%d') AS day, COUNT(*) AS n
          FROM tickets WHERE event_id = ? AND status IN ('valid', 'refund_pending')
@@ -799,20 +839,20 @@ async function getStats(organizerId, eventId) {
         WHERE v.event_id = ? GROUP BY v.id, v.title ORDER BY viewers DESC, v.id LIMIT 10`,
       [id],
     ),
-    db.query('SELECT rating, COUNT(*) AS n FROM feedbacks WHERE event_id = ? GROUP BY rating', [id]),
-    db.query(
-      'SELECT sentiment, COUNT(*) AS n FROM feedbacks WHERE event_id = ? AND sentiment IS NOT NULL GROUP BY sentiment',
-      [id],
-    ),
+    db.query('SELECT rating, sentiment, COUNT(*) AS n FROM feedbacks WHERE event_id = ? GROUP BY rating, sentiment', [
+      id,
+    ]),
   ]);
 
-  const ratingCounts = [1, 2, 3, 4, 5].map((r) => Number((ratings.find((x) => x.rating === r) || {}).n || 0));
+  // Hai biểu đồ lấy cùng tập phản hồi, kể cả khi chưa phân tích hoặc đang cập nhật nhãn.
+  const ratingCounts = [0, 0, 0, 0, 0];
+  const sent = { positive: 0, neutral: 0, negative: 0, unlabeled: 0 };
+  for (const row of feedback) {
+    ratingCounts[row.rating - 1] += Number(row.n);
+    sent[row.sentiment ?? 'unlabeled'] += Number(row.n);
+  }
   const ratingTotal = ratingCounts.reduce((a, b) => a + b, 0);
   const ratingAvg = ratingTotal ? ratingCounts.reduce((a, n, i) => a + n * (i + 1), 0) / ratingTotal : 0;
-  const sent = Object.fromEntries(['positive', 'neutral', 'negative'].map((k) => [k, 0]));
-  sentiments.forEach((s) => {
-    sent[s.sentiment] = Number(s.n);
-  });
 
   return {
     events,
@@ -834,7 +874,7 @@ async function getStats(organizerId, eventId) {
 async function listFeedback(organizerId, eventId, sentiment, paging) {
   const event = await getOwnEvent(organizerId, eventId);
   const s = sentiment || '';
-  const [items, totalRow, countRows] = await Promise.all([
+  const [items, countRows] = await Promise.all([
     db.query(
       `SELECT f.id, f.event_id, f.rating, f.comment, f.sentiment, f.sentiment_score, f.sentiment_model, f.created_at,
               u.full_name AS user_name
@@ -843,20 +883,21 @@ async function listFeedback(organizerId, eventId, sentiment, paging) {
         ORDER BY f.created_at DESC, f.id DESC LIMIT ? OFFSET ?`,
       [eventId, s, s, paging.limit, paging.offset],
     ),
-    db.one("SELECT COUNT(*) AS n FROM feedbacks WHERE event_id = ? AND (? = '' OR sentiment = ?)", [eventId, s, s]),
-    db.query(
-      'SELECT sentiment, COUNT(*) AS n FROM feedbacks WHERE event_id = ? AND sentiment IS NOT NULL GROUP BY sentiment',
-      [eventId],
-    ),
+    db.query('SELECT sentiment, COUNT(*) AS n FROM feedbacks WHERE event_id = ? GROUP BY sentiment', [eventId]),
   ]);
   const counts = { positive: 0, neutral: 0, negative: 0 };
-  countRows.forEach((r) => {
-    counts[r.sentiment] = Number(r.n);
-  });
+  // Nhóm NULL thuộc tab Tất cả, không phải một nhãn cảm xúc trong meta.counts.
+  let allCount = 0;
+  for (const row of countRows) {
+    const n = Number(row.n);
+    allCount += n;
+    if (row.sentiment !== null) counts[row.sentiment] = n;
+  }
   return {
     event,
+    allCount,
     items: items.map((f) => ({ ...f, sentiment_score: f.sentiment_score === null ? null : Number(f.sentiment_score) })),
-    meta: { ...buildMeta(paging, Number(totalRow.n)), counts },
+    meta: { ...buildMeta(paging, s ? counts[s] : allCount), counts },
   };
 }
 
@@ -866,20 +907,24 @@ const MAIL_BATCH = 20;
 const MAIL_PAUSE_MS = 1000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Đếm và gửi trên cùng nhóm tài khoản. Một người có thể có nhiều vé của cùng sự kiện.
+const RECIPIENTS_FROM = `FROM tickets t JOIN users u ON u.id = t.user_id
+  LEFT JOIN checkins c ON c.ticket_id = t.id
+  WHERE t.event_id = ? AND t.status = 'valid' AND u.is_locked = 0`;
+
 async function getAnnouncementInfo(organizerId, eventId) {
   const event = await getOwnEvent(organizerId, eventId);
   const [ticketTypes, counts] = await Promise.all([
     db.query(
-      `SELECT tt.id, tt.name, COUNT(DISTINCT t.user_id) AS recipients
+      `SELECT tt.id, tt.name, COUNT(DISTINCT u.id) AS recipients
          FROM ticket_types tt LEFT JOIN tickets t ON t.ticket_type_id = tt.id AND t.status = 'valid'
+         LEFT JOIN users u ON u.id = t.user_id AND u.is_locked = 0
         WHERE tt.event_id = ? GROUP BY tt.id, tt.name ORDER BY tt.price, tt.id`,
       [eventId],
     ),
     db.one(
-      `SELECT COUNT(DISTINCT t.user_id) AS all_n,
-              COUNT(DISTINCT CASE WHEN c.id IS NULL THEN t.user_id END) AS not_checked
-         FROM tickets t LEFT JOIN checkins c ON c.ticket_id = t.id
-        WHERE t.event_id = ? AND t.status = 'valid'`,
+      `SELECT COUNT(*) AS all_n, COUNT(CASE WHEN checked = 0 THEN 1 END) AS not_checked
+         FROM (SELECT t.user_id, COUNT(c.id) AS checked ${RECIPIENTS_FROM} GROUP BY t.user_id) AS people`,
       [eventId],
     ),
   ]);
@@ -892,15 +937,13 @@ async function getAnnouncementInfo(organizerId, eventId) {
 
 /** Người nhận theo nhóm: all | not_checked_in | ticket_type (mỗi người một thư dù có nhiều vé). */
 async function announcementRecipients(eventId, { audience, ticket_type_id }) {
+  const typeId = audience === 'ticket_type' ? ticket_type_id : null;
   return db.query(
-    `SELECT DISTINCT u.id, u.full_name, u.email
-       FROM tickets t
-       JOIN users u ON u.id = t.user_id
-       LEFT JOIN checkins c ON c.ticket_id = t.id
-      WHERE t.event_id = ? AND t.status = 'valid' AND u.is_locked = 0
-        AND (? <> 'not_checked_in' OR c.id IS NULL)
-        AND (? <> 'ticket_type' OR t.ticket_type_id = ?)`,
-    [eventId, audience, audience, ticket_type_id || 0],
+    `SELECT u.id, u.full_name, u.email ${RECIPIENTS_FROM}
+        AND (? IS NULL OR t.ticket_type_id = ?)
+      GROUP BY u.id, u.full_name, u.email
+      HAVING ? <> 'not_checked_in' OR COUNT(c.id) = 0`,
+    [eventId, typeId, typeId, audience],
   );
 }
 
@@ -953,6 +996,7 @@ async function sendAnnouncement(organizerId, eventId, data) {
 /** O13: đơn hàng các sự kiện của BTC, lọc sự kiện + trạng thái; tổng doanh thu (đơn paid) theo sự kiện. */
 async function listOrders(organizerId, { event_id, status }, paging) {
   const ev = event_id || 0;
+  if (ev) await getOwnEvent(organizerId, ev);
   const st = status || '';
   const where = `e.organizer_id = ? AND (? = 0 OR o.event_id = ?) AND (? = '' OR o.status = ?)`;
   const params = [organizerId, ev, ev, st, st];
@@ -970,10 +1014,10 @@ async function listOrders(organizerId, { event_id, status }, paging) {
     db.query(
       `SELECT e.id, e.title, COUNT(o.id) AS paid_orders, COALESCE(SUM(o.total_amount), 0) AS revenue
          FROM events e LEFT JOIN orders o ON o.event_id = e.id AND o.status = 'paid'
-        WHERE e.organizer_id = ? AND e.status <> 'draft'
+        WHERE e.organizer_id = ? AND e.status <> 'draft' AND (? = 0 OR e.id = ?)
         GROUP BY e.id, e.title HAVING revenue > 0 OR paid_orders > 0
         ORDER BY revenue DESC, e.id DESC`,
-      [organizerId],
+      [organizerId, ev, ev],
     ),
     db.query('SELECT id, title FROM events WHERE organizer_id = ? ORDER BY start_at DESC', [organizerId]),
   ]);
@@ -1147,7 +1191,6 @@ module.exports = {
   getCheckinInfo,
   checkin,
   listAttendees,
-  exportAttendeesCsv,
   listSpeakers,
   createSpeaker,
   updateSpeaker,

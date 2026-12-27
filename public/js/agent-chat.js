@@ -6,7 +6,7 @@
      public/js/support-chat.js (P6.05) nghe sự kiện đó, nối Socket.IO và gọi window.ssChat.setSupportSender():
      khi đang có phiên hỗ trợ, tin nhắn gửi cho nhân viên thay vì trợ lý.
    - API agent chưa có (404) thì chạy CHẾ ĐỘ THỬ: trả lời đúng dạng AgentReply, thẻ lấy từ GET /api/events.
-   - Lịch sử hội thoại giữ trong sessionStorage để không mất khi chuyển trang.
+   - Lịch sử hội thoại trong sessionStorage chỉ dùng lại khi chuyển trang trong cùng phiên.
    - Nút có data-chat-open ở bất kỳ đâu trên trang sẽ mở khung chat.
    Mọi chữ từ server/người dùng chèn bằng textContent (không innerHTML). */
 (function (window, document) {
@@ -16,6 +16,7 @@
   if (!root || !window.api) return;
 
   const STORE_KEY = 'ssAgentChat';
+  const scope = root.dataset.chatScope;
   const panel = root.querySelector('.ss-chat-panel');
   const fab = root.querySelector('.ss-chat-fab');
   const log = root.querySelector('[data-chat-log]');
@@ -24,27 +25,81 @@
   const form = root.querySelector('[data-chat-form]');
   const input = form.querySelector('textarea');
   const sendBtn = form.querySelector('[type="submit"]');
+  const resetBtn = root.querySelector('[data-chat-reset]');
+  const handoffBtn = root.querySelector('[data-chat-handoff]');
   const statusEl = root.querySelector('[data-chat-status]');
   const loggedIn = root.dataset.loggedIn === '1';
 
   let state = load();
   let busy = false;
+  let restoring = loggedIn; // support-chat.js xác nhận người nhận sau khi tải trang
   let supportSender = null; // hàm gửi tin cho nhân viên (support-chat.js gắn vào khi có phiên hỗ trợ)
+  let draftRecipient; // undefined khi chưa soạn, null cho trợ lý, hoặc mã phiên nhân viên
+  const recipient = () => state.support?.id ?? null;
 
-  function load() {
+  function readCache() {
     try {
-      return JSON.parse(window.sessionStorage.getItem(STORE_KEY)) || { session_id: null, items: [], open: false };
+      return window.sessionStorage.getItem(STORE_KEY);
     } catch {
-      return { session_id: null, items: [], open: false };
+      return null;
     }
   }
-  function save() {
+
+  function validItem(item) {
+    return (
+      ['user', 'bot', 'system'].includes(item?.role) &&
+      typeof item.text === 'string' &&
+      (!item.link || ['/login', '/faq'].includes(item.link.href)) &&
+      (!item.cards || (Array.isArray(item.cards) && item.cards.every((card) => card?.type === 'event')))
+    );
+  }
+
+  function load() {
+    const raw = readCache();
+    if (raw && scope) {
+      try {
+        const cached = JSON.parse(raw);
+        if (cached?.scope === scope && Array.isArray(cached.items) && cached.items.every(validItem)) {
+          return cached;
+        }
+      } catch {
+        /* bản lưu hỏng */
+      }
+    }
+    // Bỏ cả mã phiên trợ lý và phiên hỗ trợ cũ trước khi support-chat.js đồng bộ.
     try {
-      window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...state, items: state.items.slice(-40) }));
+      if (raw !== null) window.sessionStorage.removeItem(STORE_KEY);
+    } catch {
+      /* trình duyệt chặn bộ nhớ */
+    }
+    return { session_id: null, items: [], open: false };
+  }
+
+  function save() {
+    if (!scope || root.hidden) return;
+    try {
+      window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ ...state, scope, items: state.items.slice(-40) }));
     } catch {
       /* hết chỗ lưu: bỏ qua */
     }
   }
+
+  // Back/Forward có thể khôi phục nguyên DOM cũ. Giữ ẩn nếu phiên đã đổi hoặc trang sau đã cập nhật chat.
+  let cacheAtHide;
+  window.addEventListener('pagehide', () => {
+    root.hidden = true;
+    cacheAtHide = readCache();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    const unverified = !cacheAtHide && (state.items.length || state.support || input.value);
+    if (unverified || cacheAtHide !== readCache()) {
+      window.location.reload();
+      return;
+    }
+    cacheAtHide = null;
+    root.hidden = false;
+  });
 
   // ---------- Định dạng ----------
   function fmtDateTime(s) {
@@ -110,10 +165,21 @@
     render(item);
   }
 
+  function updateControls() {
+    sendBtn.disabled = busy || restoring;
+    resetBtn.disabled = sendBtn.disabled || Boolean(supportSender);
+    handoffBtn.disabled = resetBtn.disabled;
+    input.placeholder = restoring
+      ? 'Đang kiểm tra phiên hỗ trợ…'
+      : supportSender
+        ? 'Nhắn cho nhân viên hỗ trợ…'
+        : 'Nhập câu hỏi…';
+  }
+
   function setBusy(on) {
     busy = on;
     typing.hidden = !on;
-    sendBtn.disabled = on;
+    updateControls();
     if (on) log.scrollTop = log.scrollHeight;
   }
 
@@ -156,14 +222,29 @@
 
   async function send(text) {
     const message = text.trim();
-    if (!message || busy) return;
+    if (!message || sendBtn.disabled) return; // Enter và câu hỏi gợi ý cũng đi qua đây
+    const target = recipient();
+    if (draftRecipient !== undefined && draftRecipient !== target) {
+      const name = target === null ? 'trợ lý AI' : 'nhân viên hỗ trợ';
+      const confirmed = await window.ui.confirm(`Người nhận đã thay đổi. Gửi bản nháp này cho ${name}?`, {
+        okText: 'Gửi',
+      });
+      if (!confirmed || sendBtn.disabled || recipient() !== target || input.value.trim() !== message) return;
+    }
+    draftRecipient = undefined;
     if (supportSender) {
+      const session = state.support;
       input.value = '';
       autoSize();
       try {
         await supportSender(message); // tin của mình hiện khi server phát lại support:message
       } catch (err) {
-        input.value = message;
+        if (state.support !== session) return; // Không đưa tin riêng cho nhân viên vào phiên khác.
+        if (!input.value) {
+          input.value = message;
+          draftRecipient = target;
+          autoSize();
+        }
         push({ role: 'system', text: err.message || 'Chưa gửi được tin nhắn.' });
       }
       return;
@@ -196,6 +277,7 @@
   }
 
   async function handoff() {
+    if (handoffBtn.disabled) return;
     if (!loggedIn) {
       push({
         role: 'system',
@@ -204,7 +286,6 @@
       });
       return;
     }
-    if (busy) return;
     setBusy(true);
     try {
       const body = { session_id: state.session_id || null };
@@ -252,12 +333,13 @@
   }
 
   root.querySelectorAll('[data-chat-toggle]').forEach((b) => b.addEventListener('click', () => setOpen(panel.hidden)));
-  root.querySelector('[data-chat-handoff]').addEventListener('click', handoff);
+  handoffBtn.addEventListener('click', handoff);
   // Nút bất kỳ trên trang có data-chat-open sẽ mở khung chat (vd trang FAQ).
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-chat-open]')) setOpen(true);
   });
-  root.querySelector('[data-chat-reset]').addEventListener('click', () => {
+  resetBtn.addEventListener('click', () => {
+    if (resetBtn.disabled) return;
     state = { session_id: null, items: [], open: true };
     save();
     log.querySelectorAll('.ss-chat-msg').forEach((n) => n.remove());
@@ -275,11 +357,16 @@
       send(input.value);
     }
   });
-  input.addEventListener('input', autoSize);
+  input.addEventListener('input', () => {
+    if (!input.value.trim()) draftRecipient = undefined;
+    else if (draftRecipient === undefined) draftRecipient = recipient();
+    autoSize();
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !panel.hidden) setOpen(false);
   });
 
+  updateControls();
   state.items.forEach(render);
   if (state.open) setOpen(true);
 
@@ -291,8 +378,9 @@
       statusEl.textContent = text;
     },
     setSupportSender: (fn) => {
+      restoring = false;
       supportSender = fn;
-      input.placeholder = fn ? 'Nhắn cho nhân viên hỗ trợ…' : 'Nhập câu hỏi…';
+      updateControls();
     },
     getState: () => state,
     save,

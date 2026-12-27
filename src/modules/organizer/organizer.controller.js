@@ -35,10 +35,14 @@ async function dashboard(req, res) {
 
 /** GET /organizer/events — O02 danh sách sự kiện của tôi (P5.02) */
 async function myEvents(req, res) {
-  // Lọc sai (status lạ, q quá dài) thì bỏ qua bộ lọc đó thay vì báo lỗi trang
-  const status = organizerService.STATUS_KEYS.includes(req.query.status) ? req.query.status : '';
-  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
-  const filters = { status, q };
+  if (req.validationErrors) {
+    return res.status(400).render('pages/organizer/events', {
+      title: 'Sự kiện của tôi',
+      errors: req.validationErrors,
+      filters: { status: '', q: '' },
+    });
+  }
+  const filters = { status: req.query.status || '', q: (req.query.q || '').trim() };
   const { items, meta } = await organizerService.listMyEvents(
     req.session.user.organizer_id,
     filters,
@@ -101,19 +105,22 @@ const speakerAvatarApi = async (req, res) =>
 
 /** GET /organizer/events/:id/attendees (?export=csv) — O05 (P5.06) */
 async function attendeesPage(req, res) {
+  const { q, ticket_type_id, checked, export: format } = req.query;
   const filters = {
-    q: typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '',
-    ticket_type_id:
-      Number.parseInt(req.query.ticket_type_id, 10) > 0 ? Number.parseInt(req.query.ticket_type_id, 10) : '',
-    checked: ['yes', 'no'].includes(req.query.checked) ? req.query.checked : '',
+    q: typeof q === 'string' ? q.trim() : '',
+    ticket_type_id: ticket_type_id && !req.validationErrors?.ticket_type_id ? Number(ticket_type_id) : '',
+    checked: typeof checked === 'string' ? checked : '',
   };
-  if (req.query.export === 'csv') {
-    const { filename, csv } = await organizerService.exportAttendeesCsv(orgId(req), req.params.id, filters);
+  const data = await organizerService.listAttendees(orgId(req), req.params.id, filters, getPaging(req.query, 20), {
+    errors: req.validationErrors,
+    exportCsv: format === 'csv',
+  });
+  if (data.csv) {
     res.set('Content-Type', 'text/csv; charset=utf-8');
-    res.set('Content-Disposition', `attachment; filename="${filename}"`);
-    return res.send(csv);
+    res.set('Content-Disposition', `attachment; filename="${data.filename}"`);
+    return res.send(data.csv);
   }
-  const data = await organizerService.listAttendees(orgId(req), req.params.id, filters, getPaging(req.query, 20));
+  if (data.errors) res.status(400);
   return res.render('pages/organizer/attendees', { title: `Người đăng ký: ${data.event.title}`, filters, ...data });
 }
 
@@ -125,8 +132,8 @@ async function checkinPage(req, res) {
 
 /** POST /api/organizer/checkin */
 async function checkinApi(req, res) {
-  const body = { ...req.body, method: req.body.method || 'qr' };
-  res.ok(await organizerService.checkin(req.session.user.id, orgId(req), body));
+  const { event_id, qr_token, method = qr_token.length === 64 ? 'qr' : 'manual' } = req.body;
+  res.ok(await organizerService.checkin(req.session.user.id, orgId(req), { event_id, qr_token, method }));
 }
 
 /** GET /organizer/events/:id/videos — O08 (P5.08) */
@@ -171,16 +178,30 @@ const setCoverPhotoApi = async (req, res) => res.ok(await photosService.setCover
 
 /** GET /organizer/stats?event_id= — O11 (P5.11) */
 async function statsPage(req, res) {
-  const eventId = Number.parseInt(req.query.event_id, 10) > 0 ? Number.parseInt(req.query.event_id, 10) : null;
+  if (req.validationErrors) {
+    return res.status(400).render('pages/organizer/stats', {
+      title: 'Thống kê',
+      errors: req.validationErrors,
+      events: [],
+      event: null,
+    });
+  }
+  const eventId = req.query.event_id ? Number(req.query.event_id) : null;
   const data = await organizerService.getStats(orgId(req), eventId);
   res.render('pages/organizer/stats', { title: 'Thống kê', ...data });
 }
 
-const SENTIMENTS = ['positive', 'neutral', 'negative'];
-
 /** GET /organizer/events/:id/feedback?sentiment= — O12 (P5.12) */
 async function feedbackPage(req, res) {
-  const sentiment = SENTIMENTS.includes(req.query.sentiment) ? req.query.sentiment : '';
+  if (req.validationErrors) {
+    const event = await organizerService.getOwnEvent(orgId(req), req.params.id);
+    return res.status(400).render('pages/organizer/feedback', {
+      title: `Phản hồi: ${event.title}`,
+      event,
+      errors: req.validationErrors,
+    });
+  }
+  const sentiment = req.query.sentiment || '';
   const data = await organizerService.listFeedback(orgId(req), req.params.id, sentiment, getPaging(req.query, 20));
   res.render('pages/organizer/feedback', { title: `Phản hồi: ${data.event.title}`, sentiment, ...data });
 }
@@ -206,11 +227,18 @@ const announcementApi = async (req, res) =>
 
 /** GET /organizer/orders?event_id=&status= — O13 (P5.13) */
 async function ordersPage(req, res) {
+  if (req.validationErrors) {
+    return res.status(400).render('pages/organizer/orders', {
+      title: 'Đơn hàng',
+      errors: req.validationErrors,
+      filters: {},
+      events: [],
+      revenue: [],
+    });
+  }
   const filters = {
-    event_id: Number.parseInt(req.query.event_id, 10) > 0 ? Number.parseInt(req.query.event_id, 10) : '',
-    status: ['pending', 'paid', 'expired', 'cancelled', 'refund_pending'].includes(req.query.status)
-      ? req.query.status
-      : '',
+    event_id: req.query.event_id ? Number(req.query.event_id) : '',
+    status: req.query.status || '',
   };
   const data = await organizerService.listOrders(orgId(req), filters, getPaging(req.query, 20));
   res.render('pages/organizer/orders', { title: 'Đơn hàng', filters, ...data });

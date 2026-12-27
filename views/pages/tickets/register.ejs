@@ -15,7 +15,8 @@
         <%- include('../../partials/components/empty-state', { message: 'Sự kiện chưa mở bán vé.' }) %>
       <% } else { %>
         <form id="registerForm" novalidate>
-          <div class="list-group mb-3">
+          <fieldset class="list-group mb-3" id="ticketChoices">
+            <legend class="visually-hidden">Loại vé</legend>
             <% types.forEach(function (t, i) { %>
               <label class="list-group-item d-flex gap-3 align-items-start py-3 <%= t.can_buy ? '' : 'opacity-50' %>">
                 <input class="form-check-input mt-1" type="radio" name="ticket_type_id" value="<%= t.id %>"
@@ -38,7 +39,7 @@
                 </span>
               </label>
             <% }) %>
-          </div>
+          </fieldset>
           <div class="row g-2 align-items-end mb-3">
             <div class="col-6 col-sm-4">
               <label class="form-label" for="quantity">Số lượng</label>
@@ -52,9 +53,13 @@
               <div class="fs-5 fw-semibold" id="total"><%= firstOk ? fmtMoney(firstOk.price) : '—' %></div>
             </div>
           </div>
+          <div class="alert alert-warning <%= firstOk && firstOk.price > 0 ? '' : 'd-none' %>" id="holdNotice" role="status">
+            Bạn chỉ có thể giữ chỗ trong 15 phút. SEMS không thu tiền và không phát vé cho đơn giữ chỗ.
+            Hệ thống tự trả chỗ khi hết hạn.
+          </div>
           <div class="alert alert-danger d-none" id="registerError" role="alert"></div>
           <div class="d-flex justify-content-end">
-            <button class="btn btn-primary px-4" type="submit" id="registerBtn">Đăng ký vé</button>
+            <button class="btn btn-primary px-4" type="submit" id="registerBtn" <%= firstOk ? '' : 'disabled' %>><%= firstOk && firstOk.price > 0 ? 'Giữ chỗ 15 phút' : 'Đăng ký vé' %></button>
           </div>
         </form>
       <% } %>
@@ -68,8 +73,8 @@
         <div class="small text-secondary mb-1">Ban tổ chức</div>
         <div><%= event.organizer_name %></div>
         <hr>
-        <p class="small text-secondary mb-0">Vé miễn phí được phát ngay và gửi qua email kèm mã QR. Vé có phí được giữ chỗ
-          15 phút để thanh toán. Có thể huỷ vé trước giờ bắt đầu ít nhất 24 giờ.</p>
+        <p class="small text-secondary mb-0">Vé miễn phí được phát ngay trong mục Vé của tôi.
+          Bạn có thể huỷ vé trước giờ bắt đầu ít nhất 24 giờ.</p>
       </div>
     </div>
   </div>

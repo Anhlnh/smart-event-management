@@ -39,7 +39,22 @@
   const LABEL = { open: '', pinned: 'Đang ghim', answered: 'Đã trả lời', hidden: 'Đã ẩn' };
   const BADGE = { pinned: 'ss-badge-warning', answered: 'ss-badge-success', hidden: 'ss-badge-dark' };
   let questions = JSON.parse($list.attr('data-initial') || '[]');
-  let closed = root.dataset.status !== 'open';
+  let listVersion = 0;
+  let joinVersion = 0;
+
+  function setStatus(status) {
+    if (status !== 'open' && status !== 'closed') return;
+    // Bỏ qua phản hồi qa:join cũ nếu đã nhận trạng thái mới từ phòng hoặc vừa đóng phiên.
+    joinVersion++;
+    root.dataset.status = status;
+    const open = status === 'open';
+    $('[data-qa-status]')
+      .attr('class', open ? 'ss-badge ss-badge-success' : 'ss-badge ss-badge-dark')
+      .text(open ? 'Đang mở' : 'Đã đóng');
+    $('[data-qa-close]').prop('hidden', !open);
+    $('#qaJoinHead').text(open ? 'Quét để đặt câu hỏi' : 'Quét để xem câu hỏi');
+    $('[data-qa-conn]').text(open ? 'Cập nhật trực tiếp' : '');
+  }
 
   function el(tag, className, text) {
     const n = document.createElement(tag);
@@ -60,7 +75,7 @@
 
   function render() {
     const visible = questions.filter((q) => showHidden.checked || q.status !== 'hidden');
-    $('[data-qa-total]').text(`(${questions.filter((q) => q.status !== 'hidden').length})`);
+    $('[data-qa-total]').text(`(${visible.length})`);
     $('[data-qa-empty]').prop('hidden', visible.length > 0);
     $list.empty().append(
       visible.map((q) => {
@@ -99,41 +114,56 @@
   }
 
   async function reload() {
+    // Các lượt tải từ thao tác MC và sự kiện socket có thể hoàn thành ngược thứ tự.
+    const version = ++listVersion;
     try {
-      questions = await api.get(`/api/organizer/qa-sessions/${qaId}/questions`);
+      const next = await api.get(`/api/organizer/qa-sessions/${qaId}/questions`);
+      if (version !== listVersion) return;
+      questions = next;
       render();
     } catch (err) {
-      ui.toast(err.message, 'error');
+      if (version === listVersion) ui.toast(err.message, 'error');
     }
   }
 
   $(showHidden).on('change', render);
   $list.on('click', '[data-set-status]', async function () {
+    const previous = questions.find((q) => q.id === Number(this.dataset.questionId));
     ui.setLoading(this, true);
     try {
-      await api.put(`/api/organizer/qa-questions/${this.dataset.questionId}`, { status: this.dataset.setStatus });
+      const updated = await api.put(`/api/organizer/qa-questions/${this.dataset.questionId}`, {
+        status: this.dataset.setStatus,
+      });
+      // Áp dụng kết quả đã lưu ngay, trừ khi phòng đã cập nhật câu này trong lúc chờ.
+      if (questions.includes(previous)) {
+        questions = questions.map((q) => (q === previous ? updated : q));
+        render();
+      }
       await reload();
     } catch (err) {
-      ui.setLoading(this, false);
       ui.toast(err.message, 'error');
+    } finally {
+      ui.setLoading(this, false);
     }
   });
 
   $('[data-qa-close]').on('click', async function () {
-    const ok = await ui.confirm('Đóng phiên hỏi đáp? Khán giả sẽ không gửi thêm câu hỏi được.', {
-      title: 'Đóng phiên',
-      okText: 'Đóng phiên',
-      danger: true,
-    });
-    if (!ok) return;
+    if (this.disabled || root.dataset.status !== 'open') return;
+    this.disabled = true;
     try {
+      const ok = await ui.confirm('Đóng phiên hỏi đáp? Khán giả sẽ không gửi thêm câu hỏi được.', {
+        title: 'Đóng phiên',
+        okText: 'Đóng phiên',
+        danger: true,
+      });
+      if (!ok || root.dataset.status !== 'open') return;
       await api.post(`/api/organizer/qa-sessions/${qaId}/close`);
-      closed = true;
-      $('[data-qa-status]').attr('class', 'ss-badge ss-badge-dark').text('Đã đóng');
-      $(this).remove();
+      setStatus('closed');
       ui.toast('Đã đóng phiên hỏi đáp.', 'success');
     } catch (err) {
       ui.toast(err.message, 'error');
+    } finally {
+      this.disabled = false;
     }
   });
 
@@ -141,16 +171,27 @@
 
   const socket = window.ssNotifySocket;
   if (!socket) {
-    $('[data-qa-conn]').text('Không có kết nối real-time: tải lại trang để cập nhật.');
+    $('[data-qa-conn]').text('Không có kết nối trực tiếp. Hãy tải lại trang để cập nhật.');
     return;
   }
   function join() {
-    socket.emit('qa:join', { code: root.dataset.code }, () => {
-      $('[data-qa-conn]').text(closed ? '' : 'Cập nhật trực tiếp');
+    const version = ++joinVersion;
+    $('[data-qa-conn]').text('Đang kết nối…');
+    socket.timeout(8000).emit('qa:join', { code: root.dataset.code }, (err, res) => {
+      if (version !== joinVersion) return;
+      if (err || res?.ok === false || res?.qa_session_id !== qaId || !['open', 'closed'].includes(res.status)) {
+        $('[data-qa-conn]').text('Không thể vào phiên hỏi đáp. Hãy tải lại trang để thử lại.');
+        return;
+      }
+      setStatus(res.status);
     });
   }
   socket.on('connect', join);
-  if (socket.connected) join();
-  socket.on('disconnect', () => $('[data-qa-conn]').text('Mất kết nối, đang thử lại…'));
+  socket.on('disconnect', () => {
+    joinVersion++;
+    $('[data-qa-conn]').text('Mất kết nối, đang thử lại…');
+  });
+  socket.on('qa:status', (data) => setStatus(data?.status));
   socket.on('qa:questions', reload);
+  if (socket.connected) join();
 })(jQuery, window, document);

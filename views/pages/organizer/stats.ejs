@@ -22,7 +22,11 @@
         <% } %>
       </div>
 
-      <% if (!event) { %>
+      <% if (locals.errors) { %>
+        <div class="alert alert-danger" role="alert">
+          <%= Object.values(errors).join('. ') %>. <a class="alert-link" href="/organizer/stats">Đặt lại bộ lọc</a>
+        </div>
+      <% } else if (!event) { %>
         <%- include('../../partials/components/empty-state', { message: 'Chưa có sự kiện nào đã gửi duyệt hoặc công bố để thống kê.', actionHref: '/organizer/events', actionText: 'Sự kiện của tôi', icon: 'bi-bar-chart-line' }) %>
       <% } else { %>
         <div class="ss-stat-grid mb-4">
@@ -45,7 +49,12 @@
                 <h2 class="h6 fw-bold" id="<%= c.id %>H"><%= c.title %></h2>
                 <div class="ss-chart"><canvas id="<%= c.id %>" role="img" aria-label="Biểu đồ <%= c.title.toLowerCase() %>"></canvas></div>
                 <p class="small text-secondary mb-0 d-none" data-empty-for="<%= c.id %>">Chưa có dữ liệu.</p>
-                <% if (c.id === 'chSentiment') { %><a class="small" href="/organizer/events/<%= event.id %>/feedback">Xem danh sách phản hồi</a><% } %>
+                <% if (c.id === 'chSentiment') { %>
+                  <% if (stats.sentiment.unlabeled) { %>
+                    <p class="small text-secondary mb-1">Còn <%= stats.sentiment.unlabeled %> phản hồi chưa phân tích trong tổng số <%= stats.ratings.total %> phản hồi.</p>
+                  <% } %>
+                  <a class="small" href="/organizer/events/<%= event.id %>/feedback">Xem danh sách phản hồi</a>
+                <% } %>
               </section>
             </div>
           <% }) %>

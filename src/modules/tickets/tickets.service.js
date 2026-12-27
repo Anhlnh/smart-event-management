@@ -51,7 +51,24 @@ async function getRegisterInfo(slug, userId) {
 function icsEscape(s) {
   return String(s || '')
     .replace(/([\\,;])/g, '\\$1')
-    .replace(/\n/g, '\\n');
+    .replace(/\r\n?|\n/g, '\\n');
+}
+
+// RFC 5545 §3.1: gấp theo byte UTF-8, tính cả dấu cách đầu dòng tiếp theo.
+function foldIcsLine(line) {
+  if (Buffer.byteLength(line) <= 75) return line;
+  let result = '';
+  let bytes = 0;
+  for (const char of line) {
+    const size = Buffer.byteLength(char);
+    if (bytes + size > 75) {
+      result += '\r\n ';
+      bytes = 1;
+    }
+    result += char;
+    bytes += size;
+  }
+  return result;
 }
 
 /** Ngày giờ DB (giờ VN, dạng 'YYYY-MM-DD HH:mm:ss') → UTC dạng iCalendar 20261220T110000Z. */
@@ -92,12 +109,43 @@ function buildIcs(ev, uid) {
     'END:VEVENT',
     'END:VCALENDAR',
     '',
-  ].join('\r\n');
+  ]
+    .map(foldIcsLine)
+    .join('\r\n');
+}
+
+async function sendTicketEmail(rows) {
+  const first = rows[0];
+  const tickets = [];
+  const attachments = [];
+  for (const [i, t] of rows.entries()) {
+    const png = await QRCode.toBuffer(t.qr_token, { width: 360, margin: 2, errorCorrectionLevel: 'M' });
+    const cid = `qr-${t.id}@sems`;
+    attachments.push({
+      filename: `ve-${i + 1}-${first.order_code}.png`,
+      content: png,
+      contentType: 'image/png',
+      cid,
+    });
+    tickets.push({ id: t.id, type: t.ticket_type, cid, link: `${env.appUrl}/me/tickets/${t.id}` });
+  }
+  attachments.push({
+    filename: `${first.slug}.ics`,
+    content: buildIcs(first, first.order_code),
+    contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+  });
+  return mailer.sendMail({
+    to: first.email,
+    subject: `Vé của bạn: ${first.title}`,
+    template: 'tickets',
+    data: { name: first.full_name, event: first, tickets, orderCode: first.order_code },
+    attachments,
+  });
 }
 
 /**
- * Gửi email vé (mỗi vé một mã QR đính kèm dạng ảnh nhúng) + file .ics, và thông báo trong web.
- * Gọi sau khi vé được phát hành: vé miễn phí (ngay sau sp_register_ticket), vé có phí (IPN VNPay, P4.05).
+ * Phát thông báo trên web độc lập với việc tạo ảnh QR, file .ics và gửi email.
+ * Chỉ gọi khi sp_register_ticket đã phát vé. Đơn giữ chỗ không có mã QR.
  * Không ném lỗi: gửi mail lỗi chỉ ghi log, vé vẫn hợp lệ.
  */
 async function deliverTickets(orderId) {
@@ -118,37 +166,20 @@ async function deliverTickets(orderId) {
     );
     if (!rows.length) return { sent: false };
     const first = rows[0];
-    const tickets = [];
-    const attachments = [];
-    for (const [i, t] of rows.entries()) {
-      const png = await QRCode.toBuffer(t.qr_token, { width: 360, margin: 2, errorCorrectionLevel: 'M' });
-      const cid = `qr-${t.id}@sems`;
-      attachments.push({
-        filename: `ve-${i + 1}-${first.order_code}.png`,
-        content: png,
-        contentType: 'image/png',
-        cid,
-      });
-      tickets.push({ id: t.id, type: t.ticket_type, cid, link: `${env.appUrl}/me/tickets/${t.id}` });
+    const [mail, notification] = await Promise.allSettled([
+      sendTicketEmail(rows),
+      notify.send(first.user_id, {
+        type: 'ticket_issued',
+        title: `Đã phát hành ${rows.length} vé: ${first.title}`.slice(0, 200),
+        body: 'Mở mục Vé của tôi để xem mã QR và thông tin tham gia.',
+        link: rows.length === 1 ? `/me/tickets/${first.id}` : '/me/tickets',
+      }),
+    ]);
+    if (notification.status === 'rejected') {
+      console.error(`[tickets] thông báo vé của đơn ${orderId} lỗi:`, notification.reason.message);
     }
-    attachments.push({
-      filename: `${first.slug}.ics`,
-      content: buildIcs(first, first.order_code),
-      contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
-    });
-    await mailer.sendMail({
-      to: first.email,
-      subject: `Vé của bạn: ${first.title}`,
-      template: 'tickets',
-      data: { name: first.full_name, event: first, tickets, orderCode: first.order_code },
-      attachments,
-    });
-    await notify.send(first.user_id, {
-      type: 'ticket_issued',
-      title: `Đã phát hành ${rows.length} vé: ${first.title}`.slice(0, 200),
-      body: 'Mã QR đã gửi qua email và có trong mục Vé của tôi.',
-      link: rows.length === 1 ? `/me/tickets/${first.id}` : '/me/tickets',
-    });
+    if (mail.status === 'rejected') throw mail.reason;
+    if (mail.value.preview) return { sent: false, preview: true, tickets: rows.length };
     return { sent: true, tickets: rows.length };
   } catch (err) {
     console.error(`[tickets] gửi vé của đơn ${orderId} lỗi:`, err.message);
@@ -158,7 +189,7 @@ async function deliverTickets(orderId) {
 
 // ------------------------------------------------------------------ P4.04: đăng ký
 
-/** POST /api/tickets/register. Trả { order_code, status, payment_url?, ticket_ids } theo API_CONTRACT. */
+/** POST /api/tickets/register. Vé miễn phí phát hành ngay, đơn có phí chỉ giữ chỗ. */
 async function register(userId, ticketTypeId, quantity) {
   const [[order]] = await db.callProc('sp_register_ticket', [userId, ticketTypeId, quantity, 'web']);
   const ticketIds = order.ticket_ids ? String(order.ticket_ids).split(',').map(Number) : [];
@@ -169,7 +200,6 @@ async function register(userId, ticketTypeId, quantity) {
   return {
     order_code: order.order_code,
     status: 'pending',
-    payment_url: `/checkout/${order.order_code}`,
     expires_at: order.expires_at,
     ticket_ids: [],
   };
@@ -182,8 +212,10 @@ const TICKET_COLUMNS = `
   e.id AS event_id, e.slug, e.title, e.cover_url, e.mode, e.online_url, e.start_at, e.end_at, e.status AS event_status,
   v.name AS venue, v.address,
   c.checked_in_at,
-  e.start_at > NOW() + INTERVAL 24 HOUR AS can_cancel_time,
-  (c.checked_in_at IS NOT NULL AND NOW() <= e.end_at + INTERVAL 7 DAY) AS can_feedback_time`;
+  e.start_at >= NOW() + INTERVAL 24 HOUR AS can_cancel_time,
+  (c.checked_in_at IS NOT NULL AND e.status IN ('published', 'ended')
+    AND NOW() BETWEEN e.start_at AND e.end_at + INTERVAL 7 DAY
+    AND NOT EXISTS (SELECT 1 FROM feedbacks f WHERE f.event_id = t.event_id AND f.user_id = t.user_id)) AS can_feedback_time`;
 const TICKET_FROM = `
   FROM tickets t
   JOIN ticket_types tt ON tt.id = t.ticket_type_id
@@ -203,7 +235,7 @@ function shapeTicket(t) {
   };
 }
 
-/** C10: vé chia "sắp tới" (sự kiện chưa kết thúc) và "đã qua"; đơn đang chờ thanh toán. */
+/** C10: vé sắp tới, vé đã qua và đơn còn thời hạn giữ chỗ. */
 async function listMine(userId) {
   const rows = await db.query(
     `SELECT ${TICKET_COLUMNS}, e.end_at >= NOW() AS is_upcoming ${TICKET_FROM}

@@ -5,7 +5,9 @@
   if (!page) return;
   const eventId = Number(page.dataset.eventId);
   const $result = $('#ciResult');
+  const $submit = $('#manualForm [type="submit"]');
   let scanner = null;
+  let mode = 'idle';
   let busy = false;
   let lastToken = '';
   let lastAt = 0;
@@ -36,13 +38,12 @@
   async function checkin(token, method) {
     const now = Date.now();
     // Camera đọc liên tục: bỏ qua cùng một mã trong 3 giây và khi đang chờ server
-    if (busy || (token === lastToken && now - lastAt < 3000)) return;
+    if (busy || (mode === 'live' && method === 'qr' && token === lastToken && now - lastAt < 3000)) return false;
     busy = true;
-    lastToken = token;
-    lastAt = now;
+    $submit.prop('disabled', true);
+    $('#scanImage').prop('disabled', true);
     try {
-      const res = await api.post('/api/organizer/checkin', { event_id: eventId, qr_token: token, method });
-      const d = res;
+      const d = await api.post('/api/organizer/checkin', { event_id: eventId, qr_token: token, method });
       show(
         'ok',
         `Hợp lệ: ${d.attendee_name}`,
@@ -51,51 +52,139 @@
       $('#ciCount').text(d.checked_in_count);
       $('#ciTotal').text(d.total);
       log(true, `${d.attendee_name} (${d.ticket_type})`);
+      return true;
     } catch (err) {
       show('error', 'Từ chối', err.message);
       log(false, err.message);
+      return false;
     } finally {
+      lastToken = token;
+      lastAt = Date.now();
       busy = false;
+      $submit.prop('disabled', false);
+      $('#scanImage').prop('disabled', mode !== 'idle');
     }
   }
 
-  $('#manualForm').on('submit', function (e) {
+  $('#manualForm').on('submit', async function (e) {
     e.preventDefault();
-    const code = this.elements.qr_token.value.trim();
+    if (busy || mode === 'image') return;
+    const input = this.elements.qr_token;
+    const code = input.value.trim();
     if (!/^[0-9a-fA-F]{8,64}$/.test(code)) {
       show('error', 'Mã không hợp lệ', 'Mã vé gồm chữ số và chữ a–f, ít nhất 8 ký tự.');
       return;
     }
-    lastToken = '';
-    checkin(code, 'manual').then(() => {
-      this.elements.qr_token.value = '';
-      this.elements.qr_token.focus();
-    });
+    const accepted = await checkin(code, 'manual');
+    if (accepted && input.value.trim() === code) input.value = '';
+    input.focus();
   });
 
-  $('#scanStart').on('click', async () => {
-    if (typeof window.Html5Qrcode === 'undefined') {
-      ui.toast('Không tải được thư viện quét QR. Hãy dùng ô nhập mã tay.', 'error');
+  function setMode(next, hint) {
+    mode = next;
+    const camera = mode === 'starting' || mode === 'live' || mode === 'stopping';
+    $('#scanStart')
+      .toggleClass('d-none', camera)
+      .prop('disabled', mode !== 'idle');
+    $('#scanStop')
+      .toggleClass('d-none', !camera)
+      .prop('disabled', mode === 'stopping');
+    $('#scanImage').prop('disabled', busy || mode !== 'idle');
+    $('#scanHint').text(hint);
+  }
+
+  function canRead() {
+    if (mode !== 'idle') return false;
+    if (typeof window.Html5Qrcode === 'function') return true;
+    setMode('idle', 'Không tải được thư viện đọc QR. Hãy nhập mã trên vé bằng tay.');
+    return false;
+  }
+
+  function readCode(text) {
+    if (busy || document.hidden) return;
+    const token = String(text).trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(token)) {
+      show('error', 'Mã QR không hợp lệ', 'Hãy quét mã QR trên vé SEMS hoặc nhập mã tay.');
       return;
     }
-    scanner = scanner || new window.Html5Qrcode('qrReader');
+    return checkin(token, 'qr');
+  }
+
+  async function stopCamera() {
+    if (mode === 'starting') {
+      // Trình duyệt vẫn đang hỏi quyền. Dừng ngay sau khi có luồng, bỏ qua mọi mã trong lúc chờ.
+      setMode('stopping', 'Đang chờ trình duyệt đóng camera…');
+      return;
+    }
+    if (mode !== 'live') return;
+    setMode('stopping', 'Đang tắt camera…');
     try {
-      await scanner.start(
+      await scanner.stop();
+    } catch {
+      // Nếu thư viện dừng lỗi khi rời trang, vẫn phải trả camera cho thiết bị.
+      const video = document.querySelector('#qrReader video');
+      video?.srcObject?.getTracks().forEach((track) => track.stop());
+    } finally {
+      scanner = null;
+      setMode('idle', 'Đã tắt camera. Bạn có thể chọn ảnh QR hoặc nhập mã tay.');
+    }
+  }
+
+  $('#scanStart').on('click', async () => {
+    if (!canRead()) return;
+    if (!window.isSecureContext || !window.navigator.mediaDevices?.getUserMedia) {
+      setMode('idle', 'Camera cần HTTPS và trình duyệt hỗ trợ quét. Hãy chọn ảnh QR hoặc nhập mã tay.');
+      return;
+    }
+    setMode('starting', 'Hãy cho phép trình duyệt dùng camera.');
+    try {
+      const reader = new window.Html5Qrcode('qrReader');
+      scanner = reader;
+      await reader.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 240, height: 240 } },
-        (text) => checkin(String(text).trim(), 'qr'),
+        {
+          fps: 10,
+          qrbox(width, height) {
+            const size = Math.min(240, Math.floor(Math.min(width, height) * 0.8));
+            return { width: size, height: size };
+          },
+        },
+        (text) => {
+          if (mode === 'live' && scanner === reader) return readCode(text);
+        },
         () => {},
       );
-      $('#scanStart').addClass('d-none');
-      $('#scanStop').removeClass('d-none');
+      const cancelled = mode === 'stopping' || document.hidden;
+      setMode('live', 'Đưa mã QR trên vé vào khung. Tắt camera để chọn ảnh có sẵn.');
+      if (cancelled) await stopCamera();
     } catch {
-      ui.toast('Không mở được camera. Kiểm tra quyền camera của trình duyệt.', 'error');
+      scanner = null;
+      setMode('idle', 'Không mở được camera. Kiểm tra quyền truy cập, chọn ảnh QR hoặc nhập mã tay.');
     }
   });
 
-  $('#scanStop').on('click', async () => {
-    if (scanner) await scanner.stop().catch(() => {});
-    $('#scanStop').addClass('d-none');
-    $('#scanStart').removeClass('d-none');
+  $('#scanStop').on('click', stopCamera);
+  window.addEventListener('pagehide', stopCamera);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopCamera();
+  });
+
+  $('#scanImage').on('click', () => {
+    if (!busy && canRead()) document.getElementById('scanFile').click();
+  });
+  $('#scanFile').on('change', async function () {
+    const file = this.files[0];
+    this.value = '';
+    if (!file || busy || !canRead()) return;
+    setMode('image', 'Đang đọc mã QR trên thiết bị…');
+    try {
+      const reader = new window.Html5Qrcode('qrReader');
+      const text = await reader.scanFile(file, false);
+      await readCode(text);
+    } catch {
+      show('error', 'Không đọc được ảnh QR', 'Chọn ảnh rõ nét có một mã QR hoặc nhập mã trên vé.');
+    } finally {
+      setMode('idle', 'Ảnh QR được đọc ngay trên thiết bị. Bạn có thể chọn ảnh khác.');
+    }
   });
 })(jQuery);
