@@ -50,7 +50,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Aiven bắt mọi bảng (kể cả bảng tạm) có khoá chính và chạy sql_mode ANSI: thử với cùng cấu hình.
+      - name: Cấu hình MySQL giống Aiven
+        run: mysql -h 127.0.0.1 -uroot -pci -e "SET GLOBAL sql_require_primary_key = ON; SET GLOBAL sql_mode = 'ANSI,TRADITIONAL'"
       - run: npm run db:schema && npm run db:procedures && npm run db:seed
+      - name: Migration chạy lại được trên database đã có dữ liệu
+        run: npm run db:init && npm run db:init
       # Lần chạy đầu session store tự tạo bảng sessions; cũng kiểm tra luôn server khởi động được.
       - name: Khởi động server
         run: |
