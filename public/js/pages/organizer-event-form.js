@@ -60,6 +60,18 @@
     ui.toast([...messages].join(' · '), 'error');
   }
 
+  /** Server đã dời giờ các phiên theo sự kiện? Dữ liệu cũ trên trang đọc không được thì coi như không, việc lưu đã xong. */
+  function sessionsMoved(saved) {
+    if (!Array.isArray(saved)) return false;
+    try {
+      const before = new Map(JSON.parse(root.dataset.sessions).map((s) => [s.id, s.start_at]));
+      root.dataset.sessions = JSON.stringify(saved);
+      return saved.some((s) => before.has(s.id) && before.get(s.id) !== s.start_at);
+    } catch {
+      return false;
+    }
+  }
+
   async function save(form, submitter, payload) {
     if (saving) return;
     if (conflict && !conflict.hidden) {
@@ -79,14 +91,17 @@
         window.location.replace(editUrl(res.event.id, destination || 'info'));
         return;
       }
-      await api.put(`/api/organizer/events/${eventId}`, { step, ...payload });
+      const res = await api.put(`/api/organizer/events/${eventId}`, { step, ...payload });
       changes?.postMessage(step);
+      const moved = step === 'info' && sessionsMoved(res.sessions);
+      const movedText = 'Đã lưu. Các phiên trong lịch trình được dời theo giờ mới, hãy xem lại ở bước 2.';
+      if (moved && destination) ui.toastNext(movedText, 'info');
       if (destination) {
         savedUrl = editUrl(eventId, step);
         window.location.href = editUrl(eventId, destination);
         return;
       }
-      ui.toast('Đã lưu.', 'success');
+      ui.toast(moved ? movedText : 'Đã lưu.', moved ? 'info' : 'success');
       if (step === 'sessions' || step === 'tickets') {
         window.location.reload();
         return;

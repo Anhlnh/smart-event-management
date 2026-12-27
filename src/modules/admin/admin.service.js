@@ -263,8 +263,16 @@ const slugConflict = () =>
     { field: 'slug', message: 'Slug đã tồn tại' },
   ]);
 
+/** So tên theo collation của bảng: không phân biệt hoa thường và dấu, khớp uq_cat_name. */
+async function assertNameFree(name, exceptId = 0) {
+  if (await db.one('SELECT id FROM categories WHERE name = ? AND id <> ?', [name, exceptId])) {
+    throw new AppError('CONFLICT', 'Đã có danh mục tên này', 409, [{ field: 'name', message: 'Tên đã tồn tại' }]);
+  }
+}
+
 async function createCategory(adminId, input) {
   const d = categoryData(input);
+  await assertNameFree(d.name);
   if (await slugTaken(d.slug)) throw slugConflict();
   const { insertId } = await db.query(
     'INSERT INTO categories (name, slug, is_active, sort_order) VALUES (?, ?, ?, ?)',
@@ -279,6 +287,7 @@ async function updateCategory(adminId, id, input) {
   if (!(await db.one('SELECT id FROM categories WHERE id = ?', [id])))
     throw AppError.notFound('Không tìm thấy danh mục');
   const d = categoryData(input);
+  await assertNameFree(d.name, id);
   if (await slugTaken(d.slug, id)) throw slugConflict();
   await db.query('UPDATE categories SET name = ?, slug = ?, is_active = ?, sort_order = ? WHERE id = ?', [
     d.name,

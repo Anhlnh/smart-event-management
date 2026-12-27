@@ -257,8 +257,8 @@ async function main() {
     // Job nhắc lịch + huỷ đơn quá hạn.
     const jobs = require('../../src/services/jobs');
     const ev = await db.query(
-      `INSERT INTO events (organizer_id, category_id, title, slug, mode, start_at, end_at, status, published_at)
-       VALUES (1, 1, 'Sự kiện nhắc lịch (kiểm thử)', CONCAT('nhac-lich-', UUID_SHORT()), 'online',
+      `INSERT INTO events (organizer_id, category_id, title, slug, mode, online_url, start_at, end_at, status, published_at)
+       VALUES (1, 1, 'Sự kiện nhắc lịch (kiểm thử)', CONCAT('nhac-lich-', UUID_SHORT()), 'online', 'https://meet.example.com/thu',
                CURDATE() + INTERVAL 1 DAY + INTERVAL 9 HOUR, CURDATE() + INTERVAL 1 DAY + INTERVAL 11 HOUR, 'published', NOW())`,
     );
     createdEvents.push(ev.insertId);
@@ -282,6 +282,36 @@ async function main() {
     const sold = await db.one('SELECT sold FROM ticket_types WHERE id = ?', [tt.insertId]);
     assert.equal(sold.sold, 0, 'đơn quá hạn trả lại chỗ');
     console.info('  ✔ Job nhắc lịch ngày mai (không trùng) và huỷ đơn quá hạn 15 phút trả lại chỗ');
+
+    // Vòng đời F22: sự kiện published đã qua giờ kết thúc rời danh sách "Sắp diễn ra" ngay, rồi job đổi sang ended.
+    const eventsService = require('../../src/modules/events/events.service');
+    const addEvent = async (from, to) => {
+      const { insertId } = await db.query(
+        `INSERT INTO events (organizer_id, category_id, title, slug, mode, online_url, start_at, end_at, status, published_at)
+         VALUES (1, 1, 'Sự kiện vòng đời (kiểm thử)', CONCAT('vong-doi-', UUID_SHORT()), 'online', 'https://meet.example.com/thu',
+                 NOW() + INTERVAL ? MINUTE, NOW() + INTERVAL ? MINUTE, 'published', NOW())`,
+        [from, to],
+      );
+      createdEvents.push(insertId);
+      return insertId;
+    };
+    const statusOf = async (id) => (await db.one('SELECT status FROM events WHERE id = ?', [id])).status;
+    const finished = await addEvent(-120, -1);
+    const running = await addEvent(-60, 60);
+    const listed = async (filters) => {
+      const { items } = await eventsService.listPublished(filters, { page: 1, limit: 500, offset: 0 });
+      return items.map((e) => e.id);
+    };
+    const current = await listed({});
+    assert.ok(!current.includes(finished), 'sự kiện đã qua không nằm trong Sắp diễn ra');
+    assert.ok(current.includes(running), 'sự kiện đang diễn ra vẫn nằm trong danh sách');
+    assert.ok((await listed({ time: 'past' })).includes(finished));
+    assert.ok((await jobs.endFinishedEvents()) >= 1);
+    assert.equal(await statusOf(finished), 'ended');
+    assert.equal(await statusOf(running), 'published');
+    assert.equal(await jobs.endFinishedEvents(), 0, 'chạy lại không đổi thêm');
+    assert.ok((await listed({ time: 'past' })).includes(finished), 'ended vẫn xem được ở Đã diễn ra');
+    console.info('  ✔ Sự kiện đã qua rời danh sách sắp diễn ra và được chuyển sang ended');
     console.info('Tất cả kiểm thử đều qua.');
   } finally {
     if (created.length) await db.query('DELETE FROM notifications WHERE id IN (?)', [created]);

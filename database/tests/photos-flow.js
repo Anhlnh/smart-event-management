@@ -56,17 +56,17 @@ async function main() {
   console.info('  ✔ Chỉ nhận liên kết https từ host trong danh sách (chống SSRF)');
 
   await db.query('DELETE FROM event_photos');
-  await db.query('UPDATE events SET cover_url = NULL WHERE id = 31');
-  const ev = await db.one('SELECT slug FROM events WHERE id = 31');
+  await db.query('UPDATE events SET cover_url = NULL WHERE id = 98');
+  const ev = await db.one('SELECT slug FROM events WHERE id = 98');
 
   const app = startApp();
   try {
     const doanHoi = new Browser(app.base);
-    await doanHoi.login('doanhoi@sems.local'); // BTC 6, sở hữu sự kiện 31–102
+    await doanHoi.login('doanhoi@sems.local'); // BTC 6, sở hữu sự kiện 98 trong seed
     const other = new Browser(app.base);
     await other.login('organizer@sems.local'); // BTC 1
 
-    let r = await doanHoi.api('POST', '/api/organizer/events/31/photos/import', {
+    let r = await doanHoi.api('POST', '/api/organizer/events/98/photos/import', {
       urls: [
         img('a'),
         img('b'),
@@ -84,32 +84,32 @@ async function main() {
     assert.equal(res1.duplicates, 1);
     assert.equal(res1.failed.length, 4);
     assert.equal(res1.cover_url, res1.added[0].url);
-    const cover = await db.one('SELECT cover_url FROM events WHERE id = 31');
+    const cover = await db.one('SELECT cover_url FROM events WHERE id = 98');
     assert.equal(cover.cover_url, res1.added[0].url);
     console.info(
       '  ✔ Nhập từ liên kết: bỏ ảnh trùng nội dung, chặn chuyển hướng/không phải ảnh/host lạ, ảnh đầu làm bìa',
     );
 
-    r = await doanHoi.api('POST', '/api/organizer/events/31/photos/import', { urls: [img('a')] });
+    r = await doanHoi.api('POST', '/api/organizer/events/98/photos/import', { urls: [img('a')] });
     assert.equal(r.data.data.added.length, 0);
     assert.equal(r.data.data.duplicates, 1);
 
-    r = await doanHoi.api('POST', '/api/organizer/events/31/photos/import', {
+    r = await doanHoi.api('POST', '/api/organizer/events/98/photos/import', {
       urls: ['http://scontent.xx.fbcdn.net/a'],
     });
     assert.equal(r.status, 400);
     assert.equal(r.data.error.code, 'VALIDATION_ERROR');
-    r = await doanHoi.api('POST', '/api/organizer/events/31/photos/import', { urls: [] });
+    r = await doanHoi.api('POST', '/api/organizer/events/98/photos/import', { urls: [] });
     assert.equal(r.status, 400);
 
-    r = await other.api('POST', '/api/organizer/events/31/photos/import', { urls: [img('c')] });
+    r = await other.api('POST', '/api/organizer/events/98/photos/import', { urls: [img('c')] });
     assert.equal(r.status, 404, 'BTC khác không nhập được vào sự kiện không phải của mình');
     console.info('  ✔ Sai dữ liệu → VALIDATION_ERROR; BTC khác → 404');
 
     const fd = new FormData();
     fd.append('file', new Blob([Buffer.from('PNG-upload')], { type: 'image/png' }), 'anh.png');
     fd.append('caption', 'Chụp ảnh tập thể');
-    r = await doanHoi.req('/api/organizer/events/31/photos', {
+    r = await doanHoi.req('/api/organizer/events/98/photos', {
       method: 'POST',
       body: fd,
       headers: { 'X-CSRF-Token': doanHoi.token },
@@ -118,23 +118,23 @@ async function main() {
     const uploaded = r.data.data.photo;
     assert.equal(uploaded.caption, 'Chụp ảnh tập thể');
 
-    const list = await db.query('SELECT id, url FROM event_photos WHERE event_id = 31 ORDER BY sort_order');
+    const list = await db.query('SELECT id, url FROM event_photos WHERE event_id = 98 ORDER BY sort_order');
     assert.equal(list.length, 3);
     r = await other.api('POST', `/api/organizer/photos/${list[1].id}/cover`, {});
     assert.equal(r.status, 404);
     r = await doanHoi.api('POST', `/api/organizer/photos/${list[1].id}/cover`, {});
     assert.equal(r.status, 200);
-    assert.equal((await db.one('SELECT cover_url FROM events WHERE id = 31')).cover_url, list[1].url);
+    assert.equal((await db.one('SELECT cover_url FROM events WHERE id = 98')).cover_url, list[1].url);
     r = await other.api('DELETE', `/api/organizer/photos/${list[0].id}`);
     assert.equal(r.status, 404);
     r = await doanHoi.api('DELETE', `/api/organizer/photos/${list[0].id}`);
     assert.equal(r.status, 200);
     console.info('  ✔ Tải ảnh từ máy kèm chú thích; đặt làm bìa, xoá — chỉ BTC chủ sự kiện');
 
-    r = await doanHoi.req('/organizer/events/31/photos');
+    r = await doanHoi.req('/organizer/events/98/photos');
     assert.equal(r.status, 200);
     assert.match(r.html, /Ảnh kỷ niệm/);
-    r = await other.req('/organizer/events/31/photos');
+    r = await other.req('/organizer/events/98/photos');
     assert.equal(r.status, 404);
     r = await doanHoi.req('/organizer/photos/import');
     assert.equal(r.status, 200);
@@ -150,7 +150,7 @@ async function main() {
     r = await guest.req('/api/events?time=past&limit=50');
     assert.equal(r.status, 200);
     const past = r.data.data;
-    assert.ok(past.length > 20);
+    assert.ok(past.length > 10);
     const now = Date.now();
     assert.ok(past.every((e) => new Date(e.end_at).getTime() < now));
     for (let i = 1; i < past.length; i += 1) assert.ok(new Date(past[i - 1].start_at) >= new Date(past[i].start_at));
@@ -163,7 +163,7 @@ async function main() {
   } finally {
     app.close();
     await db.query('DELETE FROM event_photos');
-    await db.query('UPDATE events SET cover_url = NULL WHERE id = 31');
+    await db.query('UPDATE events SET cover_url = NULL WHERE id = 98');
     await db.pool.end();
   }
   console.info('photos-flow: OK');

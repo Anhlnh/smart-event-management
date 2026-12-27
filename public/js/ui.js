@@ -1,5 +1,6 @@
 /* ui.js — tiện ích giao diện dùng chung (Bootstrap 5).
    ui.toast('Đã lưu', 'success' | 'error' | 'info');
+   ui.toastNext('Đã đăng ký', 'success') — hiện ở trang kế tiếp; gọi ngay trước khi chuyển hoặc tải lại trang.
    if (await ui.confirm('Huỷ vé này?', { okText: 'Huỷ vé', danger: true })) { … }
    ui.setLoading(buttonEl, true) — khoá nút và hiện spinner khi đang gửi. */
 (function (window, document) {
@@ -35,6 +36,27 @@
     const t = new window.bootstrap.Toast(el, { delay: 4000 });
     el.addEventListener('hidden.bs.toast', () => el.remove());
     t.show();
+  }
+
+  const NEXT_KEY = 'sems-toast-next';
+  /** Thông báo cho trang sau: toast() gọi ngay trước khi chuyển trang sẽ mất cùng trang cũ. */
+  function toastNext(message, type = 'info') {
+    try {
+      window.sessionStorage.setItem(NEXT_KEY, JSON.stringify({ message, type }));
+    } catch {
+      // Trình duyệt chặn sessionStorage: trang sau vẫn hiện đúng dữ liệu, chỉ thiếu thông báo.
+    }
+  }
+  function showPendingToast() {
+    try {
+      const saved = window.sessionStorage.getItem(NEXT_KEY);
+      if (!saved) return;
+      window.sessionStorage.removeItem(NEXT_KEY);
+      const { message, type } = JSON.parse(saved);
+      toast(message, type);
+    } catch {
+      // Dữ liệu hỏng hoặc bị chặn: bỏ qua.
+    }
   }
 
   function confirm(message, { title = 'Xác nhận', okText = 'Đồng ý', cancelText = 'Huỷ', danger = false } = {}) {
@@ -78,5 +100,6 @@
     }
   }
 
-  window.ui = { toast, confirm, setLoading, escapeHtml };
+  window.ui = { toast, toastNext, confirm, setLoading, escapeHtml };
+  showPendingToast();
 })(window, document);

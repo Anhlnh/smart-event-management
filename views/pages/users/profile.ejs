@@ -1,10 +1,13 @@
 <%# C23 — Hồ sơ của tôi (F04): tên, SĐT, avatar ≤ 2 MB. Avatar tải bằng public/js/pages/users-profile.js %>
 <%- include('../../partials/head', { title }) %>
 <%- include('../../partials/header') %>
-<main class="container py-4">
+<main id="main" class="container pb-4">
   <div class="row justify-content-center">
     <div class="col-12 col-lg-8">
-      <h1 class="h4 mb-3">Hồ sơ của tôi</h1>
+      <div class="ss-page-head">
+        <span class="ss-eyebrow">Tài khoản</span>
+        <h1>Hồ sơ của tôi</h1>
+      </div>
       <div class="ss-card p-4 mb-3">
         <div class="d-flex flex-wrap align-items-center gap-3">
           <% if (profile.avatar_url) { %>
@@ -39,7 +42,7 @@
           </div>
           <div class="mb-3">
             <label class="form-label" for="f-phone">Số điện thoại <span class="text-secondary">(không bắt buộc)</span></label>
-            <input class="form-control <%= errors.phone ? 'is-invalid' : '' %>" id="f-phone" name="phone" type="tel"
+            <input class="form-control <%= errors.phone ? 'is-invalid' : '' %>" id="f-phone" name="phone" type="tel" maxlength="20"
                    value="<%= old.phone || '' %>" autocomplete="tel" <% if (errors.phone) { %>aria-describedby="e-phone"<% } %>>
             <% if (errors.phone) { %><div class="invalid-feedback" id="e-phone"><%= errors.phone %></div><% } %>
           </div>

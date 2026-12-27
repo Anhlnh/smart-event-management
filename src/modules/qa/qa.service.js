@@ -97,7 +97,12 @@ async function ask(actor, { qa_session_id: qaSessionId, content, display_name: d
   const details = [];
   if (!text) details.push({ field: 'content', message: 'Nhập câu hỏi' });
   else if (text.length > 300) details.push({ field: 'content', message: 'Câu hỏi tối đa 300 ký tự' });
-  const name = actor.user ? actor.user.full_name : typeof displayName === 'string' ? displayName.trim() : '';
+  // Họ tên tài khoản dài tới 100 ký tự, cột display_name chỉ 60: cắt bớt thay vì không cho hỏi.
+  const name = actor.user
+    ? [...actor.user.full_name].slice(0, 60).join('').trim()
+    : typeof displayName === 'string'
+      ? displayName.trim()
+      : '';
   if (!name) details.push({ field: 'display_name', message: 'Nhập tên hiển thị' });
   else if (name.length > 60) details.push({ field: 'display_name', message: 'Tên tối đa 60 ký tự' });
   if (details.length) throw new AppError('VALIDATION_ERROR', details[0].message, 400, details);

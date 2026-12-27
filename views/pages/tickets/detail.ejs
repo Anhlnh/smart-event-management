@@ -1,7 +1,7 @@
 <%# C11 — Chi tiết vé, mã QR lớn để check-in (F15). JS: public/js/pages/tickets-detail.js %>
 <%- include('../../partials/head', { title }) %>
 <%- include('../../partials/header') %>
-<main class="container py-4">
+<main id="main" class="container py-4">
   <a class="small" href="/me/tickets">← Vé của tôi</a>
   <div class="row justify-content-center mt-2">
     <div class="col-12 col-md-8 col-lg-6">
@@ -16,11 +16,11 @@
           <div class="alert alert-secondary"><%= ticket.status === 'refund_pending' ? 'Vé đã huỷ, đang chờ hoàn tiền.' : 'Vé đã huỷ.' %></div>
         <% } %>
         <table class="table table-sm text-start small mb-3">
-          <tr><th class="text-secondary fw-normal">Loại vé</th><td><%= ticket.ticket_type %> · <%= fmtMoney(ticket.price) %></td></tr>
-          <tr><th class="text-secondary fw-normal">Mã đơn</th><td><%= ticket.order_code %></td></tr>
-          <tr><th class="text-secondary fw-normal">Địa điểm</th><td><%= ticket.mode === 'online' ? 'Trực tuyến' : [ticket.venue, ticket.address].filter(Boolean).join(', ') %></td></tr>
+          <tr><th class="text-secondary fw-normal text-nowrap pe-3">Loại vé</th><td><%= ticket.ticket_type %> · <%= fmtMoney(ticket.price) %></td></tr>
+          <tr><th class="text-secondary fw-normal text-nowrap pe-3">Mã đơn</th><td><%= ticket.order_code %></td></tr>
+          <tr><th class="text-secondary fw-normal text-nowrap pe-3">Địa điểm</th><td><%= ticket.mode === 'online' ? 'Trực tuyến' : [ticket.venue, ticket.address].filter(Boolean).join(', ') %></td></tr>
           <% if (ticket.mode !== 'offline' && ticket.online_url && ticket.status === 'valid') { %>
-            <tr><th class="text-secondary fw-normal">Link tham gia</th><td><a href="<%= ticket.online_url %>" rel="noopener" target="_blank">Mở link</a></td></tr>
+            <tr><th class="text-secondary fw-normal text-nowrap pe-3">Link tham gia</th><td><a href="<%= ticket.online_url %>" rel="noopener" target="_blank">Mở link</a></td></tr>
           <% } %>
         </table>
         <div class="d-flex flex-wrap gap-2 justify-content-center">

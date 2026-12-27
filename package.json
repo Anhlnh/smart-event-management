@@ -6,7 +6,7 @@
   "main": "src/server.js",
   "type": "commonjs",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "nodemon src/server.js",
@@ -17,8 +17,9 @@
     "db:check": "node scripts/db-check.js",
     "db:schema": "node scripts/db-run.js database/schema.sql",
     "db:init": "node scripts/db-init.js",
-    "db:procedures": "node scripts/db-run.js database/procedures.sql",
+    "db:procedures": "node scripts/db-run.js database/procedures.sql && node scripts/db-run.js database/triggers.sql",
     "db:seed": "node scripts/db-run.js database/seed.sql",
+    "db:seed:eval": "node scripts/db-run.js scripts/evaluation/datasets/seed_eval.sql",
     "test:race": "node database/tests/race.js",
     "test:rag": "node database/tests/rag-indexer.js",
     "ai:check": "node scripts/ai-check.js",
@@ -26,14 +27,17 @@
     "test:auth": "node database/tests/auth-flow.js",
     "test:upload": "node database/tests/upload.js",
     "test:sockets": "node database/tests/sockets.js",
-    "test": "npm run test:race && npm run test:auth && npm run test:upload && npm run test:sockets && npm run test:rag && npm run test:tickets && npm run test:organizer && npm run test:account && npm run test:ai && npm run test:search && npm run test:photos && npm run test:security",
+    "test:unit": "node --test \"database/tests/*.test.js\" \"scripts/**/*.test.js\"",
+    "test": "npm run test:unit && npm run test:race && npm run test:auth && npm run test:upload && npm run test:sockets && npm run test:rag && npm run test:tickets && npm run test:organizer && npm run test:account && npm run test:ai && npm run test:search && npm run test:photos && npm run test:constraints && npm run test:input && npm run test:security",
     "test:tickets": "node database/tests/tickets-flow.js",
     "test:organizer": "node database/tests/organizer-event-flow.js",
     "test:account": "node database/tests/account-flow.js",
     "test:ai": "node database/tests/ai-flow.js",
     "test:search": "node database/tests/search.js",
     "test:security": "node database/tests/security.js",
-    "test:photos": "node database/tests/photos-flow.js"
+    "test:photos": "node database/tests/photos-flow.js",
+    "test:constraints": "node database/tests/constraints.js",
+    "test:input": "node database/tests/bad-input.js"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

@@ -1,5 +1,6 @@
 // Luật kiểm tra input của khu quản trị (P6.08).
 const { body, param, query } = require('express-validator');
+const { text, integer } = require('../../utils/inputRules');
 const { EVENT_STATUSES, REPORT_STATUSES, AI_FEATURES } = require('./admin.service');
 
 const idParam = [param('id').isInt({ min: 1 }).withMessage('Mã không hợp lệ').toInt()];
@@ -7,14 +8,11 @@ const idParam = [param('id').isInt({ min: 1 }).withMessage('Mã không hợp l�
 const reviewRules = [
   ...idParam,
   body('decision').isIn(['approve', 'reject']).withMessage('Quyết định phải là approve hoặc reject'),
-  body('reason')
-    .if(body('decision').equals('reject'))
-    .trim()
-    .notEmpty()
-    .withMessage('Cần nhập lý do từ chối')
-    .bail()
-    .isLength({ max: 500 })
-    .withMessage('Lý do tối đa 500 ký tự'),
+  text(body('reason').if(body('decision').equals('reject')), {
+    min: 1,
+    max: 500,
+    message: 'Cần nhập lý do từ chối, tối đa 500 ký tự',
+  }),
 ];
 
 const listEventsRules = [
@@ -40,27 +38,12 @@ const listUsersRules = [
 
 // ---- P6.09 ----
 const categoryRules = [
-  body('name')
-    .trim()
-    .notEmpty()
-    .withMessage('Cần nhập tên danh mục')
-    .bail()
-    .isLength({ max: 80 })
-    .withMessage('Tên tối đa 80 ký tự'),
-  body('slug')
-    .optional({ values: 'falsy' })
-    .trim()
-    .isLength({ max: 100 })
-    .withMessage('Slug tối đa 100 ký tự')
-    .bail()
+  text(body('name'), { min: 1, max: 80, message: 'Tên danh mục 1–80 ký tự' }),
+  text(body('slug').optional({ values: 'falsy' }), { max: 100, message: 'Slug tối đa 100 ký tự' })
     .matches(/^[a-z0-9-]+$/)
     .withMessage('Slug chỉ gồm chữ thường không dấu, số và dấu gạch ngang'),
   body('is_active').optional().isBoolean().withMessage('is_active phải là true/false').toBoolean(),
-  body('sort_order')
-    .optional({ values: 'falsy' })
-    .isInt({ min: 0, max: 9999 })
-    .withMessage('Thứ tự từ 0 đến 9999')
-    .toInt(),
+  integer(body('sort_order').optional({ values: 'falsy' }), { max: 9999, message: 'Thứ tự từ 0 đến 9999' }),
 ];
 
 const moderateRules = [
@@ -69,20 +52,8 @@ const moderateRules = [
 ];
 
 const kbRules = [
-  body('title')
-    .trim()
-    .notEmpty()
-    .withMessage('Cần nhập tiêu đề')
-    .bail()
-    .isLength({ max: 200 })
-    .withMessage('Tiêu đề tối đa 200 ký tự'),
-  body('content')
-    .trim()
-    .notEmpty()
-    .withMessage('Cần nhập nội dung')
-    .bail()
-    .isLength({ max: 20000 })
-    .withMessage('Nội dung tối đa 20.000 ký tự'),
+  text(body('title'), { min: 1, max: 200, message: 'Tiêu đề 1–200 ký tự' }),
+  text(body('content'), { min: 1, max: 20000, message: 'Nội dung 1–20.000 ký tự' }),
   body('is_active').optional().isBoolean().withMessage('is_active phải là true/false').toBoolean(),
 ];
 

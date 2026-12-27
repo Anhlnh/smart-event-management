@@ -53,6 +53,39 @@ async function tx(work) {
   }
 }
 
+const STATUS_BY_CODE = { VALIDATION_ERROR: 400, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409 };
+
+/** Lỗi SIGNAL 'CODE:Thông điệp' của procedure/trigger → AppError; lỗi khác → null. */
+function fromSignal(err) {
+  if (!err || err.sqlState !== '45000' || typeof err.sqlMessage !== 'string') return null;
+  const [code, ...rest] = err.sqlMessage.split(':');
+  return STATUS_BY_CODE[code] ? new AppError(code, rest.join(':').trim(), STATUS_BY_CODE[code]) : null;
+}
+
+/** Lỗi do DỮ LIỆU vi phạm ràng buộc của schema, không phải do server hỏng. */
+const DATA_ERRORS = {
+  ER_DATA_TOO_LONG: ['VALIDATION_ERROR', 'Nội dung nhập quá dài', 400],
+  ER_WARN_DATA_OUT_OF_RANGE: ['VALIDATION_ERROR', 'Số nhập vào quá lớn hoặc quá nhỏ', 400],
+  ER_TRUNCATED_WRONG_VALUE: ['VALIDATION_ERROR', 'Dữ liệu nhập không đúng định dạng', 400],
+  ER_TRUNCATED_WRONG_VALUE_FOR_FIELD: ['VALIDATION_ERROR', 'Dữ liệu nhập không đúng định dạng', 400],
+  ER_BAD_NULL_ERROR: ['VALIDATION_ERROR', 'Thiếu thông tin bắt buộc', 400],
+  ER_CHECK_CONSTRAINT_VIOLATED: ['VALIDATION_ERROR', 'Dữ liệu nhập không hợp lệ', 400],
+  ER_NO_REFERENCED_ROW_2: ['CONFLICT', 'Mục được chọn không còn tồn tại. Hãy tải lại trang', 409],
+  ER_ROW_IS_REFERENCED_2: ['CONFLICT', 'Mục này đang được dùng ở nơi khác nên không xoá được', 409],
+  ER_DUP_ENTRY: ['CONFLICT', 'Dữ liệu bị trùng với mục đã có', 409],
+  ER_LOCK_DEADLOCK: ['CONFLICT', 'Hệ thống đang bận, vui lòng thử lại', 409],
+  ER_LOCK_WAIT_TIMEOUT: ['CONFLICT', 'Hệ thống đang bận, vui lòng thử lại', 409],
+};
+
+/**
+ * Lớp chặn cuối, chỉ dùng ở src/middlewares/error.js: dữ liệu sai lọt qua validator mà bị MySQL từ chối thì trả 4xx.
+ * Service vẫn tự bắt err.code (vd ER_DUP_ENTRY) khi cần thông báo cụ thể hơn.
+ */
+function toDataError(err) {
+  const known = err && DATA_ERRORS[err.code];
+  return fromSignal(err) || (known ? new AppError(...known) : null);
+}
+
 /**
  * Gọi stored procedure: const [rows] = await db.callProc('sp_register_ticket', [userId, ticketTypeId, qty, 'web']).
  * Lỗi SIGNAL '45000' với MESSAGE_TEXT 'CODE:Thông điệp' được đổi thành AppError(CODE, Thông điệp).
@@ -65,13 +98,8 @@ async function callProc(name, args = [], conn = pool) {
     // mysql2 trả [rs1, rs2, ..., ResultSetHeader]; bỏ phần header cuối.
     return Array.isArray(result) ? result.filter(Array.isArray) : [];
   } catch (err) {
-    if (err.sqlState === '45000' && typeof err.sqlMessage === 'string') {
-      const [code, ...rest] = err.sqlMessage.split(':');
-      const statusByCode = { VALIDATION_ERROR: 400, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409 };
-      if (statusByCode[code]) throw new AppError(code, rest.join(':').trim(), statusByCode[code]);
-    }
-    throw err;
+    throw fromSignal(err) || err;
   }
 }
 
-module.exports = { pool, query, one, tx, callProc };
+module.exports = { pool, query, one, tx, callProc, toDataError };

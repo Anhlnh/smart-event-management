@@ -30,7 +30,7 @@
         <article class="ss-spotlight">
           <img src="<%= coverOf(f) %>" alt="" width="640" height="400">
           <div class="ss-spotlight-body">
-            <span class="ss-eyebrow">Nổi bật · <%= fmtDateTime(f.start_at) %></span>
+            <span class="ss-eyebrow">Nổi bật · <%= eventWhen(f) %></span>
             <h2><a class="stretched-link text-reset text-decoration-none" href="/events/<%= f.slug %>"><%= f.title %></a></h2>
             <span class="small text-secondary"><%= f.organizer_name %><%= f.price_from !== null && Number(f.price_from) === 0 ? ' · Miễn phí' : '' %></span>
           </div>

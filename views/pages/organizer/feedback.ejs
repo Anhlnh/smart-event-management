@@ -38,7 +38,7 @@
               <li class="ss-panel mb-2">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                   <span class="fw-semibold"><%= f.user_name %></span>
-                  <span class="text-warning" aria-label="<%= f.rating %> trên 5 sao"><% for (let i = 1; i <= 5; i++) { %><i class="bi <%= i <= f.rating ? 'bi-star-fill' : 'bi-star' %>" aria-hidden="true"></i><% } %></span>
+                  <span class="text-warning" role="img" aria-label="<%= f.rating %> trên 5 sao"><% for (let i = 1; i <= 5; i++) { %><i class="bi <%= i <= f.rating ? 'bi-star-fill' : 'bi-star' %>" aria-hidden="true"></i><% } %></span>
                   <% if (l) { %>
                     <span class="ss-badge <%= l.badge %>"><i class="bi <%= l.icon %>" aria-hidden="true"></i><%= l.label %><% if (f.sentiment_score !== null && f.sentiment_model !== 'rating') { %> · <%= Math.round(f.sentiment_score * 100) %>%<% } %></span>
                     <% if (f.sentiment_model === 'rating') { %><span class="small text-secondary">(theo số sao)</span><% } %>
