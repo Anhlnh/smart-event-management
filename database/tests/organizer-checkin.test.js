@@ -48,7 +48,7 @@ test('Không tra mã vé khi sự kiện không thuộc ban tổ chức', async 
   assert.equal(proc.mock.callCount(), 0);
 });
 
-function page(post) {
+function page(post, hardware = {}) {
   const fields = new Map();
   function $(selector) {
     if (!fields.has(selector)) {
@@ -70,6 +70,7 @@ function page(post) {
         'remove',
         'addClass',
         'removeClass',
+        'toggleClass',
         'append',
         'prependTo',
         'children',
@@ -84,24 +85,54 @@ function page(post) {
   const document = {
     getElementById: () => ({ dataset: { eventId: '12' } }),
     createTextNode: (text) => text,
+    addEventListener(name, handler) {
+      this[name] = handler;
+    },
+    querySelector: () => hardware.video,
   };
   let scan;
   class Html5Qrcode {
     start(camera, config, onScan) {
       scan = onScan;
+      return hardware.start?.(camera, config);
+    }
+    stop() {
+      return hardware.stop?.();
+    }
+    scanFile(file, showImage) {
+      return hardware.scanFile(file, showImage);
     }
   }
+  const window = {
+    Html5Qrcode,
+    isSecureContext: true,
+    navigator: { mediaDevices: { getUserMedia() {} } },
+    addEventListener(name, handler) {
+      this[name] = handler;
+    },
+    ...hardware.window,
+  };
   const input = { value: 'abcdef12', focus() {} };
   const form = $('#manualForm');
   form.elements = { qr_token: input };
-  script.runInNewContext({ jQuery: $, document, window: { Html5Qrcode }, api: { post } });
+  script.runInNewContext({ jQuery: $, document, window, api: { post } });
   return {
     input,
     button: $('#manualForm [type="submit"]'),
     detail: $('#ciDetail'),
     count: $('#ciCount'),
+    hint: $('#scanHint'),
+    title: $('#ciTitle'),
+    imageButton: $('#scanImage'),
     submit: () => form.submit({ preventDefault() {} }),
     start: () => $('#scanStart').click(),
+    stop: () => $('#scanStop').click(),
+    hide: () => {
+      document.hidden = true;
+      document.visibilitychange();
+    },
+    leave: () => window.pagehide(),
+    image: (file) => $('#scanFile').change.call({ files: [file] }),
     scan: (text) => scan(text),
   };
 }
@@ -158,4 +189,88 @@ test('Camera đọc liên tiếp cùng QR chỉ gửi một lần, QR kế tiế
   assert.equal(post.mock.calls[0].arguments[1].method, 'qr');
   assert.equal(post.mock.calls[1].arguments[1].qr_token, 'b'.repeat(64));
   assert.equal(view.input.value, 'abcdef12');
+});
+
+test('Không mở hai camera và tắt ngay khi quay lại từ hộp thoại quyền sau khi ẩn trang', async (t) => {
+  const permission = Promise.withResolvers();
+  const start = t.mock.fn(() => permission.promise);
+  const stop = t.mock.fn(async () => {});
+  const post = t.mock.fn(async () => accepted);
+  const view = page(post, { start, stop });
+  const opening = view.start();
+  await view.start();
+  assert.equal(start.mock.callCount(), 1);
+  assert.equal(view.imageButton.disabled, true);
+  const [, config] = start.mock.calls[0].arguments;
+  const box = config.qrbox(286, 161);
+  assert.ok(box.width === box.height && box.height <= 161);
+  view.hide();
+  await view.leave();
+  permission.resolve();
+  await opening;
+  await view.scan('a'.repeat(64));
+  assert.equal(post.mock.callCount(), 0);
+  assert.equal(stop.mock.callCount(), 1);
+  assert.equal(view.imageButton.disabled, false);
+});
+
+test('Tắt camera chặn kết quả cũ, trả luồng video ngay cả khi thư viện báo lỗi', async (t) => {
+  const post = t.mock.fn(async () => accepted);
+  const stopTrack = t.mock.fn();
+  const view = page(post, {
+    stop: async () => {
+      throw new Error('Camera lỗi');
+    },
+    video: { srcObject: { getTracks: () => [{ stop: stopTrack }] } },
+  });
+  await view.start();
+  await view.scan('https://example.invalid/');
+  await view.scan('a'.repeat(16));
+  assert.equal(view.title.label, 'Mã QR không hợp lệ');
+  await view.stop();
+  await view.scan('a'.repeat(64));
+  assert.equal(stopTrack.mock.callCount(), 1);
+  assert.equal(post.mock.callCount(), 0);
+  await view.start();
+  await view.leave();
+  assert.equal(stopTrack.mock.callCount(), 2);
+});
+
+test('Thiếu HTTPS, không tải được thư viện hoặc từ chối camera vẫn cho nhập mã tay', async (t) => {
+  for (const [hardware, hint] of [
+    [{ window: { isSecureContext: false } }, /HTTPS/],
+    [{ window: { Html5Qrcode: undefined } }, /thư viện/],
+    [{ start: () => Promise.reject(new Error('NotAllowedError')) }, /quyền truy cập/],
+  ]) {
+    const post = t.mock.fn(async () => accepted);
+    const view = page(post, hardware);
+    await view.start();
+    assert.match(view.hint.label, hint);
+    await view.submit();
+    assert.equal(post.mock.calls[0].arguments[1].method, 'manual');
+  }
+});
+
+test('Đọc ảnh tại chỗ, chặn ảnh lỗi và chỉ gửi mã vé khi camera đã tắt', async (t) => {
+  const post = t.mock.fn(async () => accepted);
+  const scanFile = t.mock.fn(async (file) => {
+    if (!file.code) throw new Error('Không đọc được');
+    return file.code;
+  });
+  const view = page(post, { scanFile });
+  await view.start();
+  await view.image({ code: 'a'.repeat(64) });
+  assert.equal(scanFile.mock.callCount(), 0);
+  await view.stop();
+  await view.image({});
+  assert.equal(view.title.label, 'Không đọc được ảnh QR');
+  await view.image({ code: 'https://example.invalid/' });
+  assert.equal(post.mock.callCount(), 0);
+  const file = { code: 'C'.repeat(64), name: 've.png' };
+  await view.image(file);
+  assert.deepEqual(scanFile.mock.calls.at(-1).arguments, [file, false]);
+  assert.equal(post.mock.callCount(), 1);
+  assert.deepEqual({ ...post.mock.calls[0].arguments[1] }, { event_id: 12, qr_token: 'c'.repeat(64), method: 'qr' });
+  assert.equal(view.count.label, 1);
+  assert.equal(view.imageButton.disabled, false);
 });

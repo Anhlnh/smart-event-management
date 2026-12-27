@@ -22,10 +22,12 @@
             <h2 id="scanHead" class="h6 fw-bold">Quét mã QR</h2>
             <div id="qrReader" class="ss-qr-reader mb-3"></div>
             <div class="d-flex flex-wrap gap-2">
-              <button class="btn btn-primary" type="button" id="scanStart"><i class="bi bi-camera me-1" aria-hidden="true"></i>Bật camera</button>
+              <button class="btn btn-primary" type="button" id="scanStart" aria-describedby="scanHint"><i class="bi bi-camera me-1" aria-hidden="true"></i>Bật camera</button>
               <button class="btn btn-outline-secondary d-none" type="button" id="scanStop"><i class="bi bi-stop-circle me-1" aria-hidden="true"></i>Tắt camera</button>
+              <button class="btn btn-outline-primary" type="button" id="scanImage" aria-describedby="scanHint"><i class="bi bi-image me-1" aria-hidden="true"></i>Chọn ảnh QR</button>
+              <input type="file" accept="image/*" id="scanFile" hidden aria-label="Chọn ảnh mã QR trên thiết bị">
             </div>
-            <p class="small text-secondary mt-2 mb-0">Trình duyệt cần quyền camera (HTTPS hoặc localhost).</p>
+            <p class="small text-secondary mt-2 mb-0" id="scanHint" role="status">Camera cần HTTPS hoặc localhost. Ảnh QR được đọc ngay trên thiết bị.</p>
           </section>
         </div>
         <div class="col-lg-6 vstack gap-3">

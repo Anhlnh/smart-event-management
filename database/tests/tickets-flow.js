@@ -81,6 +81,9 @@ async function testCheckin(staff, holder, eventId, [cancelledId, ticketId], othe
   assert.equal(page.status, 200);
   assert.match(page.html, /id="ciCount">1<\/span>/);
   assert.match(page.html, /id="ciTotal">1<\/span>/);
+  assert.match(page.html, /id="scanFile"/);
+  assert.match(page.html, /Chọn ảnh QR/);
+  assert.match(page.html, /id="manualCode"/);
   console.info('  ✔ Check-in nhập tay và QR, chặn mã sai sự kiện, QR thiếu, vé huỷ và quét lặp');
 }
 
