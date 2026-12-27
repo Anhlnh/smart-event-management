@@ -47,10 +47,12 @@ app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 app.use('/api/organizer/ai/posters/choose', express.json({ limit: '6mb' }));
 app.use(express.json({ limit: '1mb' }));
 
+const sessionStore = new MySQLStore({ createDatabaseTable: true, clearExpired: true }, db.pool);
+app.set('sessionStore', sessionStore);
 const sessionMiddleware = session({
   name: 'ss.sid',
   secret: env.sessionSecret,
-  store: new MySQLStore({ createDatabaseTable: true, clearExpired: true }, db.pool),
+  store: sessionStore,
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: 'lax', secure: !env.isDev, maxAge: 7 * 24 * 60 * 60 * 1000 },
