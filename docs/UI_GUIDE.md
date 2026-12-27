@@ -88,7 +88,7 @@ Dùng dữ liệu thử ở 360, 768 và 1280 px. Thử thêm 992 px khi sidebar
 | --- | --- | --- |
 | Bootstrap 5.3.9, Bootstrap Icons 1.13.2, jQuery 3.7.1 | nạp sẵn ở `head`/`scripts` | mọi trang |
 | hls.js 1.7.4 | `https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js` | C13 |
-| Chart.js 4.6.2 | `https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js` | O11, O12, A01 |
+| Chart.js 4.4.7 | `https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js` | O11, O12, A01 |
 | html5-qrcode 2.3.8 | `https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js` | O06 |
 | Socket.IO client | `/socket.io/socket.io.js` (server tự phục vụ) | trang có real-time |
 

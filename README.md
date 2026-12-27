@@ -123,6 +123,7 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 | `npm run db:check`                      | Kiểm tra kết nối Aiven qua TLS và đọc thử danh sách sự kiện                                |
 | `npm run db:schema` / `npm run db:seed` | Tạo bảng / nạp seed vào DB trong `.env` (xoá dữ liệu cũ!)                                  |
 | `npm run db:procedures`                 | Nạp lại procedure vé (chạy sau mỗi lần `db:schema`)                                        |
+| `npm run test:unit`                     | Kiểm thử đơn vị (`*.test.js`): chat, form, poster, tìm kiếm, script đánh giá               |
 | `npm run test:race`                     | Kiểm thử procedure vé: 100 người tranh 50 chỗ, huỷ, check-in                               |
 | `npm run test:rag`                      | Kiểm thử lập chỉ mục tài liệu AI03 (PDF/DOCX mẫu)                                          |
 | `npm run test:auth`                     | Kiểm thử đăng ký, đăng nhập, khoá tạm, quên mật khẩu                                       |

@@ -11,11 +11,14 @@
     announcement: 'bi-megaphone',
   };
 %>
-<main class="container py-4">
+<main id="main" class="container pb-4">
   <div class="row justify-content-center">
     <div class="col-12 col-lg-8">
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <h1 class="h4 mb-0">Thông báo</h1>
+      <div class="ss-page-head d-flex flex-wrap align-items-end justify-content-between gap-2">
+        <div>
+          <span class="ss-eyebrow">Tài khoản</span>
+          <h1>Thông báo</h1>
+        </div>
         <button class="btn btn-sm btn-outline-primary" type="button" data-read-all <%= meta.unread ? '' : 'disabled' %>>
           <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Đánh dấu tất cả đã đọc
         </button>

@@ -60,6 +60,7 @@ app.set('sessionMiddleware', sessionMiddleware); // Socket.IO dùng lại (src/s
 
 app.use(responseHelpers);
 app.locals.asset = locals.asset; // cả trang lỗi render trước middleware locals cũng dùng được
+app.locals.appUrl = env.appUrl; // partial head: đường dẫn tuyệt đối cho ảnh xem trước khi chia sẻ link
 app.use(locals);
 app.use(csrf);
 

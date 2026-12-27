@@ -621,10 +621,14 @@ h6,
   border-bottom: 1px solid var(--ss-border);
   scrollbar-width: none;
 }
+.nav-pills {
+  --bs-nav-pills-link-active-bg: var(--ss-primary);
+}
 .ss-tab {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
+  gap: 0.25rem;
   min-height: var(--ss-tap);
   padding-inline: 0.875rem;
   margin-bottom: -1px;
@@ -1272,6 +1276,7 @@ h6,
 @media (min-width: 992px) {
   .ss-nav .nav-link {
     padding-inline: 0.75rem !important;
+    white-space: nowrap;
   }
   .ss-nav .nav-link::after {
     content: '';
@@ -1306,6 +1311,19 @@ h6,
 @media (min-width: 992px) {
   .ss-search {
     width: 280px;
+  }
+  /* Menu ban tổ chức có 4 mục: ô tìm kiếm co lại để chữ trong menu không xuống dòng. */
+  .ss-header .offcanvas {
+    min-width: 0;
+  }
+  .ss-header .ss-search {
+    flex: 0 1 280px;
+    min-width: 150px;
+  }
+}
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .ss-header .ss-user-name {
+    display: none;
   }
 }
 .ss-search .bi {
@@ -1468,6 +1486,9 @@ h6,
   }
   .ss-sidebar .offcanvas-body {
     padding: 0;
+  }
+  .ss-sidebar-title {
+    padding-top: 1.5rem;
   }
 }
 .ss-shell-main {
@@ -2562,8 +2583,14 @@ h6,
 /* Ô danh mục */
 .ss-cat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+}
+/* 8 danh mục chia đều hai hàng bốn ô, không để lẻ ô ở hàng cuối. */
+@media (min-width: 768px) {
+  .ss-cat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .ss-cat-tile {
   display: flex;

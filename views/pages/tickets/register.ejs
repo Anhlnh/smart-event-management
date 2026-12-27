@@ -1,14 +1,16 @@
 <%# C07 — Chọn loại vé và số lượng (F12). JS: public/js/pages/tickets-register.js %>
 <%- include('../../partials/head', { title }) %>
 <%- include('../../partials/header') %>
-<main class="container py-4">
+<main id="main" class="container py-4">
   <nav aria-label="breadcrumb" class="small mb-2">
     <a href="/events/<%= event.slug %>">← Quay lại sự kiện</a>
   </nav>
   <div class="row g-4">
     <div class="col-12 col-lg-7">
-      <h1 class="h4 mb-1">Đăng ký vé</h1>
-      <p class="text-secondary mb-4"><%= event.title %></p>
+      <div class="ss-page-head pt-2">
+        <h1>Đăng ký vé</h1>
+        <p class="text-secondary mb-0"><%= event.title %></p>
+      </div>
       <% if (!event.upcoming) { %>
         <div class="alert alert-warning">Sự kiện đã bắt đầu, không thể đăng ký thêm.</div>
       <% } else if (!types.length) { %>

@@ -1,11 +1,24 @@
-<%# Dùng: include('../../partials/head', { title: 'Tên trang' }) — mở <html>, <head>, <body> %>
+<%# Dùng: include('../../partials/head', { title: 'Tên trang' }) — mở <html>, <head>, <body>.
+    Tuỳ chọn: description (mô tả khi chia sẻ link), image (ảnh xem trước, đường dẫn tuyệt đối hoặc bắt đầu bằng /). %>
+<%
+  const pageTitle = typeof title !== 'undefined' ? title + ' · SEMS' : 'SEMS';
+  const pageDesc = String((typeof description !== 'undefined' && description) || 'Tìm hội thảo, workshop trong trường, đăng ký vé, check-in bằng mã QR và xem lại video buổi đã lỡ.').slice(0, 200);
+  const pageImage = typeof image !== 'undefined' && image ? (/^https?:/.test(image) ? image : appUrl + image) : '';
+%>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="<%= csrfToken %>">
-  <title><%= typeof title !== 'undefined' ? title + ' · SEMS' : 'SEMS' %></title>
+  <title><%= pageTitle %></title>
+  <meta name="description" content="<%= pageDesc %>">
+  <meta property="og:site_name" content="SEMS">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="<%= pageTitle %>">
+  <meta property="og:description" content="<%= pageDesc %>">
+  <% if (pageImage) { %><meta property="og:image" content="<%= pageImage %>"><% } %>
+  <link rel="icon" type="image/svg+xml" href="<%= asset('/img/favicon.svg') %>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">

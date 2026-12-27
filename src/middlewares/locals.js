@@ -1,4 +1,4 @@
-// Biến và helper dùng được trong MỌI view EJS: currentUser, flash, path, fmtDate, fmtDateTime, fmtMoney, fmtDuration, asset,
+// Biến và helper dùng được trong MỌI view EJS: currentUser, flash, path, fmtDate, fmtDateTime, fmtMoney, fmtDuration, eventWhen, asset,
 // TOPICS, topicClass(danh mục), coverOf(sự kiện).
 const { randomUUID } = require('node:crypto');
 const dayjs = require('dayjs');
@@ -16,6 +16,16 @@ const fmtDuration = (s) => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
 
+/** Sự kiện đã bắt đầu và chưa kết thúc. DB trả chuỗi giờ Việt Nam, server có thể chạy UTC (Render) nên so theo +07:00. */
+function isOngoing(event) {
+  if (!event || !event.start_at || !event.end_at) return false;
+  const nowVn = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+  return String(event.start_at) <= nowVn && nowVn <= String(event.end_at);
+}
+/** Dòng ngày trên thẻ: '18:00 02/01/2027', hoặc 'Đang diễn ra, đến 09/01/2027' với sự kiện kéo dài nhiều ngày. */
+const eventWhen = (event) =>
+  isOngoing(event) ? `Đang diễn ra, đến ${fmtDate(event.end_at)}` : fmtDateTime(event.start_at);
+
 // Phiên bản file tĩnh: public/ được cache 7 ngày ở production, nên mỗi lần deploy đổi ?v= để trình duyệt tải bản mới.
 const asset = (p) => `${p}?v=${env.assetVersion}`;
 
@@ -32,7 +42,17 @@ function locals(req, res, next) {
   req.session.chatScope ??= randomUUID();
   res.locals.chatScope = req.session.chatScope;
   res.locals.path = req.path;
-  Object.assign(res.locals, { fmtDate, fmtDateTime, fmtMoney, fmtDuration, asset, TOPICS, topicClass, coverOf });
+  Object.assign(res.locals, {
+    fmtDate,
+    fmtDateTime,
+    fmtMoney,
+    fmtDuration,
+    eventWhen,
+    asset,
+    TOPICS,
+    topicClass,
+    coverOf,
+  });
   next();
 }
 

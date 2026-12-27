@@ -19,12 +19,15 @@ const CARD_COLUMNS = `
 
 /**
  * Danh sách sự kiện đã công bố (F07). filters: { category, from, to, mode, price: 'free'|'paid', sort, time }.
- * time = 'past' → sự kiện đã kết thúc (published hoặc ended), mặc định xếp gần nhất trước. Bỏ trống → như cũ.
+ * time = 'past' → sự kiện đã kết thúc (published hoặc ended), mặc định xếp gần nhất trước.
+ * Bỏ trống → chỉ sự kiện chưa kết thúc (kể cả đang diễn ra).
  * Trả { items: EventCard[], meta }.
  */
 async function listPublished(filters, paging) {
   const past = filters.time === 'past';
-  const where = past ? ["e.status IN ('published', 'ended')", 'e.end_at < NOW()'] : ["e.status = 'published'"];
+  const where = past
+    ? ["e.status IN ('published', 'ended')", 'e.end_at < NOW()']
+    : ["e.status = 'published'", 'e.end_at >= NOW()'];
   const params = [];
 
   if (filters.category) {
