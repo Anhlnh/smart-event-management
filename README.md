@@ -161,10 +161,11 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 2. Khởi động FastAPI theo [hướng dẫn ai-service](ai-service/README.md). Có thể dùng `EMBED_BACKEND=hash`
    và `RERANK_ENABLED=false` để thử kết nối trên CPU.
 3. Tại thư mục gốc, chạy `npm run ai:check -- --service-only`. Lệnh trả mã 0 khi `/health` báo sẵn sàng,
-   `/embed` trả một vector chuẩn hóa L2 và `/rerank` trả hai điểm trong khoảng 0–1.
+   `/rerank` từ chối yêu cầu thiếu token (401), sau đó `/embed` trả một vector chuẩn hóa L2 và
+   `/rerank` trả hai điểm trong khoảng 0–1 với token của Node.
 
-`/health` công khai. Hai yêu cầu POST gửi `X-AI-Token`, nhưng FastAPI chỉ đối chiếu khi phía Python đã đặt
-`AI_SERVICE_TOKEN`. Nếu `/health` đạt còn `/embed` lỗi, kiểm tra token ở cả hai phía và thời gian tải mô hình
+`/health` công khai. Nếu FastAPI cho phép yêu cầu thiếu token, lệnh dừng trước khi gửi `X-AI-Token`.
+Kiểm tra `AI_SERVICE_TOKEN` phía Python. Nếu `/embed` lỗi, kiểm tra token ở cả hai phía và thời gian tải mô hình
 lần đầu. Để kiểm thử riêng logic của lệnh bằng dữ liệu giả, chạy `node --test scripts/ai-check.test.js`.
 
 ## 6. Ghi chú

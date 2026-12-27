@@ -33,9 +33,14 @@ function setup(t, overrides = {}) {
   t.mock.method(console, 'info', (line) => output.push(line));
   t.mock.method(console, 'error', (line) => output.push(line));
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.redirect, 'error');
     const path = new URL(url).pathname;
     const header = new Headers(options.headers).get('X-AI-Token');
     requests.push([options.method || 'GET', path, header]);
+    if (path === '/rerank' && !header) {
+      assert.deepEqual(JSON.parse(options.body).passages, []);
+      return new Response(null, { status: overrides.anonymousStatus ?? 401 });
+    }
     if (path !== '/health' && header !== token) return new Response(null, { status: 401 });
     return Response.json(responses[path]);
   });
@@ -46,16 +51,29 @@ function setup(t, overrides = {}) {
   return { requests, main, lite, output };
 }
 
-test('kiểm tra riêng gửi token ở hai POST và bỏ qua Gemini', async (t) => {
+test('kiểm tra riêng xác nhận thiếu token bị chặn trước khi thử hai POST có token, bỏ qua Gemini', async (t) => {
   const { requests, main, lite } = setup(t);
   assert.equal(await run(serviceOnly), true);
   assert.deepEqual(requests, [
     ['GET', '/health', null],
+    ['POST', '/rerank', null],
     ['POST', '/embed', token],
     ['POST', '/rerank', token],
   ]);
   assert.equal(main.mock.callCount() + lite.mock.callCount(), 0);
 });
+
+for (const status of [200, 307, 422, 503]) {
+  test(`không gửi token nếu yêu cầu ẩn danh trả ${status} thay vì 401`, async (t) => {
+    const { requests, output } = setup(t, { anonymousStatus: status });
+    assert.equal(await run(serviceOnly), false);
+    assert.deepEqual(requests, [
+      ['GET', '/health', null],
+      ['POST', '/rerank', null],
+    ]);
+    assert.match(output.join('\n'), new RegExp(`HTTP ${status}`));
+  });
+}
 
 test('lệnh mặc định vẫn kiểm tra cả Gemini và ai-service', async (t) => {
   const { requests, main, lite } = setup(t);
@@ -97,7 +115,7 @@ test('token sai bị từ chối ở /embed, không gọi tiếp /rerank', async
   assert.equal(await run(serviceOnly), false);
   assert.deepEqual(
     requests.map((r) => r[1]),
-    ['/health', '/embed'],
+    ['/health', '/rerank', '/embed'],
   );
   assert.ok(!output.join('\n').includes(env.aiService.token));
 });

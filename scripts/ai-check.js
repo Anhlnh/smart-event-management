@@ -57,6 +57,9 @@ async function checkService(requireToken) {
     return false;
   }
 
+  if (requireToken && !(await step('ai-service từ chối yêu cầu thiếu token', aiService.checkTokenRequired)))
+    return false;
+
   const embedded = await step('ai-service /embed', async () => {
     const [vector] = await aiService.embed(['workshop học máy cho người mới'], { kind: 'query', feature: 'AI03' });
     return `vector ${vector.length} chiều`;

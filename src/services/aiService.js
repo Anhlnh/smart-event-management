@@ -19,6 +19,7 @@ async function call(
   try {
     const res = await fetch(`${env.aiService.url}${path}`, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         ...(env.aiService.token ? { 'X-AI-Token': env.aiService.token } : {}),
@@ -47,10 +48,27 @@ const isConfigured = () => Boolean(env.aiService.url);
 async function health() {
   if (!env.aiService.url) return { ok: false };
   try {
-    const res = await fetch(`${env.aiService.url}/health`, { signal: AbortSignal.timeout(3000) });
+    const res = await fetch(`${env.aiService.url}/health`, { redirect: 'error', signal: AbortSignal.timeout(3000) });
     return res.ok ? await res.json() : { ok: false };
   } catch {
     return { ok: false };
+  }
+}
+
+/** Chỉ dùng cho ai:check. Danh sách rỗng không chạy mô hình kể cả khi dịch vụ quên bật xác thực. */
+async function checkTokenRequired() {
+  const res = await fetch(`${env.aiService.url}/rerank`, {
+    method: 'POST',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: 'SEMS', passages: [] }),
+    signal: AbortSignal.timeout(env.aiService.timeoutMs),
+  });
+  await res.body?.cancel();
+  if (res.status !== 401) {
+    throw new Error(
+      `Thiếu token phải bị từ chối (401), nhận HTTP ${res.status}. Kiểm tra AI_SERVICE_TOKEN phía FastAPI.`,
+    );
   }
 }
 
@@ -261,4 +279,15 @@ async function sentiment(texts, { userId } = {}) {
   );
 }
 
-module.exports = { isConfigured, health, isUnitVector, embed, rerank, indexSearch, search, generatePoster, sentiment };
+module.exports = {
+  isConfigured,
+  health,
+  checkTokenRequired,
+  isUnitVector,
+  embed,
+  rerank,
+  indexSearch,
+  search,
+  generatePoster,
+  sentiment,
+};
