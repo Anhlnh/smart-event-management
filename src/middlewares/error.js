@@ -1,6 +1,7 @@
 // 404 và xử lý lỗi tập trung. API → JSON theo API_CONTRACT; trang → views/errors/*.ejs.
 const AppError = require('../utils/AppError');
 const env = require('../config/env');
+const { toDataError } = require('../config/db');
 
 const isApi = (req) => req.originalUrl.startsWith('/api/');
 
@@ -18,10 +19,13 @@ function fromBodyParser(err) {
 
 function errorHandler(rawErr, req, res, next) {
   if (res.headersSent) return next(rawErr);
-  const err = fromBodyParser(rawErr);
+  const dataErr = toDataError(rawErr);
+  const err = dataErr || fromBodyParser(rawErr);
   const known = err instanceof AppError;
   const status = known ? err.status : 500;
-  if (!known) console.error('[error]', req.method, req.originalUrl, err);
+  // Lỗi ràng buộc CSDL vẫn ghi log: validator đang thiếu một luật mà schema đã có.
+  if (dataErr) console.error('[error] CSDL từ chối dữ liệu:', req.method, req.originalUrl, rawErr.message);
+  else if (!known) console.error('[error]', req.method, req.originalUrl, err);
 
   if (isApi(req)) {
     return res.status(status).json({

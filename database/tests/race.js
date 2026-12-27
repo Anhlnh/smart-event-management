@@ -57,8 +57,8 @@ async function createUser(name, role = 'attendee') {
 async function createEvent(organizerId, { startInHours, price, quantity, maxPerUser = 5 }) {
   const slug = `race-${RUN}-${created.events.length}`;
   const e = await db.query(
-    `INSERT INTO events (organizer_id, category_id, title, slug, mode, start_at, end_at, status, published_at)
-     VALUES (?, 1, ?, ?, 'online', NOW() + INTERVAL ? HOUR, NOW() + INTERVAL ? HOUR, 'published', NOW())`,
+    `INSERT INTO events (organizer_id, category_id, title, slug, mode, online_url, start_at, end_at, status, published_at)
+     VALUES (?, 1, ?, ?, 'online', 'https://meet.example.com/thu', NOW() + INTERVAL ? HOUR, NOW() + INTERVAL ? HOUR, 'published', NOW())`,
     [organizerId, `Sự kiện kiểm thử ${slug}`, slug, startInHours, startInHours + 2],
   );
   created.events.push(e.insertId);
@@ -193,16 +193,43 @@ async function testRules(organizerProfileId, organizerUserId) {
   console.info('  ✔ Check-in: một lần, đúng sự kiện, đúng người quản lý; từ chối vé huỷ và mã sai');
 }
 
+/** Nhiều người vừa huỷ vừa đặt lại cùng lúc: không được deadlock, số vé vẫn khớp. */
+async function testRegisterCancel(organizerId) {
+  const { typeId } = await createEvent(organizerId, { startInHours: 72, price: 0, quantity: 500 });
+  const users = [];
+  for (let i = 0; i < 20; i += 1) users.push(await createUser(`Người đổi ý ${i}`));
+  const register = (u) => db.callProc('sp_register_ticket', [u, typeId, 1, 'web']);
+  for (let round = 0; round < 3; round += 1) {
+    const rows = await Promise.all(users.map(async (u) => [u, (await register(u))[0][0].ticket_ids]));
+    const jobs = rows.flatMap(([u, id]) => [db.callProc('sp_cancel_ticket', [u, id]), register(u)]);
+    const failed = (await Promise.allSettled(jobs)).filter((r) => r.status === 'rejected');
+    assert.deepEqual(
+      failed.map((r) => r.reason.message),
+      [],
+      'đặt và huỷ cùng lúc không được lỗi',
+    );
+    const left = await db.query("SELECT id, user_id FROM tickets WHERE ticket_type_id = ? AND status = 'valid'", [
+      typeId,
+    ]);
+    assert.equal(left.length, users.length);
+    await Promise.all(left.map((t) => db.callProc('sp_cancel_ticket', [t.user_id, t.id])));
+  }
+  const { sold } = await db.one('SELECT sold FROM ticket_types WHERE id = ?', [typeId]);
+  assert.equal(sold, 0);
+  console.info('  ✔ 20 người vừa huỷ vừa đặt lại cùng lúc: không deadlock, số vé khớp');
+}
+
 async function main() {
   console.info(`Kiểm thử procedure vé trên CSDL ${env.db.database} (mã chạy ${RUN})`);
   const organizerUserId = await createUser('BTC kiểm thử', 'organizer');
   const op = await db.query(
-    `INSERT INTO organizer_profiles (user_id, name, slug, contact_name, contact_email, status)
-     VALUES (?, ?, ?, 'BTC', 'btc@test.local', 'approved')`,
+    `INSERT INTO organizer_profiles (user_id, name, slug, contact_name, contact_email, status, reviewed_at)
+     VALUES (?, ?, ?, 'BTC', 'btc@test.local', 'approved', NOW())`,
     [organizerUserId, `BTC kiểm thử ${RUN}`, `race-${RUN}-org`],
   );
   await testRace(op.insertId);
   await testRules(op.insertId, organizerUserId);
+  await testRegisterCancel(op.insertId);
   console.info('Tất cả kiểm thử đều qua.');
 }
 

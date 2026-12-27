@@ -88,6 +88,7 @@ function page(step, api, { eventId = '12', data = '[]', channel } = {}) {
   script.runInNewContext({ jQuery: $, window, document, api, ui, FormData });
   return {
     form,
+    dataset,
     conflict: fields.eventFormConflict,
     listeners,
     stay,
@@ -172,6 +173,15 @@ test('Sửa bước thông tin không phụ thuộc JSON ở bước khác, lưu
   view.listeners.pageshow({ persisted: true });
   assert.equal(view.location.href, '/organizer/events/12/edit?step=info');
   assert.equal(put.mock.callCount(), 2);
+});
+
+test('Đổi giờ làm lịch trình dời theo thì báo cho ban tổ chức, không dời thì chỉ báo đã lưu', async () => {
+  const view = page('info', { put: async () => ({ sessions: [{ id: 5, start_at: '2027-06-08T08:00' }] }) });
+  view.dataset.sessions = JSON.stringify([{ id: 5, start_at: '2027-06-01T08:00' }]);
+  await view.submit();
+  assert.match(view.toasts.at(-1), /dời theo giờ mới/);
+  await view.submit();
+  assert.equal(view.toasts.at(-1), 'Đã lưu.');
 });
 
 test('Lỗi đọc dữ liệu phiên hoặc vé chặn lưu, danh sách phiên rỗng hợp lệ vẫn lưu được', async (t) => {

@@ -124,7 +124,9 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 | `npm run format`                        | Prettier cho file JS/CSS/JSON                                                              |
 | `npm run db:check`                      | Kiểm tra kết nối Aiven qua TLS và đọc thử danh sách sự kiện                                |
 | `npm run db:schema` / `npm run db:seed` | Tạo bảng / nạp seed vào DB trong `.env` (xoá dữ liệu cũ!)                                  |
-| `npm run db:procedures`                 | Nạp lại procedure vé (chạy sau mỗi lần `db:schema`)                                        |
+| `npm run db:procedures`                 | Nạp lại procedure vé và trigger (chạy sau mỗi lần `db:schema`)                             |
+| `npm run test:constraints`              | Ghi thẳng 61 dữ liệu vô lý vào DB thử, mỗi cái phải bị đúng ràng buộc chặn                 |
+| `npm run test:input`                    | Gửi 101 form/API nhập sai, không cái nào được lỗi 500 hay ghi vào DB                       |
 | `npm run test:unit`                     | Kiểm thử đơn vị (`*.test.js`): chat, form, poster, tìm kiếm, script đánh giá               |
 | `npm run test:race`                     | Kiểm thử procedure vé: 100 người tranh 50 chỗ, huỷ, check-in                               |
 | `npm run test:rag`                      | Kiểm thử lập chỉ mục tài liệu AI03 (PDF/DOCX mẫu)                                          |
@@ -156,7 +158,8 @@ lần đầu. Để kiểm thử riêng logic của lệnh bằng dữ liệu gi
 
 - MySQL cài trên máy (localhost) được tự cho phép lấy public key khi đăng nhập; Aiven thì đặt `DB_SSL=true`.
 - Tên model Gemini trong `.env.example` theo lựa chọn của nhóm; kiểm tra lại đúng tên trong Google AI Studio trước khi dùng.
-- Procedure vé thuộc việc P1.02 (file `database/procedures.sql`), nạp bằng `npm run db:procedures`.
+- Procedure vé (`database/procedures.sql`) và trigger (`database/triggers.sql`) nạp bằng `npm run db:procedures`. Ràng buộc
+  của database giải thích ở `docs/DATABASE.md`.
 
 ## 7. Lỗi cài đặt thường gặp
 

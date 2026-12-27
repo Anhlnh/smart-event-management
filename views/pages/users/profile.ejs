@@ -42,7 +42,7 @@
           </div>
           <div class="mb-3">
             <label class="form-label" for="f-phone">Số điện thoại <span class="text-secondary">(không bắt buộc)</span></label>
-            <input class="form-control <%= errors.phone ? 'is-invalid' : '' %>" id="f-phone" name="phone" type="tel"
+            <input class="form-control <%= errors.phone ? 'is-invalid' : '' %>" id="f-phone" name="phone" type="tel" maxlength="20"
                    value="<%= old.phone || '' %>" autocomplete="tel" <% if (errors.phone) { %>aria-describedby="e-phone"<% } %>>
             <% if (errors.phone) { %><div class="invalid-feedback" id="e-phone"><%= errors.phone %></div><% } %>
           </div>

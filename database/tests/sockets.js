@@ -257,8 +257,8 @@ async function main() {
     // Job nhắc lịch + huỷ đơn quá hạn.
     const jobs = require('../../src/services/jobs');
     const ev = await db.query(
-      `INSERT INTO events (organizer_id, category_id, title, slug, mode, start_at, end_at, status, published_at)
-       VALUES (1, 1, 'Sự kiện nhắc lịch (kiểm thử)', CONCAT('nhac-lich-', UUID_SHORT()), 'online',
+      `INSERT INTO events (organizer_id, category_id, title, slug, mode, online_url, start_at, end_at, status, published_at)
+       VALUES (1, 1, 'Sự kiện nhắc lịch (kiểm thử)', CONCAT('nhac-lich-', UUID_SHORT()), 'online', 'https://meet.example.com/thu',
                CURDATE() + INTERVAL 1 DAY + INTERVAL 9 HOUR, CURDATE() + INTERVAL 1 DAY + INTERVAL 11 HOUR, 'published', NOW())`,
     );
     createdEvents.push(ev.insertId);
@@ -287,8 +287,8 @@ async function main() {
     const eventsService = require('../../src/modules/events/events.service');
     const addEvent = async (from, to) => {
       const { insertId } = await db.query(
-        `INSERT INTO events (organizer_id, category_id, title, slug, mode, start_at, end_at, status, published_at)
-         VALUES (1, 1, 'Sự kiện vòng đời (kiểm thử)', CONCAT('vong-doi-', UUID_SHORT()), 'online',
+        `INSERT INTO events (organizer_id, category_id, title, slug, mode, online_url, start_at, end_at, status, published_at)
+         VALUES (1, 1, 'Sự kiện vòng đời (kiểm thử)', CONCAT('vong-doi-', UUID_SHORT()), 'online', 'https://meet.example.com/thu',
                  NOW() + INTERVAL ? MINUTE, NOW() + INTERVAL ? MINUTE, 'published', NOW())`,
         [from, to],
       );
