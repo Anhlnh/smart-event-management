@@ -45,6 +45,19 @@ async function endFinishedEvents() {
 
 /** Nhắc lịch: mỗi người có vé hợp lệ của sự kiện bắt đầu ngày mai nhận một thông báo (không gửi trùng). */
 async function sendTomorrowReminders() {
+  // Hai tiến trình có thể cùng chạy lúc chuyển bản deploy. Giữ khóa đến khi đã ghi xong thông báo.
+  const conn = await db.pool.getConnection();
+  try {
+    const lock = await db.one("SELECT GET_LOCK(CONCAT('sems:remind:', LEFT(DATABASE(), 52)), 0) AS acquired", [], conn);
+    if (lock.acquired === 0) return 0;
+    if (lock.acquired !== 1) throw new Error('Không lấy được khóa nhắc lịch');
+    return await sendDueReminders(conn);
+  } finally {
+    conn.destroy(); // Không trả kết nối còn giữ khóa về pool, kể cả khi gửi lỗi.
+  }
+}
+
+async function sendDueReminders(conn) {
   const rows = await db.query(
     `SELECT DISTINCT t.user_id, e.id AS event_id, e.title, e.slug, e.start_at
        FROM tickets t
@@ -55,6 +68,8 @@ async function sendTomorrowReminders() {
           SELECT 1 FROM notifications n
            WHERE n.user_id = t.user_id AND n.type = 'event_reminder' AND n.link = CONCAT('/events/', e.slug)
              AND n.created_at >= CURDATE())`,
+    [],
+    conn,
   );
   for (const r of rows) {
     const time = String(r.start_at).slice(11, 16);
