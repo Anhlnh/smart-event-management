@@ -5,8 +5,14 @@
 -- scripts/evaluation/datasets/seed_eval.sql. Tệp ảnh trên Cloudinary không bị xoá.
 SET NAMES utf8mb4;
 
+-- Aiven bật sql_require_primary_key: bảng tạm cũng phải có khoá chính.
 DROP TEMPORARY TABLE IF EXISTS su_kien_bo;
-CREATE TEMPORARY TABLE su_kien_bo AS
+CREATE TEMPORARY TABLE su_kien_bo (id BIGINT UNSIGNED NOT NULL PRIMARY KEY, slug VARCHAR(220) NOT NULL)
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- Xoá và thêm trong một transaction: có câu nào lỗi thì dữ liệu còn nguyên và lần deploy sau chạy lại từ đầu.
+START TRANSACTION;
+INSERT INTO su_kien_bo (id, slug)
 SELECT e.id, e.slug FROM events e JOIN organizer_profiles o ON o.id = e.organizer_id
  WHERE o.slug = 'doan-hoi-khmt-uit' AND e.slug IN (
   'le-tot-nghiep-va-trao-bang-tien-si-thac-si-cu-nhan-khoa-khoa-hoc-may-tinh-2022',
@@ -207,3 +213,4 @@ SET @ss = LAST_INSERT_ID();
 INSERT INTO session_speakers (session_id, speaker_id) SELECT @ss, s.id FROM speakers s JOIN organizer_profiles o ON o.id = s.organizer_id WHERE @ev IS NOT NULL AND o.slug = 'clb-tri-tue-nhan-tao' AND s.full_name IN ('TS. Nguyễn Hải Đăng', 'ThS. Lê Phương Thảo');
 INSERT INTO ticket_types (event_id, name, price, quantity, sold, max_per_user) SELECT @ev, 'Vé tại phòng', 0, 70, 0, 1 FROM DUAL WHERE @ev IS NOT NULL;
 INSERT INTO ticket_types (event_id, name, price, quantity, sold, max_per_user) SELECT @ev, 'Vé trực tuyến', 0, 200, 0, 1 FROM DUAL WHERE @ev IS NOT NULL;
+COMMIT;

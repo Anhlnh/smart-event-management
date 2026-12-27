@@ -4,7 +4,10 @@
 SET NAMES utf8mb4;
 
 DROP TEMPORARY TABLE IF EXISTS canh_bao_rang_buoc;
-CREATE TEMPORARY TABLE canh_bao_rang_buoc (canh_bao VARCHAR(700) NOT NULL) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE TEMPORARY TABLE canh_bao_rang_buoc (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  canh_bao VARCHAR(700) NOT NULL
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 DROP PROCEDURE IF EXISTS sp_add_rule;
 -- sp_add_rule(bảng, tên luật mới, tên luật cũ bị thay hoặc '', loại luật cũ CHECK|FK|KEY hoặc '', định nghĩa).
@@ -40,7 +43,7 @@ BEGIN
       DEALLOCATE PREPARE stmt;
     END IF;
     IF v_error IS NOT NULL THEN
-      INSERT INTO canh_bao_rang_buoc VALUES (CONCAT('Chưa thêm được ', p_table, '.', p_name, ': ', v_error));
+      INSERT INTO canh_bao_rang_buoc (canh_bao) VALUES (CONCAT('Chưa thêm được ', p_table, '.', p_name, ': ', v_error));
     ELSEIF p_old_kind = 'FK' AND v_old_index > 0 THEN
       -- Chỉ mục MySQL tự tạo cho khoá ngoại cũ không còn ai dùng.
       SET @sems_sql = CONCAT('ALTER TABLE ', p_table, ' DROP KEY ', p_old);
