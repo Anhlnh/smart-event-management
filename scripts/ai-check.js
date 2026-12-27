@@ -2,7 +2,8 @@
 // Kiểm tra nhanh cấu hình AI trên máy thật: npm run ai:check
 // 1) Gemini: GEMINI_API_KEY + GEMINI_MODEL_MAIN/LITE gọi được, structured output chạy.
 // 2) ai-service: AI_SERVICE_URL trả /health, embed và rerank chạy.
-// Mỗi lần gọi đều ghi ai_logs như lúc chạy web.
+// P1.03: npm run ai:check -- --service-only chỉ chạy bước 2 với AI_SERVICE_TOKEN.
+// Các lần gọi mô hình vẫn ghi ai_logs như lúc chạy web.
 const env = require('../src/config/env');
 const db = require('../src/config/db');
 const gemini = require('../src/ai/gemini');
@@ -20,47 +21,94 @@ async function step(name, fn) {
   }
 }
 
-(async () => {
-  const results = [];
+async function checkGemini() {
   console.info(`Gemini: main=${env.gemini.modelMain || '(trống)'} lite=${env.gemini.modelLite || '(trống)'}`);
-  results.push(
-    await step('Gemini main trả lời', async () => {
-      const r = await gemini.generate({
-        feature: 'AI02',
-        tier: 'main',
-        contents: [{ role: 'user', parts: [{ text: 'Trả lời đúng một từ: "ok".' }] }],
-      });
-      return JSON.stringify(r.text);
-    }),
-  );
-  results.push(
-    await step('Gemini lite trả JSON', async () => {
-      const r = await gemini.generateJson({
-        feature: 'AI04',
-        tier: 'lite',
-        contents: [{ role: 'user', parts: [{ text: 'Cho biết thủ đô của Việt Nam.' }] }],
-        schema: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] },
-      });
-      return JSON.stringify(r);
-    }),
-  );
-  console.info(`ai-service: ${env.aiService.url || '(chưa đặt AI_SERVICE_URL)'}`);
-  results.push(
-    await step('ai-service /health', async () => {
-      const h = await aiService.health();
-      if (!h.ok) throw new Error('không phản hồi hoặc ok=false');
-      return `embed=${h.embed_model} rerank=${h.rerank_model} image=${h.image_backend} sentiment=${h.sentiment_model}`;
-    }),
-  );
-  results.push(
-    await step('ai-service embed + rerank', async () => {
-      const [v] = await aiService.embed(['workshop học máy cho người mới'], { kind: 'query', feature: 'AI03' });
-      const s = await aiService.rerank('học máy', ['Workshop nhập môn học máy', 'Giải bóng đá khoa'], {
-        feature: 'AI03',
-      });
-      return `vector ${v.length} chiều, rerank ${s.map((x) => Number(x).toFixed(2)).join(' / ')}`;
-    }),
-  );
-  await db.pool.end().catch(() => {});
-  process.exit(results.every(Boolean) ? 0 : 1);
-})();
+  const main = await step('Gemini main trả lời', async () => {
+    const r = await gemini.generate({
+      feature: 'AI02',
+      tier: 'main',
+      contents: [{ role: 'user', parts: [{ text: 'Trả lời đúng một từ: "ok".' }] }],
+    });
+    return JSON.stringify(r.text);
+  });
+  const lite = await step('Gemini lite trả JSON', async () => {
+    const r = await gemini.generateJson({
+      feature: 'AI04',
+      tier: 'lite',
+      contents: [{ role: 'user', parts: [{ text: 'Cho biết thủ đô của Việt Nam.' }] }],
+      schema: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] },
+    });
+    return JSON.stringify(r);
+  });
+  return main && lite;
+}
+
+async function checkService(requireToken) {
+  // /health công khai, chỉ các yêu cầu POST mới gửi X-AI-Token.
+  const healthy = await step('ai-service /health', async () => {
+    if (!aiService.isConfigured()) throw new Error('Chưa đặt AI_SERVICE_URL trong .env');
+    const h = await aiService.health();
+    if (h?.ok !== true) throw new Error('Kiểm tra AI_SERVICE_URL và tiến trình FastAPI');
+    return `embed=${h.embed_model} rerank=${h.rerank_model} image=${h.image_backend} sentiment=${h.sentiment_model}`;
+  });
+  if (!healthy) return false;
+  if (requireToken && !env.aiService.token.trim()) {
+    console.error('✘ Cần đặt AI_SERVICE_TOKEN giống nhau cho Node và ai-service.');
+    return false;
+  }
+
+  const embedded = await step('ai-service /embed', async () => {
+    const vectors = await aiService.embed(['workshop học máy cho người mới'], { kind: 'query', feature: 'AI03' });
+    const v = vectors?.[0];
+    if (
+      !Array.isArray(vectors) ||
+      vectors.length !== 1 ||
+      !Array.isArray(v) ||
+      !v.length ||
+      !v.every(Number.isFinite)
+    ) {
+      throw new Error('Cần đúng một vector số hữu hạn, không rỗng');
+    }
+    const norm = Math.sqrt(v.reduce((sum, x) => sum + x * x, 0));
+    if (Math.abs(norm - 1) > 0.001) throw new Error('Vector chưa được chuẩn hóa L2');
+    return `vector ${v.length} chiều`;
+  });
+  if (!embedded) {
+    console.error('Kiểm tra AI_SERVICE_TOKEN ở hai đầu, thời gian chờ và nhật ký ai-service.');
+    return false;
+  }
+
+  return step('ai-service /rerank', async () => {
+    const passages = ['Workshop nhập môn học máy', 'Giải bóng đá khoa'];
+    const scores = await aiService.rerank('học máy', passages, { feature: 'AI03' });
+    if (
+      !Array.isArray(scores) ||
+      scores.length !== passages.length ||
+      !scores.every((x) => Number.isFinite(x) && x >= 0 && x <= 1)
+    ) {
+      throw new Error('Mỗi đoạn cần đúng một điểm từ 0 đến 1');
+    }
+    return scores.map((x) => x.toFixed(2)).join(' / ');
+  });
+}
+
+async function run(args) {
+  if (args.length && (args.length !== 1 || args[0] !== '--service-only')) {
+    console.error('Cách dùng: npm run ai:check [-- --service-only]');
+    return false;
+  }
+  const serviceOnly = args.includes('--service-only');
+  const geminiOk = serviceOnly || (await checkGemini());
+  const serviceOk = await checkService(serviceOnly);
+  return geminiOk && serviceOk;
+}
+
+if (require.main === module) {
+  run(process.argv.slice(2))
+    .then((ok) => {
+      process.exitCode = ok ? 0 : 1;
+    })
+    .finally(() => db.pool.end());
+}
+
+module.exports = { run };

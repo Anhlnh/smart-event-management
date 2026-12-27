@@ -50,11 +50,7 @@ async function generatePosters(organizerId, userId, input) {
   };
   const { prompt, source } = await buildPrompt(info, userId);
   const out = await aiService.generatePoster({ prompt, negativePrompt: NEGATIVE, n: COUNT }, { userId });
-  const images = (out.images || [])
-    .filter((img) => typeof img.data_url === 'string' && img.data_url.startsWith('data:image/'))
-    .slice(0, COUNT)
-    .map((img, index) => ({ index, data_url: img.data_url }));
-  if (!images.length) throw new AppError('AI_UNAVAILABLE', 'Mô hình chưa tạo được ảnh, thử lại sau', 503);
+  const images = out.images.map((img, index) => ({ index, data_url: img.data_url }));
   return { prompt, prompt_source: source, model: out.model, images, hashes: images.map((i) => hashOf(i.data_url)) };
 }
 

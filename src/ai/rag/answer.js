@@ -72,7 +72,7 @@ async function retrieve(eventId, question, { userId, rerank = true, minScore = e
  * Sự kiện chưa có tài liệu sẵn sàng → NOT_FOUND (giao diện báo "trợ lý tài liệu chưa sẵn sàng").
  * Không đoạn nào đạt ngưỡng → found = false, không gọi Gemini.
  */
-async function answerQuestion(eventId, question, { userId, rerank = true, minScore } = {}) {
+async function answerQuestion(eventId, question, { userId, rerank = true, minScore, onRetrieved } = {}) {
   const event = await publicEvent(eventId);
   const q = String(question || '').trim();
   // minScore chỉ dùng khi đánh giá (scripts/evaluation): không rerank thì ngưỡng điểm rerank không áp được lên cosine.
@@ -82,6 +82,8 @@ async function answerQuestion(eventId, question, { userId, rerank = true, minSco
     ...(minScore !== undefined ? { minScore } : {}),
   });
   if (!hasDocuments) throw AppError.notFound('Sự kiện này chưa có tài liệu cho trợ lý');
+  // Bộ đánh giá cần chấm đúng các đoạn đã chọn cho lượt này, kể cả khi Gemini gặp lỗi.
+  onRetrieved?.(chunks);
   if (!chunks.length) return { answer: NOT_FOUND_ANSWER, citations: [], found: false };
 
   const prompt = buildRagPrompt(event.title, q, chunks);

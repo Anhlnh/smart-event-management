@@ -10,12 +10,13 @@ Cấu hình được so sánh:
         --model ai-service/output/xlmr-sems --model wonrax/phobert-base-vietnamese-sentiment
 
 Mô hình có "phobert" trong tên được tách từ bằng underthesea trước khi đưa vào (giống lúc train).
-Ghi results/sentiment.csv (accuracy, macro-F1 từng cấu hình × tập), results/sentiment_confusion.json.
+Ghi sentiment.csv, sentiment_classes.csv và sentiment_confusion.json trong results/.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import time
 from pathlib import Path
@@ -28,11 +29,19 @@ LABEL_MAP |= {"LABEL_2": "positive", "positive": "positive", "negative": "negati
 
 
 def load(path: Path) -> tuple[list[str], list[str]]:
-    import pandas as pd
-
-    df = pd.read_csv(path).dropna(subset=["text"])
-    df = df[df["label"].isin(LABELS)]
-    return df["text"].astype(str).tolist(), df["label"].tolist()
+    texts, labels = [], []
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file, strict=True)
+        if not {"text", "label"}.issubset(reader.fieldnames or []):
+            raise ValueError(f"{path.name} cần hai cột text và label")
+        for row in reader:
+            if None in row or not (row.get("text") or "").strip() or row.get("label") not in LABELS:
+                raise ValueError(f"{path.name} dòng {reader.line_num} có nội dung hoặc nhãn không hợp lệ")
+            texts.append(row["text"])
+            labels.append(row["label"])
+    if not texts:
+        raise ValueError(f"{path.name} không có dữ liệu")
+    return texts, labels
 
 
 def segment(texts: list[str]) -> list[str]:
@@ -64,47 +73,81 @@ def hf_model(name: str):
     return predict
 
 
-def main() -> None:
-    from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+def evaluate(system: str, test: str, gold: list[str], pred: list[str]) -> tuple[dict, list[dict], list]:
+    from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 
+    if not gold or len(gold) != len(pred):
+        raise ValueError(f"{system}/{test} có {len(pred)} dự đoán cho {len(gold)} câu")
+    for i, (actual, guess) in enumerate(zip(gold, pred, strict=True), 1):
+        if actual not in LABELS or guess not in LABELS:
+            raise ValueError(f"{system}/{test} có nhãn ngoài ba lớp ở câu {i}")
+
+    matrix = confusion_matrix(gold, pred, labels=LABELS)
+    precision, recall, f1, support = precision_recall_fscore_support(gold, pred, labels=LABELS, zero_division=0)
+    summary = {
+        "system": system,
+        "test": test,
+        "n": len(gold),
+        "accuracy": round(float(accuracy_score(gold, pred)), 4),
+        "macro_f1": round(float(f1.mean()), 4),
+    }
+    classes = [
+        {
+            "system": system,
+            "test": test,
+            "label": label,
+            "support": int(support[i]),
+            "predicted": int(matrix[:, i].sum()),
+            "correct": int(matrix[i, i]),
+            "precision": round(float(precision[i]), 4),
+            "recall": round(float(recall[i]), 4),
+            "f1": round(float(f1[i]), 4),
+        }
+        for i, label in enumerate(LABELS)
+    ]
+    return summary, classes, matrix.tolist()
+
+
+def write_csv(name: str, rows: list[dict]) -> None:
+    with (RESULTS / name).open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data_dir", default="ai-service/training/data/sentiment")
     ap.add_argument("--sems_test", default=str(HERE / "datasets" / "sentiment" / "test.csv"))
     ap.add_argument("--model", action="append", default=[], help="có thể lặp lại")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+
+    names = [Path(m).name for m in args.model]
+    if len({"tfidf_lr", *names}) != len(names) + 1 or not all(names):
+        ap.error("Tên cuối đường dẫn của mỗi mô hình phải riêng biệt và khác tfidf_lr")
 
     data_dir = Path(args.data_dir)
     tests = {"uit_vsfc": load(data_dir / "test.csv"), "sems_events": load(Path(args.sems_test))}
-    systems = {"tfidf_lr": baseline(load(data_dir / "train.csv"))}
-    for m in args.model:
-        systems[Path(m).name or m] = hf_model(m)
+    rows, per_class, confusion = [], [], {}
+    # Nạp từng mô hình để không giữ đồng thời nhiều bộ trọng số trên GPU.
+    systems = {"tfidf_lr": None, **dict(zip(names, args.model, strict=True))}
+    for sys_name, model in systems.items():
+        predict = hf_model(model) if model else baseline(load(data_dir / "train.csv"))
+        for test_name, (texts, gold) in tests.items():
+            started = time.perf_counter()
+            pred = predict(texts)
+            ms = 1000 * (time.perf_counter() - started) / len(texts)
+            row, classes, matrix = evaluate(sys_name, test_name, gold, pred)
+            row["ms_per_text"] = round(ms, 2)
+            rows.append(row)
+            per_class.extend(classes)
+            confusion[f"{sys_name}/{test_name}"] = matrix
+            print(row)
+        del predict
 
     RESULTS.mkdir(exist_ok=True)
-    rows, confusion = [], {}
-    for sys_name, predict in systems.items():
-        for test_name, (texts, gold) in tests.items():
-            started = time.time()
-            pred = predict(texts)
-            ms = 1000 * (time.time() - started) / max(len(texts), 1)
-            rows.append(
-                {
-                    "system": sys_name,
-                    "test": test_name,
-                    "n": len(texts),
-                    "accuracy": round(accuracy_score(gold, pred), 4),
-                    "macro_f1": round(f1_score(gold, pred, labels=LABELS, average="macro"), 4),
-                    "ms_per_text": round(ms, 2),
-                }
-            )
-            confusion[f"{sys_name}/{test_name}"] = confusion_matrix(gold, pred, labels=LABELS).tolist()
-            print(rows[-1])
-
-    import csv
-
-    with open(RESULTS / "sentiment.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    write_csv("sentiment.csv", rows)
+    write_csv("sentiment_classes.csv", per_class)
     (RESULTS / "sentiment_confusion.json").write_text(
         json.dumps({"labels": LABELS, "matrices": confusion}, indent=2), encoding="utf-8"
     )

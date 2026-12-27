@@ -1,6 +1,7 @@
 // Gemini giả và ai-service giả để kiểm thử AI02/AI03/AI04 mà không cần khoá API hay GPU.
 // Chỉ dùng trong database/tests. Hai server HTTP chạy trong cùng tiến trình test.
 const http = require('node:http');
+const { crc32, deflateSync } = require('node:zlib');
 
 const DIM = 64;
 const words = (s) =>
@@ -54,6 +55,31 @@ function listen(handler) {
   };
 }
 
+/** PNG thang xám một màu, đúng kích thước để kiểm thử trọn luồng tạo và chọn ảnh bìa. */
+function posterFixture(width = 1024, height = 576, shade = 0) {
+  function chunk(name, bytes) {
+    const part = Buffer.alloc(12 + bytes.length);
+    part.writeUInt32BE(bytes.length);
+    part.write(name, 4);
+    bytes.copy(part, 8);
+    part.writeUInt32BE(crc32(part.subarray(4, -4)), part.length - 4);
+    return part;
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  const pixels = Buffer.alloc((width + 1) * height, shade);
+  for (let i = 0; i < pixels.length; i += width + 1) pixels[i] = 0;
+  const png = Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+  return { data_url: `data:image/png;base64,${png.toString('base64')}` };
+}
+
 /** ai-service giả. opts.down = true: mọi route trả 500. calls: đếm theo route. */
 function startFakeAiService() {
   const state = { down: false, calls: {}, posterPrompts: [] };
@@ -67,10 +93,9 @@ function startFakeAiService() {
     }
     if (path === '/generate/poster') {
       state.posterPrompts.push({ prompt: body.prompt, negative: body.negative_prompt, n: body.n });
-      // PNG 1×1 hợp lệ; mỗi ảnh khác nhau ở byte cuối của data URL không quan trọng cho test.
-      const png =
-        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-      return { json: { model: 'sdxl-fake', images: Array.from({ length: body.n || 4 }, () => ({ data_url: png })) } };
+      const images =
+        state.posterImages ?? Array.from({ length: body.n }, (_, i) => posterFixture(body.width, body.height, i * 60));
+      return { json: { model: 'sdxl-fake', images } };
     }
     if (path === '/sentiment')
       return { json: { model: 'fake', results: body.texts.map(() => ({ label: 'neutral', score: 0.5 })) } };
@@ -143,4 +168,4 @@ function startFakeGemini() {
   return { ...srv, state };
 }
 
-module.exports = { startFakeAiService, startFakeGemini, hashVector, overlap };
+module.exports = { startFakeAiService, startFakeGemini, hashVector, overlap, posterFixture };

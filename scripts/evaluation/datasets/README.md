@@ -53,6 +53,34 @@ Nếu báo lỗi, số câu tính từ 1 theo thứ tự trong `search.json`.
 ID tồn tại vẫn cần được hai thành viên rà về độ phù hợp và khả năng thiếu đáp án. Ví dụ, câu 68 có 13 đáp án
 nên Recall@5 của riêng câu đó tối đa là 5/13 theo cách tính của `eval_search.py`.
 
+### Đo BM25 và so sánh hai mô hình embedding (P1.06)
+
+Chạy trên **ai-service thử riêng** vì `build-index.js` thay toàn bộ chỉ mục. Node đọc `.env` của repo.
+Trong môi trường chạy Python, đặt `AI_SERVICE_URL` và `AI_SERVICE_TOKEN` trùng với cấu hình Node.
+`eval_search.py` đọc biến môi trường của tiến trình, không tự nạp tệp `.env`.
+
+1. Để đo riêng BM25 trên CPU, có thể khởi động ai-service với `EMBED_BACKEND=hash` cho bước lập chỉ mục.
+   Chế độ `bm25` chỉ xếp hạng theo từ khóa. Dùng các lệnh sau từ thư mục gốc.
+
+   ```sh
+   node scripts/evaluation/build-index.js
+   python scripts/evaluation/eval_search.py --bm25-only --label bm25-cpu
+   ```
+
+2. Để đo đủ bốn chế độ, đặt `EMBED_BACKEND=sentence_transformers`, `RERANK_ENABLED=true` và chọn
+   `EMBED_MODEL` cùng `EMBED_QUERY_PROMPT` phù hợp trong cấu hình ai-service. Khởi động lại dịch vụ,
+   chạy lại `node scripts/evaluation/build-index.js`, rồi chạy `python scripts/evaluation/eval_search.py --label embed-a`.
+   Đổi sang mô hình thứ hai, khởi động lại, **lập lại chỉ mục** và chạy với `--label embed-b`.
+   Giữ nguyên dữ liệu, bộ truy vấn, mô hình rerank và phần cứng. Nhãn do người chạy đặt nên cần ghi lại
+   tên và phiên bản mô hình tương ứng. Không lấy điểm các chế độ dùng vector giả để so sánh chất lượng.
+3. Chạy `python scripts/evaluation/summarize.py` để gộp các lần đo vào `results/summary.md`.
+   Mỗi nhãn tạo một tệp `results/search_runs/<label>.csv`. Trùng nhãn thì lệnh dừng trước khi gọi dịch vụ.
+   `--bm25-only` mặc định dùng nhãn `bm25`. Chạy đủ bốn chế độ không có nhãn vẫn ghi đè `results/search.csv`.
+
+Mỗi truy vấn có trọng số bằng nhau. Thời gian trung bình đo từ lúc gửi yêu cầu đến khi đọc xong JSON từ
+`/search`, chưa gồm bước lập chỉ mục hay hiển thị web. Kết quả lặp ID trong top 10 hoặc sai chế độ sẽ dừng
+lần đo. Kiểm tra ngoại tuyến bằng `python -m pytest -q scripts/evaluation/test_eval_search.py scripts/evaluation/test_summarize_search.py`.
+
 ## agent.json (AI02)
 
 ```json
@@ -125,8 +153,16 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
   Không tải tay trước vì tên tài liệu lưu qua O09 bỏ đuôi tệp, dễ tạo bản trùng khi chạy script.
 - `answer_keys`: mọi ý phải xuất hiện trong câu trả lời (không phân biệt hoa thường). `source`: tài liệu (và trang với PDF)
   phải nằm trong `citations`. DOCX không có số trang nên `page` là `null`.
+  Chấm từng cụm chữ số, nên “5” không khớp “15” và “8” khớp “08:00”. Đọc lại các câu có phủ định trước khi báo cáo
+  vì so từ khóa có thể tính cả “không được” khi đáp án yêu cầu “được”.
 - `found: false` (6 câu): tài liệu không có thông tin, trợ lý phải trả `found: false`, không bịa.
 - Chỉ số: tỉ lệ đúng (đủ ý + trích đúng nguồn) trên 35 câu, tỉ lệ từ chối đúng trên 6 câu; so sánh có / không rerank.
+- `retrieval_hit` dựa trên các đoạn được chọn ngay trong lượt trả lời. Nếu Gemini lỗi sau khi truy hồi,
+  vẫn giữ kết quả truy hồi. Lượt lỗi có `got_found` trống, tính 0 điểm trả lời hoặc từ chối và vẫn nằm trong mẫu số.
+- Dùng `node scripts/evaluation/eval-rag.js --retry-errors` để chạy lại các cặp câu và chế độ bị lỗi trong
+  `results/rag.csv`. Khi chuyển từ cách chấm cũ, chạy lại cả hai chế độ trên DB thử vì điểm các câu thành công
+  được giữ nguyên khi chạy lại riêng các lỗi. Dùng `node --test scripts/evaluation/eval-rag.test.js` để kiểm tra
+  cách chấm ngoại tuyến.
 
 ## poster_prompts.json (AI04)
 
@@ -145,7 +181,16 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
 - `title`, `description`, `style`, `color` đúng như BTC nhập trong modal (gửi thẳng vào `POST /api/organizer/ai/posters`).
 - `clip_text`: câu tiếng Anh viết tay mô tả nội dung mong muốn, dùng tính CLIPScore giữa ảnh và câu này. Không dùng prompt
   do Gemini dịch, để điểm không phụ thuộc bước dịch.
-- Khảo sát: 5 người chấm 1–5 cho mỗi ảnh theo 3 tiêu chí (đúng chủ đề, thẩm mỹ, dùng được làm ảnh bìa).
+- Mỗi lượt cần đủ bốn ảnh PNG 1024×576. Chạy `python scripts/evaluation/clip_score.py --label base` sau khi
+  sinh ảnh. Nếu thiếu lượt, sai mô tả, tệp lỗi hoặc chưa đủ ảnh, xem `errors` trong `results/poster_summary.json`.
+  Khi đó không có điểm CLIP chính thức và CSV điểm chỉ chứa tiêu đề. Khi đủ 80 ảnh, đối chiếu trung bình
+  của cả 80 điểm với ngưỡng 0,28 trước khi làm tròn. Điểm ảnh tốt nhất mỗi mô tả chỉ để tham khảo.
+- Khi sinh lại với cùng nhãn, CSV được đặt về trạng thái chưa chạy rồi cập nhật sau mỗi lượt.
+  Nếu quá trình bị ngắt, các dòng chưa chạy sẽ không dùng ảnh cũ. Dùng nhãn khác để giữ lần đo trước.
+- `within_20s` đếm số lượt đủ bốn ảnh mất tối đa 20 giây, gồm cả thời gian dựng prompt và thử lại.
+  Xác nhận riêng phần cứng là GPU T4 trước khi kết luận về thời gian.
+- Khảo sát ít nhất 10 người, chấm 1–5 theo ba tiêu chí đúng chủ đề, thẩm mỹ và dùng được làm ảnh bìa.
+  Mục tiêu trung bình từ 3,5/5 theo đặc tả AI04.
 
 ## sentiment/test.csv (AI05)
 
@@ -181,7 +226,16 @@ So sánh sau khi chuẩn hóa Unicode NFC, chữ hoa thường và khoảng tr�
 Không truyền `--model` để chỉ chạy TF-IDF (1–2 gram) và Logistic Regression với seed 42. Mô hình học từ
 `train.csv` của UIT. Đọc riêng hai dòng `uit_vsfc` và `sems_events` trong `scripts/evaluation/results/sentiment.csv`
 để so sánh accuracy và macro-F1. Trong `sentiment_confusion.json`, hàng là nhãn thật và cột là nhãn dự đoán
-theo thứ tự `negative`, `neutral`, `positive`. Sao lưu kết quả cần giữ trước khi chạy lại vì hai tệp này sẽ được ghi đè.
+theo thứ tự `negative`, `neutral`, `positive`.
+
+`sentiment_classes.csv` tách kết quả từng hệ thống và tập kiểm thử thành ba dòng. Mỗi dòng ghi số câu
+mang nhãn thật (`support`), số lần mô hình dự đoán nhãn đó (`predicted`), số lần đúng (`correct`),
+precision, recall và F1. Lớp không được dự đoán có precision bằng 0. Macro-F1 là trung bình F1 của
+cả ba lớp trước khi làm tròn. Dùng `python -m pytest -q scripts/evaluation/test_eval_sentiment.py` để kiểm tra.
+
+Sao lưu kết quả cần giữ trước khi chạy lại vì ba tệp này sẽ được ghi đè. Script kiểm tra nhãn, số dự đoán
+và tên mô hình trước khi ghi. Khi dùng nhiều `--model`, chọn các thư mục có tên cuối khác nhau để phân biệt
+trong báo cáo. Mỗi mô hình được nạp lần lượt để giảm lượng bộ nhớ cần dùng.
 
 ## Chạy đánh giá (P1.12)
 
@@ -192,12 +246,25 @@ Notebook dựng MySQL + seed, bật ai-service với mô hình thật, rồi ch�
 
 | Tính năng | Lệnh                                                                                              | Kết quả                                             |
 | --------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| AI01      | `node scripts/evaluation/build-index.js` rồi `python scripts/evaluation/eval_search.py --token …` | `results/search.csv`                                |
+| AI01      | `node scripts/evaluation/build-index.js` rồi `python scripts/evaluation/eval_search.py --label embed-a` | `results/search_runs/embed-a.csv`                    |
 | AI02      | `node scripts/evaluation/eval-agent.js --delay 6000`                                              | `results/agent.csv`, `agent_summary.json`           |
 | AI03      | `node scripts/evaluation/eval-rag.js`                                                             | `results/rag.csv`, `rag_summary.json`               |
 | AI04      | `node scripts/evaluation/eval-poster.js` rồi `python scripts/evaluation/clip_score.py`            | `results/posters/`, `poster_summary.json`           |
 | AI05      | `prepare_sentiment.py` → `train_sentiment.py` → `eval_sentiment.py`                               | `results/sentiment.csv`, `sentiment_confusion.json` |
-| Tổng hợp  | `python scripts/evaluation/summarize.py`                                                          | `results/summary.md`                                |
+| Tổng hợp  | `python scripts/evaluation/summarize.py`                                                          | `results/summary.md` và `results/charts/*.svg`        |
 
 Các script Node dùng đúng code của app (`src/ai/...`) nên số liệu phản ánh đúng hành vi trên web. AI03 chế độ `cosine`
 (không rerank) lấy thẳng 5 đoạn có cosine cao nhất, vì ngưỡng `RAG_MIN_SCORE` chỉ áp được lên điểm của reranker.
+
+### Biểu đồ cho báo cáo
+
+Chạy lệnh tổng hợp từ thư mục gốc sau khi cập nhật kết quả. Lệnh chỉ đọc các tệp đánh giá và
+`public/css/tokens.css`, không gọi mô hình. Mở `results/summary.md` và chọn biểu đồ được liên kết
+trong từng phần. Giữ thư mục `charts/` bên cạnh tệp Markdown khi sao chép. Từng tệp SVG cũng có thể
+chèn trực tiếp vào slide. Chỉ số trên thang 0–1 được hiển thị theo phần trăm, CLIPScore giữ thang 0–2,5.
+
+Biểu đồ chỉ xuất hiện trong báo cáo khi có số liệu. Nếu CSV sinh poster mới hơn lần chấm CLIP,
+chạy lại `clip_score.py` trước khi tổng hợp. AI05 dùng thêm `sentiment_classes.csv` và
+`sentiment_confusion.json` để vẽ F1 từng nhãn và tìm cặp nhãn nhầm nhiều nhất theo số câu.
+Mẫu số trong bảng lỗi là tổng số câu thực sự mang nhãn đó. Nếu các tệp không khớp về số lượng,
+chạy lại `eval_sentiment.py` trên cùng dữ liệu trước khi dùng biểu đồ chi tiết.
