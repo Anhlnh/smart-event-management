@@ -31,6 +31,12 @@ module.exports = function registerQa(io, socket) {
   const actor = () => ({ user: socket.data.user, voterKey: voterKey(socket) });
   let joinedId = null;
   let joinVersion = 0;
+  let questionsVersion = 0;
+
+  // Một bản cập nhật của phòng có thể tới máy khách trong lúc chờ dữ liệu ban đầu.
+  socket.onAnyOutgoing((event) => {
+    if (event === 'qa:questions') questionsVersion++;
+  });
 
   socket.on(
     'qa:join',
@@ -44,12 +50,13 @@ module.exports = function registerQa(io, socket) {
       if (joinedId && joinedId !== s.id) socket.leave(qaService.room(joinedId));
       joinedId = s.id;
       socket.join(qaService.room(s.id));
+      const beforeRead = questionsVersion;
       const [questions, voted] = await Promise.all([
         qaService.listQuestions(s.id),
         qaService.votedIds(s.id, voterKey(socket)),
       ]);
       if (version !== joinVersion) throw AppError.conflict('Đã chuyển phiên hỏi đáp');
-      socket.emit('qa:questions', { questions });
+      if (questionsVersion === beforeRead) socket.emit('qa:questions', { questions });
       return {
         qa_session_id: s.id,
         title: s.title,

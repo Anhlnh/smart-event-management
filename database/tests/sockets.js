@@ -7,6 +7,7 @@ const http = require('node:http');
 const app = require('../../src/app');
 const db = require('../../src/config/db');
 const { initSockets } = require('../../src/sockets');
+const qaService = require('../../src/modules/qa/qa.service');
 const notify = require('../../src/services/notify');
 const { Browser } = require('./_browser');
 
@@ -138,7 +139,29 @@ async function testQa(base, eventId) {
     await expectList((qs) => qs[0]?.id === first.id && qs[0].status === 'pinned');
     assert.equal((await change('answered')).data.data.status, 'answered');
     await expectList((qs) => qs.some((q) => q.id === first.id && q.status === 'answered'));
-    assert.equal((await change('hidden')).data.data.status, 'hidden');
+    // MC ẩn câu hỏi sau khi máy khách kết nối lại đã đọc danh sách, nhưng trước khi gửi kết quả.
+    guests[0].close();
+    guests[0] = await connect(base, cookies[0]);
+    const read = qaService.listQuestions;
+    try {
+      qaService.listQuestions = async (...args) => {
+        qaService.listQuestions = read;
+        const snapshot = await read(...args);
+        assert.ok(snapshot.some((q) => q.id === first.id));
+        assert.equal((await change('hidden')).data.data.status, 'hidden');
+        return snapshot;
+      };
+      const ack = await guests[0].emit('qa:join', { code });
+      assert.deepEqual(ack.voted, [popular.id]);
+    } finally {
+      qaService.listQuestions = read;
+    }
+    const snapshots = guests[0].events.filter((e) => e.name === 'qa:questions');
+    assert.ok(snapshots.length > 0);
+    assert.ok(
+      snapshots.every((e) => !e.payload.questions.some((q) => q.id === first.id)),
+      'Không phát lại câu vừa bị ẩn khi khách kết nối lại',
+    );
     await expectList((qs) => qs.length === 4 && !qs.some((q) => q.id === first.id));
     assert.equal((await questions()).find((q) => q.id === first.id).status, 'hidden');
     assert.equal((await guests[0].emit('qa:vote', { question_id: first.id })).error.code, 'NOT_FOUND');
