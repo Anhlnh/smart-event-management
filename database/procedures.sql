@@ -72,7 +72,8 @@ BEGIN
 
   START TRANSACTION;
 
-  -- Khoá dòng loại vé: các lệnh đặt cùng loại vé phải chờ nhau tới khi COMMIT.
+  -- Khoá dòng loại vé: các lệnh đặt cùng loại vé phải chờ nhau tới khi COMMIT. Sự kiện chỉ khoá chia sẻ (không ai đổi
+  -- giờ hay trạng thái giữa chừng) để các loại vé khác nhau và lệnh huỷ vé không chặn nhau.
   SELECT tt.event_id, tt.price, tt.quantity, tt.sold, tt.max_per_user, tt.sale_start_at, tt.sale_end_at,
          e.status, e.start_at
     INTO v_event_id, v_price, v_quantity, v_sold, v_max_per_user, v_sale_start, v_sale_end,
@@ -80,7 +81,8 @@ BEGIN
     FROM ticket_types tt
     JOIN events e ON e.id = tt.event_id
    WHERE tt.id = p_ticket_type_id
-   FOR UPDATE;
+   FOR UPDATE OF tt
+   FOR SHARE OF e;
 
   IF v_event_id IS NULL OR v_event_status <> 'published' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'NOT_FOUND:Loại vé không tồn tại';
@@ -188,7 +190,7 @@ BEGIN
     FROM tickets t
     JOIN events e ON e.id = t.event_id
    WHERE t.id = p_ticket_id
-   FOR UPDATE;
+   FOR UPDATE OF t;
 
   IF v_owner IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'NOT_FOUND:Vé không tồn tại';
@@ -213,8 +215,8 @@ BEGIN
    LIMIT 1;
   SET v_new_status = IF(v_unit_price > 0, 'refund_pending', 'cancelled');
 
-  -- Khoá loại vé theo cùng thứ tự với sp_register_ticket để tránh deadlock.
-  SELECT sold INTO @sems_dummy FROM ticket_types WHERE id = v_type_id FOR UPDATE;
+  -- UPDATE tự khoá dòng loại vé. Chỉ khoá vé rồi loại vé, không khoá sự kiện: khoá cả sự kiện thì ngược thứ tự với
+  -- sp_register_ticket và gây deadlock khi nhiều người vừa đặt vừa huỷ.
   UPDATE ticket_types SET sold = sold - 1 WHERE id = v_type_id AND sold > 0;
 
   UPDATE tickets SET status = v_new_status, cancelled_at = NOW() WHERE id = p_ticket_id;

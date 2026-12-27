@@ -1,5 +1,6 @@
 // Luật validate cho module vod (P3.06–P3.09).
 const { query, param, body } = require('express-validator');
+const { text, integer } = require('../../utils/inputRules');
 
 // GET /videos (C12, P3.06): lọc theo sự kiện, danh mục, quyền xem; sắp xếp; phân trang.
 const listRules = [
@@ -19,10 +20,7 @@ const idRules = [param('id').isInt({ min: 1 }).withMessage('Mã video không h�
 // PUT /api/videos/:id/progress { position_seconds } (P3.07).
 const progressRules = [
   ...idRules,
-  body('position_seconds')
-    .isInt({ min: 0, max: 86400 })
-    .withMessage('Vị trí xem không hợp lệ')
-    .toInt(),
+  body('position_seconds').isInt({ min: 0, max: 86400 }).withMessage('Vị trí xem không hợp lệ').toInt(),
 ];
 
 // GET /me/history (C14, P3.08).
@@ -36,30 +34,12 @@ const commentListRules = [
 ];
 const commentRules = [
   ...idRules,
-  body('content')
-    .isString()
-    .withMessage('Nhập nội dung bình luận')
-    .bail()
-    .trim()
-    .notEmpty()
-    .withMessage('Nhập nội dung bình luận')
-    .bail()
-    .isLength({ max: 1000 })
-    .withMessage('Bình luận tối đa 1000 ký tự'),
-  body('at_seconds')
-    .optional({ values: 'null' })
-    .isInt({ min: 0, max: 86400 })
-    .withMessage('Mốc thời gian không hợp lệ')
-    .toInt(),
+  text(body('content'), { min: 1, max: 1000, message: 'Nhập nội dung bình luận, tối đa 1000 ký tự' }),
+  integer(body('at_seconds').optional({ values: 'null' }), { max: 86400, message: 'Mốc thời gian không hợp lệ' }),
 ];
 const reportRules = [
   param('id').isInt({ min: 1 }).withMessage('Mã bình luận không hợp lệ').toInt(),
-  body('reason')
-    .optional({ values: 'falsy' })
-    .isString()
-    .trim()
-    .isLength({ max: 300 })
-    .withMessage('Lý do tối đa 300 ký tự'),
+  text(body('reason').optional({ values: 'falsy' }), { max: 300, message: 'Lý do tối đa 300 ký tự' }),
 ];
 
 module.exports = { listRules, idRules, progressRules, pageRules, commentListRules, commentRules, reportRules };

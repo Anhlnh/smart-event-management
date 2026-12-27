@@ -233,8 +233,15 @@ async function uniqueSlug(title) {
   return `${base}-${Date.now().toString(36)}`;
 }
 
+const assertFutureStart = (startAt) => {
+  if (!dayjs(startAt).isAfter(dayjs())) {
+    throw fieldErr([{ field: 'start_at', message: 'Giờ bắt đầu phải ở tương lai' }]);
+  }
+};
+
 /** POST /api/organizer/events — bước 1 tạo sự kiện nháp. */
 async function createEvent(organizerId, data) {
+  assertFutureStart(data.start_at);
   await checkInfoRefs(data);
   const slug = await uniqueSlug(data.title);
   const r = await db.query(
@@ -246,15 +253,52 @@ async function createEvent(organizerId, data) {
   return getEditor(organizerId, r.insertId);
 }
 
+/**
+ * Đổi giờ sự kiện: các phiên phải vẫn nằm trong giờ mới. Còn vừa thì giữ nguyên; không vừa thì dời cả lịch trình theo
+ * giờ bắt đầu mới (dời sự kiện sang tuần sau thì các phiên cũng sang tuần sau). Vẫn không vừa thì từ chối.
+ * Trả danh sách phiên cần đổi giờ.
+ */
+function fitSessions(sessions, ev, data) {
+  const [start, end] = [dayjs(data.start_at), dayjs(data.end_at)];
+  const outside = (s) => s.start.isBefore(start) || s.end.isAfter(end);
+  const current = sessions.map((s) => ({ ...s, start: dayjs(s.start_at), end: dayjs(s.end_at) }));
+  if (!current.some(outside)) return [];
+  const shift = start.diff(dayjs(ev.start_at));
+  const moved = current.map((s) => ({ ...s, start: s.start.add(shift, 'ms'), end: s.end.add(shift, 'ms') }));
+  const bad = moved.find(outside);
+  if (bad) {
+    const message = `Phiên "${bad.title}" không còn nằm trong giờ mới của sự kiện. Sửa lịch trình ở bước 2 trước.`;
+    throw fieldErr([{ field: 'end_at', message }]);
+  }
+  return moved;
+}
+
 /** Bước 1 khi sửa. Sự kiện đã công bố đổi giờ → báo người có vé (F22). */
 async function saveInfo(organizerId, ev, data) {
+  if (!dayjs(ev.start_at).isSame(dayjs(data.start_at), 'minute')) assertFutureStart(data.start_at);
   await checkInfoRefs(data);
-  await db.query(
-    `UPDATE events SET category_id = ?, venue_id = ?, title = ?, summary = ?, description = ?, mode = ?,
-            online_url = ?, start_at = ?, end_at = ?
-      WHERE id = ? AND organizer_id = ?`,
-    [...infoValues(data), ev.id, organizerId],
-  );
+  await db.tx(async (conn) => {
+    const sessions = await db.query(
+      'SELECT id, title, start_at, end_at FROM event_sessions WHERE event_id = ? ORDER BY start_at, id FOR UPDATE',
+      [ev.id],
+      conn,
+    );
+    const moved = fitSessions(sessions, ev, data);
+    // Sự kiện trước, phiên sau: trigger trg_sessions_bu so phiên với giờ mới của sự kiện.
+    await conn.query(
+      `UPDATE events SET category_id = ?, venue_id = ?, title = ?, summary = ?, description = ?, mode = ?,
+              online_url = ?, start_at = ?, end_at = ?
+        WHERE id = ? AND organizer_id = ?`,
+      [...infoValues(data), ev.id, organizerId],
+    );
+    for (const s of moved) {
+      await conn.query('UPDATE event_sessions SET start_at = ?, end_at = ? WHERE id = ?', [
+        toDb(s.start),
+        toDb(s.end),
+        s.id,
+      ]);
+    }
+  });
   if (ev.status !== 'published') return;
   const timeChanged =
     !dayjs(ev.start_at).isSame(dayjs(data.start_at), 'minute') ||
@@ -380,6 +424,8 @@ async function saveTickets(ev, tickets) {
     tickets.forEach((t, i) => {
       if (t.sale_start_at && t.sale_end_at && !dayjs(t.sale_end_at).isAfter(dayjs(t.sale_start_at))) {
         details.push({ field: `tickets[${i}].sale_end_at`, message: 'Hạn mở bán phải sau thời điểm mở bán' });
+      } else if (t.sale_end_at && dayjs(t.sale_end_at).isAfter(dayjs(ev.end_at))) {
+        details.push({ field: `tickets[${i}].sale_end_at`, message: 'Hạn mở bán phải trước khi sự kiện kết thúc' });
       }
       const old = t.id ? byId.get(t.id) : null;
       if (!old) return;
@@ -397,22 +443,28 @@ async function saveTickets(ev, tickets) {
       );
     if (details.length) throw fieldErr(details);
 
-    for (const t of tickets) {
-      const vals = [t.name, t.price, t.quantity, t.max_per_user, toDb(t.sale_start_at), toDb(t.sale_end_at)];
-      if (t.id) {
-        await conn.query(
-          'UPDATE ticket_types SET name = ?, price = ?, quantity = ?, max_per_user = ?, sale_start_at = ?, sale_end_at = ? WHERE id = ?',
-          [...vals, t.id],
-        );
-      } else {
-        await conn.query(
-          'INSERT INTO ticket_types (name, price, quantity, max_per_user, sale_start_at, sale_end_at, event_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [...vals, ev.id],
-        );
-      }
-    }
+    // Xoá loại bỏ đi và đặt tên tạm cho loại đổi tên trước, để đổi tên cho nhau (A ↔ B) không bị báo trùng tên.
     const remove = existing.filter((r) => !keep.has(r.id)).map((r) => r.id);
     if (remove.length) await conn.query('DELETE FROM ticket_types WHERE event_id = ? AND id IN (?)', [ev.id, remove]);
+    for (const t of tickets) {
+      if (t.id && byId.get(t.id).name !== t.name) {
+        await conn.query("UPDATE ticket_types SET name = CONCAT('#tam-', id) WHERE id = ?", [t.id]);
+      }
+    }
+    for (const [i, t] of tickets.entries()) {
+      const vals = [t.name, t.price, t.quantity, t.max_per_user, toDb(t.sale_start_at), toDb(t.sale_end_at)];
+      const sql = t.id
+        ? 'UPDATE ticket_types SET name = ?, price = ?, quantity = ?, max_per_user = ?, sale_start_at = ?, sale_end_at = ? WHERE id = ?'
+        : 'INSERT INTO ticket_types (name, price, quantity, max_per_user, sale_start_at, sale_end_at, event_id) VALUES (?, ?, ?, ?, ?, ?, ?)';
+      try {
+        await conn.query(sql, [...vals, t.id || ev.id]);
+      } catch (err) {
+        if (err.code !== 'ER_DUP_ENTRY') throw err;
+        throw fieldErr([
+          { field: `tickets[${i}].name`, message: 'Sự kiện đã có loại vé tên này (không phân biệt hoa thường, dấu)' },
+        ]);
+      }
+    }
   });
 }
 

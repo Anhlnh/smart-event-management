@@ -10,9 +10,15 @@ AI hội thoại **Gemini**. ai-service (mô hình tự dựng, cần GPU) chạ
    (`avnadmin`), `Password`, `Database name` (`defaultdb`). Aiven bắt buộc SSL nên `DB_SSL=true`.
 
 Không cần tạo bảng bằng tay: lần deploy đầu, `npm run db:init` (trong build command) thấy database trống sẽ tự chạy
-`schema.sql`, `procedures.sql`, `seed.sql`. Các lần deploy sau thấy đã có bảng `events` thì không nạp lại seed, chỉ chạy các file
+`schema.sql`, `procedures.sql`, `triggers.sql`, `seed.sql`. Các lần deploy sau thấy đã có bảng `events` thì không nạp lại seed, chỉ chạy các file
 trong `database/migrations`. Riêng `002_rut_gon_du_lieu_demo.sql` xoá 62 sự kiện cũ của Đoàn - Hội (kèm vé, phản hồi, album ảnh) và
-thêm 10 sự kiện mẫu; file chỉ có tác dụng một lần.
+thêm 10 sự kiện mẫu; file chỉ có tác dụng một lần. `003_rang_buoc.sql` chỉ thêm ràng buộc, không sửa hay xoá dòng nào.
+
+Sau mỗi lần deploy, tìm dấu `⚠` trong log build:
+
+- `Chưa thêm được <bảng>.<luật>`: dữ liệu cũ đang vi phạm luật đó. Sửa dữ liệu rồi deploy lại; web vẫn chạy bình thường.
+- `Máy chủ MySQL không cho tạo trigger`: tài khoản không đủ quyền. Web vẫn chạy đúng vì service đã kiểm tra cùng các luật.
+
 Muốn nạp lại từ đầu: thêm biến `DB_RESET=true`, deploy một lần, rồi **xoá biến đó**.
 
 ## 2. Render

@@ -55,6 +55,22 @@ async function testFeedback(b, id) {
   await stats(0, { positive: 0, neutral: 0, negative: 0, unlabeled: 0 });
   const users = await db.query("SELECT id FROM users WHERE role = 'attendee' ORDER BY id LIMIT 23");
   assert.equal(users.length, 23, 'Cần dữ liệu người tham dự trong seed');
+  // Trigger trg_feedbacks_bi: phải có vé đã check-in mới ghi được phản hồi.
+  const { insertId: typeId } = await db.query(
+    "INSERT INTO ticket_types (event_id, name, quantity) VALUES (?, 'Vé phản hồi thử', 50)",
+    [id],
+  );
+  for (const u of users) {
+    const order = await db.query(
+      "INSERT INTO orders (order_code, user_id, event_id, status, paid_at) VALUES (?, ?, ?, 'paid', NOW())",
+      [`THU-${id}-${u.id}`, u.id, id],
+    );
+    const ticket = await db.query(
+      'INSERT INTO tickets (order_id, ticket_type_id, event_id, user_id, qr_token) VALUES (?, ?, ?, ?, SHA2(UUID(), 256))',
+      [order.insertId, typeId, id, u.id],
+    );
+    await db.query('INSERT INTO checkins (ticket_id, event_id, checked_in_by) VALUES (?, ?, 1)', [ticket.insertId, id]);
+  }
   const insert = (offset, labels) =>
     db.query('INSERT INTO feedbacks (event_id, user_id, rating, sentiment) VALUES ?', [
       labels.map((label, i) => [id, users[offset + i].id, 4, label]),
@@ -391,6 +407,12 @@ async function main() {
   } finally {
     app.close();
     // Chỉ hai sự kiện thử có tên ngẫu nhiên, kể cả khi đã gửi duyệt.
+    for (const table of ['checkins', 'tickets', 'orders']) {
+      await db.query(
+        'DELETE x FROM ?? x JOIN events e ON e.id = x.event_id WHERE e.organizer_id = 1 AND e.title IN (?)',
+        [table, titles],
+      );
+    }
     await db.query("DELETE FROM events WHERE organizer_id = ? AND status IN ('draft','pending') AND title IN (?)", [
       1,
       titles,

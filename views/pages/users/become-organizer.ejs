@@ -64,12 +64,12 @@
             </div>
             <div class="mb-3">
               <label class="form-label" for="f-contact_phone">Điện thoại liên hệ <span class="text-secondary">(không bắt buộc)</span></label>
-              <input class="form-control <%= errors.contact_phone ? 'is-invalid' : '' %>" id="f-contact_phone" name="contact_phone" type="tel" value="<%= v('contact_phone') %>" autocomplete="tel">
+              <input class="form-control <%= errors.contact_phone ? 'is-invalid' : '' %>" id="f-contact_phone" name="contact_phone" type="tel" maxlength="20" value="<%= v('contact_phone') %>" autocomplete="tel">
               <% if (errors.contact_phone) { %><div class="invalid-feedback"><%= errors.contact_phone %></div><% } %>
             </div>
             <div class="mb-3">
               <label class="form-label" for="f-proof_url">Link minh chứng <span class="text-secondary">(không bắt buộc)</span></label>
-              <input class="form-control <%= errors.proof_url ? 'is-invalid' : '' %>" id="f-proof_url" name="proof_url" type="url" value="<%= v('proof_url') %>" placeholder="https://facebook.com/clb-cua-ban">
+              <input class="form-control <%= errors.proof_url ? 'is-invalid' : '' %>" id="f-proof_url" name="proof_url" type="url" maxlength="500" value="<%= v('proof_url') %>" placeholder="https://facebook.com/clb-cua-ban">
               <% if (errors.proof_url) { %><div class="invalid-feedback"><%= errors.proof_url %></div>
               <% } else { %><div class="form-text">Trang fanpage, quyết định thành lập hoặc giấy giới thiệu giúp duyệt nhanh hơn.</div><% } %>
             </div>
