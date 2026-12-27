@@ -1,6 +1,7 @@
 // Socket Q&A (P6.07). Sự kiện: docs/API_CONTRACT.md mục 6. Khách chưa đăng nhập cũng dùng được.
 // voter_key: 'u:<user_id>' hoặc 's:<id session express>' (trang /qa/:code đã lưu session cho khách).
 const qaService = require('../modules/qa/qa.service');
+const AppError = require('../utils/AppError');
 
 function voterKey(socket) {
   const user = socket.data.user;
@@ -17,7 +18,7 @@ function wrap(fn) {
       reply({
         ok: false,
         error: {
-          code: err.code || 'INTERNAL',
+          code: err.status ? err.code : 'INTERNAL',
           message: err.status ? err.message : 'Có lỗi xảy ra',
           details: err.details,
         },
@@ -28,18 +29,32 @@ function wrap(fn) {
 
 module.exports = function registerQa(io, socket) {
   const actor = () => ({ user: socket.data.user, voterKey: voterKey(socket) });
+  let joinedId = null;
+  let joinVersion = 0;
 
   socket.on(
     'qa:join',
     wrap(async ({ code }) => {
+      if (typeof code !== 'string' || code.trim().length < 3 || code.trim().length > 12) {
+        throw AppError.notFound('Không tìm thấy phiên hỏi đáp');
+      }
+      const version = ++joinVersion;
       const s = await qaService.getByCode(code);
+      if (version !== joinVersion) throw AppError.conflict('Đã chuyển phiên hỏi đáp');
+      if (joinedId && joinedId !== s.id) socket.leave(qaService.room(joinedId));
+      joinedId = s.id;
       socket.join(qaService.room(s.id));
-      socket.emit('qa:questions', { questions: await qaService.listQuestions(s.id) });
+      const [questions, voted] = await Promise.all([
+        qaService.listQuestions(s.id),
+        qaService.votedIds(s.id, voterKey(socket)),
+      ]);
+      if (version !== joinVersion) throw AppError.conflict('Đã chuyển phiên hỏi đáp');
+      socket.emit('qa:questions', { questions });
       return {
         qa_session_id: s.id,
         title: s.title,
         status: s.status,
-        voted: await qaService.votedIds(s.id, voterKey(socket)),
+        voted,
       };
     }),
   );
@@ -47,13 +62,17 @@ module.exports = function registerQa(io, socket) {
   socket.on(
     'qa:ask',
     wrap(async (p) => {
-      await qaService.ask(actor(), { ...p, qa_session_id: Number(p.qa_session_id) });
+      if (!joinedId || joinedId !== p.qa_session_id) throw AppError.forbidden('Hãy vào đúng phiên hỏi đáp');
+      await qaService.ask(actor(), p);
       return { ok: true };
     }),
   );
 
   socket.on(
     'qa:vote',
-    wrap(async ({ question_id: id }) => ({ ok: true, ...(await qaService.vote(actor(), Number(id))) })),
+    wrap(async ({ question_id: id }) => {
+      if (!joinedId) throw AppError.forbidden('Hãy vào phiên hỏi đáp trước khi thích câu hỏi');
+      return { ok: true, ...(await qaService.vote(actor(), joinedId, id)) };
+    }),
   );
 };

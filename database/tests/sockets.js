@@ -46,10 +46,10 @@ function connect(base, cookie) {
         assert.ok(ack, `Không nhận được phản hồi ${name}`);
         return ack;
       },
-      async waitFor(name, ms = 2000) {
+      async waitFor(name, ms = 2000, matches = () => true) {
         const deadline = Date.now() + ms;
         while (Date.now() < deadline) {
-          const hit = events.find((e) => e.name === name);
+          const hit = events.findLast((e) => e.name === name && matches(e.payload));
           if (hit) return hit.payload;
           await new Promise((r) => {
             waiters.push(r);
@@ -71,7 +71,7 @@ async function testQa(base, eventId) {
   const { id, code } = result.data.data;
   const cookie = `ss.sid=${staff.cookies.get('ss.sid')}`;
   const mc = await connect(base, cookie);
-  const guest = await connect(base, null);
+  const guests = [];
   let resumed;
   try {
     const page = await staff.req(`/organizer/qa/${id}`);
@@ -81,27 +81,91 @@ async function testQa(base, eventId) {
     const joined = await mc.emit('qa:join', { code });
     assert.equal(joined.qa_session_id, id);
     assert.equal(joined.status, 'open');
-    assert.equal((await guest.emit('qa:join', { code })).status, 'open');
-
+    // Mỗi máy mở trang QR trước để lấy cookie. Kết nối lại phải nhận đúng lượt thích của máy đó.
+    const cookies = await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        const visitor = new Browser(base);
+        const room = await visitor.req(`/qa/${code}`);
+        assert.equal(room.status, 200);
+        assert.ok(visitor.cookies.get('ss.sid'));
+        return `ss.sid=${visitor.cookies.get('ss.sid')}`;
+      }),
+    );
+    assert.equal(new Set(cookies).size, 5);
+    for (const sid of cookies) guests.push(await connect(base, sid));
     const question = { qa_session_id: id, content: 'Có tài liệu không?', display_name: 'An' };
-    assert.equal((await guest.emit('qa:ask', question)).ok, true);
+    assert.equal((await guests[0].emit('qa:ask', question)).error?.code, 'FORBIDDEN');
+    const eachGuest = (fn) => Promise.all(guests.map(fn));
+    const joins = await eachGuest((g) => g.emit('qa:join', { code }));
+    assert.ok(joins.every((j) => j.qa_session_id === id && j.status === 'open'));
+    const invalid = await guests[0].emit('qa:ask', { ...question, content: ['không phải chuỗi'] });
+    assert.equal(invalid.error?.code, 'VALIDATION_ERROR');
+    const asks = await eachGuest((g, i) =>
+      g.emit('qa:ask', { ...question, display_name: `Khách ${i + 1}`, content: `Câu hỏi ${i + 1}` }),
+    );
+    assert.ok(asks.every((q) => q.ok));
     const questions = async () => (await staff.api('GET', `${path}/${id}/questions`)).data.data;
-    const [first] = await questions();
-    assert.equal(first.content, question.content);
+    const list = await questions();
+    assert.equal(list.length, 5);
+    assert.equal(new Set(list.map((q) => q.display_name)).size, 5);
+    const [first, popular] = list;
+    const like = (g) => g.emit('qa:vote', { question_id: popular.id });
+    const votes = await eachGuest(like);
+    assert.deepEqual(
+      votes,
+      guests.map(() => ({ ok: true, voted: true })),
+      '5 khách cùng thích một câu',
+    );
+    assert.ok((await eachGuest(like)).every((v) => v.ok && !v.voted));
+    const expectList = async (matches) => {
+      await Promise.all(
+        [mc, ...guests].map(async (client) => {
+          const event = await client.waitFor('qa:questions', 3000, (p) => matches(p.questions));
+          assert.ok(event, 'MC và cả 5 khách đều nhận danh sách mới');
+          assert.ok(matches(client.events.findLast((e) => e.name === 'qa:questions').payload.questions));
+        }),
+      );
+    };
+    await expectList((qs) => qs.length === 5 && qs[0].id === popular.id && qs[0].vote_count === 5);
+    guests[0].close();
+    guests[0] = await connect(base, cookies[0]);
+    const rejoined = await guests[0].emit('qa:join', { code });
+    assert.deepEqual(rejoined.voted, [popular.id]);
+    assert.deepEqual(await like(guests[0]), { ok: true, voted: false });
+    console.info('  ✔ 5 phiên khách cùng hỏi, cùng thích, chống đếm trùng và khôi phục lượt thích khi kết nối lại');
     const change = (status) => staff.api('PUT', `/api/organizer/qa-questions/${first.id}`, { status });
-    for (const status of ['pinned', 'answered', 'hidden']) {
-      assert.equal((await change(status)).data.data.status, status);
-    }
-    assert.equal((await questions())[0].status, 'hidden');
+    assert.equal((await change('pinned')).data.data.status, 'pinned');
+    await expectList((qs) => qs[0]?.id === first.id && qs[0].status === 'pinned');
+    assert.equal((await change('answered')).data.data.status, 'answered');
+    await expectList((qs) => qs.some((q) => q.id === first.id && q.status === 'answered'));
+    assert.equal((await change('hidden')).data.data.status, 'hidden');
+    await expectList((qs) => qs.length === 4 && !qs.some((q) => q.id === first.id));
+    assert.equal((await questions()).find((q) => q.id === first.id).status, 'hidden');
+    assert.equal((await guests[0].emit('qa:vote', { question_id: first.id })).error.code, 'NOT_FOUND');
+    const second = await staff.api('POST', path, { event_id: eventId, title: 'Phiên riêng' });
+    assert.equal(second.status, 201);
+    const other = second.data.data;
+    assert.equal((await guests[0].emit('qa:ask', { ...question, qa_session_id: other.id })).error?.code, 'FORBIDDEN');
+    await guests[0].emit('qa:join', { code: other.code });
+    assert.equal((await like(guests[0])).error?.code, 'NOT_FOUND');
+    const askOther = () => guests[0].emit('qa:ask', { ...question, qa_session_id: other.id });
+    assert.ok((await askOther()).ok);
+    assert.ok((await askOther()).ok);
+    assert.equal((await askOther()).error?.code, 'RATE_LIMITED', 'giữ giới hạn ba câu sau khi kết nối lại');
+    await guests[0].emit('qa:join', { code });
+    assert.equal((await staff.api('POST', `${path}/${other.id}/close`)).data.data.status, 'closed');
     const close = await staff.api('POST', `${path}/${id}/close`);
     assert.equal(close.data.data.status, 'closed');
-    for (const client of [mc, guest]) {
+    for (const client of [mc, ...guests]) {
       assert.deepEqual(await client.waitFor('qa:status'), { status: 'closed' });
-      const updates = client.events.filter((e) => e.name === 'qa:questions');
-      assert.ok(updates.some((e) => e.payload.questions[0]?.status === 'pinned'));
-      assert.deepEqual(updates.at(-1).payload.questions, [], 'không phát câu ẩn qua phòng công khai');
+      const latest = client.events.findLast((e) => e.name === 'qa:questions').payload.questions;
+      assert.equal(latest.length, 4);
+      assert.ok(!latest.some((q) => q.id === first.id), 'không phát câu ẩn qua phòng công khai');
     }
-    assert.equal((await guest.emit('qa:ask', question)).error.code, 'CONFLICT');
+    assert.ok((await eachGuest((g) => g.emit('qa:ask', question))).every((r) => r.error?.code === 'CONFLICT'));
+    assert.ok((await eachGuest(like)).every((r) => r.error?.code === 'CONFLICT'));
+    assert.equal(guests[0].events.filter((e) => e.name === 'qa:status').length, 1, 'đã rời phòng cũ');
+    assert.equal((await questions()).length, 5);
     mc.close();
     resumed = await connect(base, cookie);
     assert.equal((await resumed.emit('qa:join', { code })).status, 'closed');
@@ -110,7 +174,7 @@ async function testQa(base, eventId) {
     assert.match(closed.html, /data-qa-close hidden/);
     console.info('  ✔ MC và khán giả nhận trạng thái đóng, kết nối lại đúng phiên và không nhận câu ẩn qua socket');
   } finally {
-    guest.close();
+    guests.forEach((g) => g.close());
     mc.close();
     resumed?.close();
   }

@@ -2,7 +2,7 @@
     JS: public/js/pages/qa-room.js (qa:join, qa:ask, qa:vote, qa:questions, qa:status). %>
 <%- include('../../partials/head', { title }) %>
 <%- include('../../partials/header') %>
-<main id="main" class="container pb-5 ss-qa" data-qa-room data-code="<%= qa.code %>" data-logged-in="<%= currentUser ? '1' : '0' %>">
+<main id="main" class="container pb-5 ss-qa" data-qa-room data-qa-id="<%= qa.id %>" data-code="<%= qa.code %>" data-logged-in="<%= currentUser ? '1' : '0' %>">
   <div class="ss-page-head">
     <span class="ss-eyebrow">Hỏi đáp trực tiếp · Mã <%= qa.code %></span>
     <h1><%= qa.title %></h1>
@@ -33,7 +33,7 @@
             <div class="invalid-feedback" data-error-for="content"></div>
             <div class="form-text"><span data-qa-count>0</span>/300 · tối đa 3 câu trong 5 phút</div>
           </div>
-          <button class="btn btn-primary w-100" type="submit"><i class="bi bi-send me-1" aria-hidden="true"></i>Gửi câu hỏi</button>
+          <button class="btn btn-primary w-100" type="submit" disabled><i class="bi bi-send me-1" aria-hidden="true"></i>Gửi câu hỏi</button>
         </form>
       </section>
     </div>
@@ -41,7 +41,7 @@
       <section aria-labelledby="qaListHead">
         <div class="d-flex align-items-center justify-content-between mb-3">
           <h2 id="qaListHead" class="h5 fw-bold mb-0">Câu hỏi <span class="text-secondary fw-normal" data-qa-total></span></h2>
-          <span class="small text-secondary" data-qa-conn>Đang kết nối…</span>
+          <span class="small text-secondary" data-qa-conn role="status">Đang kết nối…</span>
         </div>
         <div data-qa-loading><%- include('../../partials/components/loading', { variant: 'inline', message: 'Đang tải câu hỏi…' }) %></div>
         <div data-qa-empty hidden><%- include('../../partials/components/empty-state', { message: 'Chưa có câu hỏi nào. Hãy là người đầu tiên!', icon: 'bi-chat-square-text' }) %></div>
