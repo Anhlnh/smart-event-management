@@ -16,6 +16,9 @@
   const $form = $('[data-chat-form]');
   const input = document.getElementById('supInput');
   let current = null; // phiên đang mở: { id, status, staff_id, staff_name, user, messages }
+  let loading = null;
+  const drafts = new Map();
+  const shown = new Set();
 
   function el(tag, className, text) {
     const n = document.createElement(tag);
@@ -28,6 +31,11 @@
     return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   }
   function bubble(m, target) {
+    if (!target && m.id) {
+      // Lịch sử HTTP và tin Socket.IO có thể cùng chứa một tin, theo cả hai thứ tự.
+      if (shown.has(m.id)) return;
+      shown.add(m.id);
+    }
     const role = m.sender === 'system' ? 'system' : m.sender === 'staff' || m.sender === 'agent' ? 'user' : 'bot';
     const row = el('div', `ss-chat-msg ss-chat-msg-${role}`);
     if (role === 'system') row.append(el('span', 'ss-chat-note', m.content));
@@ -70,22 +78,41 @@
   }
 
   async function open(id) {
+    // Mỗi lần chọn tạo một yêu cầu riêng, kể cả khi quay lại cùng người trong lúc tải.
+    const request = { id, messages: [], status: null };
+    loading = request;
+    if (current && input.value) drafts.set(current.id, input.value);
+    input.value = '';
+    current = null;
+    renderControls();
+    $('[data-chat-title]').text('Hỗ trợ');
+    root.querySelector('[data-chat-history]').hidden = true;
     $list.find('.ss-support-item').removeClass('active');
     $list.find(`[data-session-id="${id}"]`).addClass('active');
     log.replaceChildren(el('p', 'small text-secondary', 'Đang tải…'));
     try {
       const s = await api.get(`/api/support/sessions/${id}`);
+      if (loading !== request) return;
+      if (request.status === 'connected' && s.status === 'waiting') return open(id);
+      if (request.status === 'closed') s.status = 'closed';
       current = s;
+      if (s.status === 'connected' && s.staff_id === me) input.value = drafts.get(id) || '';
+      drafts.delete(id);
       $('[data-chat-title]').text(s.user.full_name);
       log.replaceChildren();
+      shown.clear();
       s.messages.forEach((m) => bubble(m));
+      request.messages.forEach((m) => bubble(m));
       const hist = root.querySelector('[data-chat-history-log]');
       hist.replaceChildren();
       s.agent_history.forEach((m) => bubble(m, hist));
       root.querySelector('[data-chat-history]').hidden = !s.agent_history.length;
       renderControls();
     } catch (err) {
+      if (loading !== request) return;
       log.replaceChildren(el('p', 'text-danger small', err.message));
+    } finally {
+      if (loading === request) loading = null;
     }
   }
 
@@ -95,10 +122,11 @@
 
   $('[data-chat-accept]').on('click', async function () {
     if (!current) return;
+    const target = current;
     ui.setLoading(this, true);
     try {
-      await emit('support:accept', { support_session_id: current.id });
-      await open(current.id);
+      await emit('support:accept', { support_session_id: target.id });
+      if (current === target && target.status === 'waiting') await open(target.id);
     } catch (err) {
       ui.toast(err.message, 'error');
     } finally {
@@ -108,10 +136,11 @@
 
   $('[data-chat-close]').on('click', async function () {
     if (!current) return;
+    const target = current;
     const ok = await ui.confirm('Đóng phiên hỗ trợ này?', { title: 'Đóng phiên', okText: 'Đóng phiên', danger: true });
-    if (!ok) return;
+    if (!ok || current !== target || target.status === 'closed') return;
     try {
-      await emit('support:close', { support_session_id: current.id });
+      await emit('support:close', { support_session_id: target.id });
     } catch (err) {
       ui.toast(err.message, 'error');
     }
@@ -120,12 +149,15 @@
   $form.on('submit', async (e) => {
     e.preventDefault();
     const content = input.value.trim();
-    if (!content || !current) return;
+    if (!content || !current || current.status !== 'connected' || current.staff_id !== me) return;
+    const id = current.id;
     input.value = '';
     try {
-      await emit('support:message', { support_session_id: current.id, content });
+      await emit('support:message', { support_session_id: id, content });
     } catch (err) {
-      input.value = content;
+      if (current?.id === id) {
+        if (!input.value && current.status === 'connected') input.value = content;
+      } else if (!drafts.has(id)) drafts.set(id, content);
       ui.toast(err.message, 'error');
     }
   });
@@ -140,6 +172,11 @@
     ui.toast('Không kết nối được real-time, hãy tải lại trang.', 'error');
     return;
   }
+
+  socket.on('connect', () => {
+    const id = current?.id || loading?.id;
+    if (id) open(id);
+  });
 
   socket.on('support:requested', (p) => {
     $('[data-support-empty]').prop('hidden', true);
@@ -159,17 +196,22 @@
 
   socket.on('support:updated', (p) => {
     setItemStatus(p.support_session_id, p.status, p.staff_name);
+    if (loading?.id === p.support_session_id) loading.status = p.status;
     if (current && current.id === p.support_session_id && p.status !== current.status) open(current.id);
   });
 
   socket.on('support:message', (m) => {
     $list.find(`[data-session-id="${m.support_session_id}"] [data-session-last]`).text(m.content);
+    if (loading?.id === m.support_session_id) loading.messages.push(m);
     if (current && current.id === m.support_session_id) bubble(m);
   });
 
   socket.on('support:closed', (p) => {
     setItemStatus(p.support_session_id, 'closed');
+    if (loading?.id === p.support_session_id) loading.status = 'closed';
+    drafts.delete(p.support_session_id);
     if (current && current.id === p.support_session_id) {
+      input.value = '';
       current.status = 'closed';
       bubble({ sender: 'system', content: 'Phiên hỗ trợ đã đóng.' });
       renderControls();

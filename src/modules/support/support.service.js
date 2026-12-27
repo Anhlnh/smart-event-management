@@ -31,14 +31,14 @@ async function addMessage(sessionId, sender, content, conn) {
   return { id: insertId, sender, content, created_at: new Date() };
 }
 
-/** Phiên đang mở của người dùng (chờ hoặc đã kết nối), kèm tên nhân viên. */
-function findOpenSession(userId) {
+/** Phiên đang mở của người dùng (chờ hoặc đã kết nối). */
+function findOpenSession(userId, conn) {
   return db.one(
-    `SELECT cs.id, cs.status, cs.user_id, cs.staff_id, u.full_name AS staff_name
-       FROM chat_sessions cs LEFT JOIN users u ON u.id = cs.staff_id
-      WHERE cs.user_id = ? AND cs.mode = 'staff' AND cs.status IN ('waiting', 'connected')
-      ORDER BY cs.id DESC LIMIT 1`,
+    `SELECT id, status FROM chat_sessions
+      WHERE user_id = ? AND mode = 'staff' AND status IN ('waiting', 'connected')
+      ORDER BY id DESC LIMIT 1`,
     [userId],
+    conn,
   );
 }
 
@@ -48,27 +48,30 @@ function findOpenSession(userId) {
  * Đã có phiên đang mở thì trả lại phiên đó.
  */
 async function requestSupport(user, { agentSessionId } = {}) {
-  const existing = await findOpenSession(user.id);
-  if (existing) return { support_session_id: existing.id, status: existing.status, created: false };
+  const { id, status, created, parentId } = await db.tx(async (conn) => {
+    // Khi chưa có phiên nào, khóa theo người dùng để hai tab không cùng tạo phiên mới.
+    const owner = await db.one('SELECT id FROM users WHERE id = ? FOR UPDATE', [user.id], conn);
+    if (!owner) throw AppError.notFound('Không tìm thấy người dùng');
+    const existing = await findOpenSession(user.id, conn);
+    if (existing) return { ...existing, created: false };
 
-  let parentId = null;
-  if (agentSessionId) {
-    const parent = await db.one("SELECT id FROM chat_sessions WHERE id = ? AND user_id = ? AND mode = 'agent'", [
-      agentSessionId,
-      user.id,
-    ]);
-    parentId = parent ? parent.id : null;
-  }
-  const id = await db.tx(async (conn) => {
+    const parent = agentSessionId
+      ? await db.one(
+          "SELECT id FROM chat_sessions WHERE id = ? AND user_id = ? AND mode = 'agent'",
+          [agentSessionId, user.id],
+          conn,
+        )
+      : null;
+    const parentId = parent?.id ?? null;
     const [r] = await conn.query(
       "INSERT INTO chat_sessions (user_id, mode, status, parent_id) VALUES (?, 'staff', 'waiting', ?)",
       [user.id, parentId],
     );
     await addMessage(r.insertId, 'system', 'Người dùng yêu cầu gặp nhân viên hỗ trợ.', conn);
-    return r.insertId;
+    return { id: r.insertId, status: 'waiting', created: true, parentId };
   });
 
-  const s = io();
+  const s = created && io();
   if (s) {
     s.in(`user:${user.id}`).socketsJoin(room(id));
     s.to('admins').emit('support:requested', {
@@ -77,7 +80,7 @@ async function requestSupport(user, { agentSessionId } = {}) {
       last_messages: parentId ? await lastAgentMessages(parentId) : [],
     });
   }
-  return { support_session_id: id, status: 'waiting', created: true };
+  return { support_session_id: id, status, created };
 }
 
 async function lastAgentMessages(parentId, limit = 10) {
@@ -89,13 +92,17 @@ async function lastAgentMessages(parentId, limit = 10) {
 }
 
 /** Lấy phiên và kiểm tra quyền: chủ phiên, hoặc admin. */
-async function getAccessible(user, id) {
+async function getAccessible(user, id, conn) {
+  // Gửi tin và đóng phiên cùng khóa một bản ghi trước khi kiểm tra trạng thái.
   const cs = await db.one(
-    `SELECT cs.id, cs.user_id, cs.staff_id, cs.status, cs.parent_id, cs.created_at, cs.updated_at,
+    conn
+      ? "SELECT id, user_id, staff_id, status FROM chat_sessions WHERE id = ? AND mode = 'staff' FOR UPDATE"
+      : `SELECT cs.id, cs.user_id, cs.staff_id, cs.status, cs.parent_id, cs.created_at, cs.updated_at,
             u.full_name AS user_name, u.email AS user_email, st.full_name AS staff_name
        FROM chat_sessions cs JOIN users u ON u.id = cs.user_id LEFT JOIN users st ON st.id = cs.staff_id
       WHERE cs.id = ? AND cs.mode = 'staff'`,
     [id],
+    conn,
   );
   if (!cs) throw AppError.notFound('Không tìm thấy phiên hỗ trợ');
   if (user.role !== 'admin' && cs.user_id !== user.id) throw AppError.forbidden();
@@ -168,11 +175,13 @@ async function sendMessage(user, id, content) {
       { field: 'content', message: 'Tối đa 1000 ký tự' },
     ]);
   }
-  const cs = await getAccessible(user, id);
-  if (!OPEN.includes(cs.status)) throw new AppError('CONFLICT', 'Phiên hỗ trợ đã đóng', 409);
-  const isOwner = cs.user_id === user.id;
-  if (!isOwner && cs.staff_id !== user.id) throw AppError.forbidden('Bạn chưa nhận phiên hỗ trợ này');
-  const m = await addMessage(id, isOwner ? 'user' : 'staff', text);
+  const m = await db.tx(async (conn) => {
+    const cs = await getAccessible(user, id, conn);
+    if (!OPEN.includes(cs.status)) throw AppError.conflict('Phiên hỗ trợ đã đóng');
+    const isOwner = cs.user_id === user.id;
+    if (!isOwner && cs.staff_id !== user.id) throw AppError.forbidden('Bạn chưa nhận phiên hỗ trợ này');
+    return addMessage(id, isOwner ? 'user' : 'staff', text, conn);
+  });
   const msg = toMessage(m, id);
   const s = io();
   if (s) s.to(room(id)).emit('support:message', msg);
@@ -181,17 +190,15 @@ async function sendMessage(user, id, content) {
 
 /** Đóng phiên: nhân viên hoặc chính người dùng. */
 async function close(user, id) {
-  const cs = await getAccessible(user, id);
-  if (cs.status === 'closed') return { support_session_id: id };
-  await addMessage(
-    id,
-    'system',
-    user.role === 'admin' && cs.user_id !== user.id
-      ? 'Nhân viên đã đóng phiên hỗ trợ.'
-      : 'Người dùng đã đóng phiên hỗ trợ.',
-  );
-  await db.query("UPDATE chat_sessions SET status = 'closed' WHERE id = ?", [id]);
-  const s = io();
+  const cs = await db.tx(async (conn) => {
+    const session = await getAccessible(user, id, conn);
+    if (session.status === 'closed') return null;
+    const sender = user.role === 'admin' && session.user_id !== user.id ? 'Nhân viên' : 'Người dùng';
+    await addMessage(id, 'system', `${sender} đã đóng phiên hỗ trợ.`, conn);
+    await db.query("UPDATE chat_sessions SET status = 'closed' WHERE id = ?", [id], conn);
+    return session;
+  });
+  const s = cs && io();
   if (s) {
     s.to(room(id)).to(`user:${cs.user_id}`).emit('support:closed', { support_session_id: id });
     s.to('admins').emit('support:updated', { support_session_id: id, status: 'closed' });
