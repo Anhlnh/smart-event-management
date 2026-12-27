@@ -100,16 +100,16 @@
     options: { ...noLegend, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
   });
   const sent = s.sentiment;
-  draw('chSentiment', sent.positive + sent.neutral + sent.negative > 0, {
+  const labels = ['Tích cực', 'Trung lập', 'Tiêu cực'];
+  const data = [sent.positive, sent.neutral, sent.negative];
+  const backgroundColor = [color.success, color.muted, color.danger];
+  if (sent.unlabeled) {
+    labels.push('Chưa phân tích');
+    data.push(sent.unlabeled);
+    backgroundColor.push(color.warning);
+  }
+  draw('chSentiment', s.ratings.total > 0, {
     type: 'doughnut',
-    data: {
-      labels: ['Tích cực', 'Trung lập', 'Tiêu cực'],
-      datasets: [
-        {
-          data: [sent.positive, sent.neutral, sent.negative],
-          backgroundColor: [color.success, color.muted, color.danger],
-        },
-      ],
-    },
+    data: { labels, datasets: [{ data, backgroundColor }] },
   });
 })();

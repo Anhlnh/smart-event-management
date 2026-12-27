@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// P5.03, P5.12 — npm run test:organizer trên MySQL thử đã nạp seed.
+// P5.02, P5.03, P5.11, P5.12 — npm run test:organizer trên MySQL thử đã nạp seed.
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const dayjs = require('dayjs');
@@ -20,6 +20,21 @@ function snapshot(ids) {
 
 async function testFeedback(b, id) {
   const path = `/organizer/events/${id}/feedback`;
+  const stats = async (total, expected) => {
+    const res = await b.req(`/organizer/stats?event_id=${id}`);
+    assert.equal(res.status, 200);
+    const raw = res.html.match(/data-stats="([^"]+)"/)?.[1];
+    assert.ok(raw);
+    const data = JSON.parse(raw.replaceAll('&#34;', '"'));
+    assert.equal(data.ratings.total, total);
+    assert.equal(data.ratings.avg, total === 0 ? 0 : 4);
+    assert.deepEqual(data.sentiment, expected);
+    assert.equal(
+      Object.values(data.sentiment).reduce((sum, n) => sum + n, 0),
+      total,
+    );
+    if (expected.unlabeled) assert.ok(res.html.includes(`${expected.unlabeled} phản hồi chưa phân tích`));
+  };
   const tabs = async (query, expected) => {
     const r = await b.req(path + query);
     assert.equal(r.status, 200);
@@ -30,6 +45,7 @@ async function testFeedback(b, id) {
     return r.html;
   };
   assert.match(await tabs('', [0, 0, 0, 0]), /Sự kiện chưa có phản hồi/);
+  await stats(0, { positive: 0, neutral: 0, negative: 0, unlabeled: 0 });
   const users = await db.query("SELECT id FROM users WHERE role = 'attendee' ORDER BY id LIMIT 23");
   assert.equal(users.length, 23, 'Cần dữ liệu người tham dự trong seed');
   const insert = (offset, labels) =>
@@ -37,9 +53,11 @@ async function testFeedback(b, id) {
       labels.map((label, i) => [id, users[offset + i].id, 4, label]),
     ]);
   await insert(0, Array(17).fill(null));
+  await stats(17, { positive: 0, neutral: 0, negative: 0, unlabeled: 17 });
   assert.match(await tabs('', [17, 0, 0, 0]), /Chưa phân tích/);
   assert.match(await tabs('?sentiment=positive', [17, 0, 0, 0]), /Không có phản hồi nào với nhãn này/);
   await insert(17, ['positive', 'positive', 'positive', 'neutral', 'negative', 'negative']);
+  await stats(23, { positive: 3, neutral: 1, negative: 2, unlabeled: 17 });
   const counts = [23, 3, 1, 2];
   const second = await tabs('?page=2', counts);
   assert.equal((second.match(/trên 5 sao/g) || []).length, 3);
@@ -186,11 +204,26 @@ async function main() {
     await reject({ step: 'speakers', assignments: [{ ...one, speaker_ids: [speakers] }] });
     await reject({ step: 'speakers', assignments: [{ ...one, speaker_ids: [Number.MAX_SAFE_INTEGER] }] });
     console.info('  ✔ Từ chối mã chéo sự kiện, đã xoá, trùng, dạng mảng hoặc bằng 0, giữ nguyên cả hai nháp');
+    const submit = () => b.api('POST', `${path}/${id}/submit`, {});
+    const missing = await submit();
+    assert.equal(missing.status, 400);
+    assert.ok(missing.data.error.details.some((d) => d.field === 'description'));
+    await save(id, 'info', { ...info, title: titles[0], description: 'Sự kiện thử có đủ thông tin.' });
+    assert.equal((await submit()).data.data.status, 'pending');
+    assert.equal((await submit()).status, 409);
+    const filtered = await b.req('/organizer/events?' + new URLSearchParams({ q: titles[0], status: 'pending' }));
+    assert.equal(filtered.status, 200);
+    assert.ok(filtered.html.includes(`/organizer/events/${id}/`));
+    assert.ok(!filtered.html.includes(titles[1]));
+    console.info('  ✔ Gửi duyệt cần đủ thông tin, không gửi trùng và lọc đúng sự kiện đang chờ');
     await testFeedback(b, id);
   } finally {
     app.close();
-    // Chỉ hai nháp thử. Khoá ngoại CASCADE dọn phiên, liên kết và loại vé, giữ nguyên diễn giả trong seed.
-    await db.query("DELETE FROM events WHERE organizer_id = ? AND status = 'draft' AND title IN (?)", [1, titles]);
+    // Chỉ hai sự kiện thử có tên ngẫu nhiên, kể cả khi đã gửi duyệt.
+    await db.query("DELETE FROM events WHERE organizer_id = ? AND status IN ('draft','pending') AND title IN (?)", [
+      1,
+      titles,
+    ]);
   }
 }
 

@@ -801,7 +801,7 @@ async function getStats(organizerId, eventId) {
   if (!event) throw AppError.notFound('Không tìm thấy sự kiện');
   const id = event.id;
 
-  const [daily, checkin, revenue, videoViews, ratings, sentiments] = await Promise.all([
+  const [daily, checkin, revenue, videoViews, feedback] = await Promise.all([
     db.query(
       `SELECT DATE_FORMAT(issued_at, '%Y-%m-%d') AS day, COUNT(*) AS n
          FROM tickets WHERE event_id = ? AND status IN ('valid', 'refund_pending')
@@ -830,20 +830,20 @@ async function getStats(organizerId, eventId) {
         WHERE v.event_id = ? GROUP BY v.id, v.title ORDER BY viewers DESC, v.id LIMIT 10`,
       [id],
     ),
-    db.query('SELECT rating, COUNT(*) AS n FROM feedbacks WHERE event_id = ? GROUP BY rating', [id]),
-    db.query(
-      'SELECT sentiment, COUNT(*) AS n FROM feedbacks WHERE event_id = ? AND sentiment IS NOT NULL GROUP BY sentiment',
-      [id],
-    ),
+    db.query('SELECT rating, sentiment, COUNT(*) AS n FROM feedbacks WHERE event_id = ? GROUP BY rating, sentiment', [
+      id,
+    ]),
   ]);
 
-  const ratingCounts = [1, 2, 3, 4, 5].map((r) => Number((ratings.find((x) => x.rating === r) || {}).n || 0));
+  // Hai biểu đồ lấy cùng tập phản hồi, kể cả khi chưa phân tích hoặc đang cập nhật nhãn.
+  const ratingCounts = [0, 0, 0, 0, 0];
+  const sent = { positive: 0, neutral: 0, negative: 0, unlabeled: 0 };
+  for (const row of feedback) {
+    ratingCounts[row.rating - 1] += Number(row.n);
+    sent[row.sentiment ?? 'unlabeled'] += Number(row.n);
+  }
   const ratingTotal = ratingCounts.reduce((a, b) => a + b, 0);
   const ratingAvg = ratingTotal ? ratingCounts.reduce((a, n, i) => a + n * (i + 1), 0) / ratingTotal : 0;
-  const sent = Object.fromEntries(['positive', 'neutral', 'negative'].map((k) => [k, 0]));
-  sentiments.forEach((s) => {
-    sent[s.sentiment] = Number(s.n);
-  });
 
   return {
     events,

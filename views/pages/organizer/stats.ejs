@@ -45,7 +45,12 @@
                 <h2 class="h6 fw-bold" id="<%= c.id %>H"><%= c.title %></h2>
                 <div class="ss-chart"><canvas id="<%= c.id %>" role="img" aria-label="Biểu đồ <%= c.title.toLowerCase() %>"></canvas></div>
                 <p class="small text-secondary mb-0 d-none" data-empty-for="<%= c.id %>">Chưa có dữ liệu.</p>
-                <% if (c.id === 'chSentiment') { %><a class="small" href="/organizer/events/<%= event.id %>/feedback">Xem danh sách phản hồi</a><% } %>
+                <% if (c.id === 'chSentiment') { %>
+                  <% if (stats.sentiment.unlabeled) { %>
+                    <p class="small text-secondary mb-1">Còn <%= stats.sentiment.unlabeled %> phản hồi chưa phân tích trong tổng số <%= stats.ratings.total %> phản hồi.</p>
+                  <% } %>
+                  <a class="small" href="/organizer/events/<%= event.id %>/feedback">Xem danh sách phản hồi</a>
+                <% } %>
               </section>
             </div>
           <% }) %>
