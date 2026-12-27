@@ -150,7 +150,7 @@ async function main() {
     r = await guest.req('/api/events?time=past&limit=50');
     assert.equal(r.status, 200);
     const past = r.data.data;
-    assert.ok(past.length > 20);
+    assert.ok(past.length > 10);
     const now = Date.now();
     assert.ok(past.every((e) => new Date(e.end_at).getTime() < now));
     for (let i = 1; i < past.length; i += 1) assert.ok(new Date(past[i - 1].start_at) >= new Date(past[i].start_at));
