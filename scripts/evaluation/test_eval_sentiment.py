@@ -1,9 +1,11 @@
 """P1.11 — đối chiếu ma trận nhầm lẫn và báo cáo từng lớp bằng dữ liệu nhỏ."""
 
+import hashlib
 import json
 
 import eval_sentiment as sentiment
 import pytest
+import summarize
 
 
 def test_load_keeps_text_and_order(tmp_path):
@@ -60,3 +62,40 @@ def test_results_only_written_after_all_predictions_are_valid(tmp_path, monkeypa
     with pytest.raises(ValueError, match="chưa rõ/uit_vsfc"):
         sentiment.main(["--model", "chưa rõ"])
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_compare_each_prediction_without_copying_feedback(tmp_path, monkeypatch):
+    monkeypatch.setattr(sentiment, "RESULTS", tmp_path)
+    monkeypatch.setattr(summarize, "RESULTS", tmp_path)
+    gold = ["negative", "neutral", "positive", "negative"]
+    monkeypatch.setattr(sentiment, "load", lambda path: (["Phản hồi mẫu"] * 4, gold))
+    monkeypatch.setattr(
+        sentiment, "baseline", lambda train: lambda texts: ["negative", "negative", "positive", "neutral"]
+    )
+    monkeypatch.setattr(
+        sentiment, "hf_model", lambda model: lambda texts: ["negative", "neutral", "neutral", "positive"]
+    )
+    sentiment.main(["--model", "demo"])
+    predictions = tmp_path / "sentiment_predictions.csv"
+    assert "Phản hồi mẫu" not in predictions.read_text(encoding="utf-8")
+    rows = summarize.read_csv("sentiment.csv")
+    report = summarize.sentiment_details(rows)
+    assert "demo | Sự kiện SEMS | 1 | 1 | 1 | 1 | 3" in report
+    assert "demo | UIT-VSFC | 1 | 1 | 1 | 1 | 3" in report
+
+    original = predictions.read_bytes()
+    confusion = summarize.read_json("sentiment_confusion.json")
+    predictions.write_bytes(original + b"\n")
+    assert "Chưa đối chiếu" in summarize.sentiment_pairs(rows, confusion)
+    for old, new in [
+        (b"demo,sems_events,2", b"demo,sems_events,1"),
+        (b"demo,sems_events,2,neutral,neutral", b"demo,sems_events,2,neutral,negative"),
+        (b"demo,sems_events,2,neutral,neutral", b"demo,sems_events,2,unknown,neutral"),
+    ]:
+        altered = original.replace(old, new)
+        predictions.write_bytes(altered)
+        confusion["predictions_sha256"] = hashlib.sha256(altered).hexdigest()
+        assert "Chưa đối chiếu" in summarize.sentiment_pairs(rows, confusion)
+    predictions.write_bytes(original)
+    rows[0]["macro_f1"] = "0.9999"
+    assert "Sửa đúng" not in summarize.sentiment_details(rows)

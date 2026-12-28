@@ -268,6 +268,9 @@ không áp ngưỡng của mô hình xếp hạng. CSV được ghi sau từng c
   sinh ảnh. Nếu thiếu lượt, sai mô tả, tệp lỗi hoặc chưa đủ ảnh, xem `errors` trong `results/poster_summary.json`.
   Khi đó không có điểm CLIP chính thức và CSV điểm chỉ chứa tiêu đề. Khi đủ 80 ảnh, đối chiếu trung bình
   của cả 80 điểm với ngưỡng 0,28 trước khi làm tròn. Điểm ảnh tốt nhất mỗi mô tả chỉ để tham khảo.
+- Khi có CSV điểm từng ảnh, báo cáo đối chiếu đủ 80 tên tệp, điểm trung bình và trung bình ảnh tốt nhất
+  với JSON tổng hợp. Ba mô tả có trung bình bốn ảnh thấp nhất giúp chọn ví dụ để xem lại bằng mắt.
+  Đối chiếu với mô tả gốc trước khi kết luận mô hình sai chủ đề hoặc bố cục.
 - Khi sinh lại với cùng nhãn, CSV được đặt về trạng thái chưa chạy rồi cập nhật sau mỗi lượt.
   Nếu quá trình bị ngắt, các dòng chưa chạy sẽ không dùng ảnh cũ. Dùng nhãn khác để giữ lần đo trước.
 - `within_20s` đếm số lượt đủ bốn ảnh mất tối đa 20 giây, gồm cả thời gian dựng prompt và thử lại.
@@ -276,6 +279,13 @@ không áp ngưỡng của mô hình xếp hạng. CSV được ghi sau từng c
   Mục tiêu trung bình từ 3,5/5 theo đặc tả AI04.
 
 ### Tổng hợp phiếu khảo sát AI04
+
+Từ thư mục gốc, chạy `python scripts/evaluation/poster_survey.py --label base` với nhãn của lần sinh.
+Lệnh kiểm tra 80 PNG theo CSV như khi chấm CLIP. Mở `results/posters/base/survey.html` tại chỗ và in
+thành PDF khổ A4 ngang, tỉ lệ 100%, tắt đầu và chân trang của trình duyệt. Kiểm tra có một trang hướng dẫn
+và 20 trang ảnh. HTML cần các ảnh gốc và hai tệp CSS trong repo. Chỉ gửi PDF cho người chấm.
+Mã bộ trên trang đầu được tính từ nội dung 20 mô tả và 80 ảnh, để tránh trộn phiếu giữa hai lần sinh.
+Đối chiếu mã bộ khi nhận phiếu. Mã này dùng chung cho cả bộ, khác mã ẩn danh của từng người.
 
 Với mỗi bộ ảnh, cho những người tham gia xem cùng bộ rồi ghi một dòng cho mỗi người vào
 `results/posters/<label>/survey.csv`. Dùng CSV UTF-8, dòng tiêu đề `respondent_id,topic,aesthetics,cover`.
@@ -329,9 +339,32 @@ mang nhãn thật (`support`), số lần mô hình dự đoán nhãn đó (`pre
 precision, recall và F1. Lớp không được dự đoán có precision bằng 0. Macro-F1 là trung bình F1 của
 cả ba lớp trước khi làm tròn. Dùng `python -m pytest -q scripts/evaluation/test_eval_sentiment.py` để kiểm tra.
 
-Sao lưu kết quả cần giữ trước khi chạy lại vì ba tệp này sẽ được ghi đè. Script kiểm tra nhãn, số dự đoán
+Sao lưu kết quả cần giữ trước khi chạy lại vì các tệp AI05 sẽ được ghi đè. Script kiểm tra nhãn, số dự đoán
 và tên mô hình trước khi ghi. Khi dùng nhiều `--model`, chọn các thư mục có tên cuối khác nhau để phân biệt
 trong báo cáo. Mỗi mô hình được nạp lần lượt để giảm lượng bộ nhớ cần dùng.
+
+### Đối chiếu AI05 trên hai tập kiểm thử (P1.12)
+
+Sau khi chuẩn bị UIT-VSFC, chạy từ thư mục gốc trong môi trường Python 3.11 của ai-service.
+Giữ riêng 300 câu SEMS. Dùng thư mục đầu ra mới nếu cần giữ mô hình cũ.
+
+```sh
+python -m pip install -r ai-service/requirements.txt datasets accelerate scikit-learn
+python ai-service/training/train_sentiment.py --data_dir ai-service/training/data/sentiment --model FacebookAI/xlm-roberta-base --revision e73636d4f797dec63c3081bb6ed5c7b0bb3f2089 --out ai-service/output/xlmr-sems --epochs 4 --batch 32 --max_len 128
+python scripts/evaluation/eval_sentiment.py --data_dir ai-service/training/data/sentiment --model ai-service/output/xlmr-sems
+python scripts/evaluation/summarize.py
+```
+
+Phiên bản trên cố định bộ tách từ và trọng số ban đầu. Seed 42 được đặt trước khi tạo lớp phân loại.
+CPU dùng độ chính xác đơn và gom câu theo độ dài. CUDA dùng FP16. Kết quả trên hai loại máy có thể khác.
+Chọn lần lưu có macro-F1 cao nhất trên `dev.csv`. Dùng cả tập kiểm thử UIT-VSFC và tập SEMS khi so sánh,
+ghi riêng kết quả của từng tập với mốc 0,80. Không chọn mô hình hay điều chỉnh ngưỡng bằng hai tập này.
+
+`sentiment_predictions.csv` lưu thứ tự câu, nhãn thật và dự đoán, không chứa văn bản phản hồi.
+STT bắt đầu từ 1 cho từng tập và bỏ qua dòng tiêu đề. Tệp tổng hợp đối chiếu SHA-256 trong
+`sentiment_confusion.json`, thứ tự câu, nhãn thật và ma trận nhầm lẫn trước khi so sánh.
+“Sửa đúng” đếm câu TF-IDF sai mà mô hình kia đúng. “Sai thêm” đếm trường hợp ngược lại.
+Khi xuất hiện cảnh báo, chạy lại cả hai hệ thống trong cùng lệnh `eval_sentiment.py`.
 
 ## Chạy đánh giá (P1.12)
 

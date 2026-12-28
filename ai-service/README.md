@@ -8,7 +8,7 @@ trình duyệt không bao giờ gọi thẳng. Phụ trách: P1.
 | `POST /search/index`, `POST /search` | AI01 tìm kiếm ngữ nghĩa | BM25 + `Qwen/Qwen3-Embedding-0.6B` + RRF + `BAAI/bge-reranker-v2-m3` | Không |
 | `POST /embed`, `POST /rerank` | AI03 trợ lý tài liệu (Node lưu vector, Gemini viết câu trả lời) | như trên | Không |
 | `POST /generate/poster` | AI04 sinh poster | `stabilityai/sdxl-turbo` (+ LoRA tuỳ chọn) | **Có** |
-| `POST /sentiment` | AI05 cảm xúc phản hồi | XLM-R nhóm fine-tune (`training/train_sentiment.py`) hoặc PhoBERT có sẵn | Không (train cần GPU) |
+| `POST /sentiment` | AI05 cảm xúc phản hồi | XLM-R nhóm fine-tune (`training/train_sentiment.py`) hoặc PhoBERT có sẵn | Không, có thể huấn luyện trên CPU |
 | `GET /health` | kiểm tra | – | – |
 
 Kiểm tra lại tên mô hình trên huggingface.co trước khi dùng. Đổi mô hình = đổi biến trong `.env`, không sửa code.
@@ -104,7 +104,9 @@ ruff check .
 - AI01 dùng một dịch vụ thử riêng. Xem [cách chọn mô hình cho CPU, lập chỉ mục và so sánh bốn chế độ](../scripts/evaluation/datasets/README.md#đo-bm25-và-so-sánh-hai-mô-hình-embedding-p106).
   Sau khi nâng cấp từ chỉ mục cũ hoặc đổi mô hình, chạy `node scripts/evaluation/build-index.js` từ thư mục gốc để tạo lại `search.npz`.
   Đặt `AI_SERVICE_URL` và `AI_SERVICE_TOKEN` trong môi trường tiến trình trước khi chạy `python ../scripts/evaluation/eval_search.py --label embed-a` từ `ai-service/`.
-- AI05: `python training/train_sentiment.py --baseline` rồi `python training/train_sentiment.py` → macro-F1 baseline và PhoBERT.
+- AI05 dùng XLM-R mặc định khi huấn luyện. Xem [cách so với TF-IDF trên hai tập kiểm thử](../scripts/evaluation/datasets/README.md#đối-chiếu-ai05-trên-hai-tập-kiểm-thử-p112).
+  Khi thử mô hình vừa lưu, đặt `SENTIMENT_BACKEND=transformers` và `SENTIMENT_MODEL=output/xlmr-sems` trong môi trường
+  của tiến trình chạy từ `ai-service/`. Việc huấn luyện không tự đổi cấu hình ứng dụng.
 - AI03, AI04: xem `scripts/evaluation/datasets/README.md`.
 
 ## Luật riêng cho thư mục này

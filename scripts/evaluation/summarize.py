@@ -10,11 +10,15 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import math
 import re
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
+from statistics import fmean
 
 from charts import chart
+from clip_score import load_prompts
 from eval_search import metrics
 from question_results import issue_rows, matches_summary, paired_counts
 
@@ -152,6 +156,37 @@ def poster_row(label: str, run: dict) -> list:
     ]
 
 
+def poster_cases(label: str, run: dict) -> list[list]:
+    """Chọn ca cần xem lại từ điểm từng ảnh, không dùng ảnh tốt nhất để đại diện cho cả lượt."""
+    if run.get("errors") != {} or run.get("images") != 80 or run.get("prompts") != 20:
+        return []
+    name = f"poster_{label}_clip.csv"
+    if not (RESULTS / name).is_file():
+        return []
+    scores = {}
+    for row in read_csv(name):
+        key = row["id"], row["image"]
+        value = float(row["clip_score"])
+        if key in scores or not 0 <= value <= 2.5:
+            raise ValueError("Trùng ảnh hoặc điểm nằm ngoài thang CLIP")
+        scores[key] = value
+    if len(scores) != 80:
+        raise ValueError("Thiếu hoặc thừa điểm ảnh")
+    groups = []
+    for item in load_prompts():
+        key = item["id"]
+        values = [scores[key, f"{key}_{k}.png"] for k in range(1, 5)]
+        groups.append((fmean(values), key, min(values), max(values)))
+    # CSV từng ảnh và JSON tổng hợp đều làm tròn độc lập đến bốn chữ số thập phân.
+    for metric, mean in [
+        ("clip_score_mean", fmean(scores.values())),
+        ("clip_score_best_per_prompt", fmean(row[3] for row in groups)),
+    ]:
+        if not math.isclose(mean, float(run[metric]), abs_tol=0.000100001):
+            raise ValueError("Điểm từng ảnh không khớp kết quả tổng hợp")
+    return [[label, key, f"{mean:.4f}", f"{low:.4f}", f"{high:.4f}"] for mean, key, low, high in sorted(groups)[:3]]
+
+
 def poster_survey(label: str, run: dict) -> list:
     """Một phiếu ẩn danh cho một người trên cùng bộ ảnh. Không xuất mã người chấm."""
 
@@ -200,6 +235,70 @@ def sentiment_names(row: dict) -> tuple[str, str]:
     )
 
 
+def sentiment_pairs(rows: list[dict], confusion: dict) -> str:
+    """So từng câu với TF-IDF, không suy ra số câu sửa đúng từ chênh lệch accuracy."""
+    if not any(r["system"] != "tfidf_lr" for r in rows):
+        return ""
+    path = RESULTS / "sentiment_predictions.csv"
+    warning = "\nChưa đối chiếu được từng câu AI05. Chạy lại eval_sentiment.py với tất cả mô hình cùng lúc."
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != confusion.get("predictions_sha256"):
+        return warning
+    labels = confusion["labels"]
+    runs = {(r["system"], r["test"]): {} for r in rows}
+    if len(runs) != len(rows):
+        return warning
+    try:
+        for item in read_csv(path.name):
+            run = runs[item["system"], item["test"]]
+            idx = int(item["sample"])
+            if idx in run:
+                return warning
+            run[idx] = (labels.index(item["gold"]), labels.index(item["predicted"]))
+        for r in rows:
+            system, test = r["system"], r["test"]
+            run = runs[system, test]
+            if run.keys() != set(range(1, int(r["n"]) + 1)):
+                return warning
+            matrix = [[0 for _ in labels] for _ in labels]
+            for gold, guess in run.values():
+                matrix[gold][guess] += 1
+            if matrix != confusion["matrices"][f"{system}/{test}"]:
+                return warning
+    except (KeyError, TypeError, ValueError, csv.Error):
+        return warning
+
+    pairs = []
+    for r in rows:
+        if r["system"] == "tfidf_lr":
+            continue
+        base = runs.get(("tfidf_lr", r["test"]), {})
+        other = runs[r["system"], r["test"]]
+        if base.keys() != other.keys() or any(gold != other[i][0] for i, (gold, _) in base.items()):
+            return warning
+        outcomes = Counter()
+        regressions = []
+        for i, (gold, guess) in sorted(base.items()):
+            old_ok = guess == gold
+            new_ok = other[i][1] == gold
+            outcomes[old_ok, new_ok] += 1
+            if old_ok and not new_ok:
+                regressions.append(str(i))
+        pairs.append(
+            [
+                *sentiment_names(r),
+                outcomes[True, True],
+                outcomes[False, True],
+                outcomes[True, False],
+                outcomes[False, False],
+                ", ".join(regressions[:3]) or "–",
+            ]
+        )
+    return "\n\n**So sánh trên cùng câu với TF-IDF + LR**\n\n" + table(
+        ["Mô hình", "Tập test", "Cả hai đúng", "Sửa đúng", "Sai thêm", "Cả hai sai", "Ví dụ sai thêm (STT từ 1)"],
+        pairs,
+    )
+
+
 def sentiment_details(sent: list[dict]) -> str:
     """Chỉ ghép bảng theo lớp với lần đo có cùng số câu và số dự đoán đúng."""
     names = {"negative": "Tiêu cực", "neutral": "Trung tính", "positive": "Tích cực"}
@@ -209,11 +308,14 @@ def sentiment_details(sent: list[dict]) -> str:
     groups, mistakes = [], []
     for row in sent:
         system, test = row["system"], row["test"]
-        subset = {r["label"]: r for r in classes if r["system"] == system and r["test"] == test}
+        records = [r for r in classes if r["system"] == system and r["test"] == test]
+        subset = {r["label"]: r for r in records}
         matrix = confusion.get("matrices", {}).get(f"{system}/{test}")
         if set(subset) != set(names) or set(labels) != set(names) or not matrix:
             continue
-        if len(labels) != 3 or len(matrix) != 3 or any(len(line) != 3 for line in matrix):
+        if len(records) != 3 or len(labels) != 3 or len(matrix) != 3 or any(len(line) != 3 for line in matrix):
+            continue
+        if any(type(x) is not int or x < 0 for line in matrix for x in line):
             continue
         n = int(row["n"])
         if not n or n != sum(map(sum, matrix)):
@@ -226,6 +328,14 @@ def sentiment_details(sent: list[dict]) -> str:
         ):
             continue
         if round(sum(matrix[i][i] for i in range(len(labels))) / n, 4) != float(row["accuracy"]):
+            continue
+        f1 = []
+        for i in range(3):
+            total = sum(matrix[i]) + sum(r[i] for r in matrix)
+            f1.append(2 * matrix[i][i] / total if total else 0.0)
+        if any(round(value, 4) != float(subset[label]["f1"]) for label, value in zip(labels, f1, strict=True)):
+            continue
+        if "macro_f1" in row and round(sum(f1) / 3, 4) != float(row["macro_f1"]):
             continue
         groups.append((*sentiment_names(row), [subset[label]["f1"] for label in names]))
         count, i, j = max((count, i, j) for i, r in enumerate(matrix) for j, count in enumerate(r) if i != j)
@@ -242,6 +352,8 @@ def sentiment_details(sent: list[dict]) -> str:
     if mistakes:
         output += "\n**Cặp nhãn bị nhầm nhiều nhất theo số câu**\n\n"
         output += table(["Hệ thống", "Tập test", "Nhãn thật", "Dự đoán", "Số câu nhầm / số câu có nhãn thật"], mistakes)
+    if len(groups) == len(sent):
+        output += sentiment_pairs(sent, confusion)
     return output
 
 
@@ -402,6 +514,7 @@ def main() -> None:
         )
     poster = read_json("poster_summary.json")
     parts.append("\n## AI04 — Sinh poster\n")
+    cases = []
     if poster:
         for label in list(poster["labels"]):
             if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", label):
@@ -412,6 +525,12 @@ def main() -> None:
             if run.exists() and run.stat().st_mtime_ns > (RESULTS / "poster_summary.json").stat().st_mtime_ns:
                 del poster["labels"][label]
                 parts.append(f"\nLần sinh `{label}` mới hơn điểm đã lưu. Hãy chạy lại clip_score.py.\n")
+                continue
+            try:
+                cases.extend(poster_cases(label, poster["labels"][label]))
+            except (KeyError, TypeError, ValueError, csv.Error):
+                del poster["labels"][label]
+                parts.append(f"\nĐiểm từng ảnh của {label} chưa khớp. Hãy chạy lại clip_score.py.\n")
     if poster.get("labels"):
         parts.append(f"Mô hình CLIP dùng để chấm là `{poster.get('clip_model')}`. Mỗi lượt cần đủ 4 ảnh.\n")
         parts.append(
@@ -429,6 +548,10 @@ def main() -> None:
                 [poster_row(k, v) for k, v in poster["labels"].items()],
             )
         )
+        if cases:
+            parts.append("\n**Ba mô tả có điểm trung bình thấp nhất mỗi bộ**\n")
+            parts.append(table(["Cấu hình", "Mã mô tả", "TB 4 ảnh", "Thấp nhất", "Cao nhất"], cases))
+            parts.append("\nXem lại cả bốn ảnh của từng mã. Điểm thấp chỉ gợi ý nơi cần kiểm tra bằng mắt.")
         parts.append("\n**Khảo sát poster** · Mỗi người chấm ba tiêu chí từ 1 đến 5.\n")
         parts.append(
             table(

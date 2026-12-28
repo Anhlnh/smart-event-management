@@ -4,6 +4,7 @@ import csv
 import json
 
 import clip_score
+import poster_survey
 import pytest
 import summarize
 
@@ -49,6 +50,31 @@ def test_full_set_uses_mean_before_rounding(run, monkeypatch):
     assert summarize.poster_row("base", result)[-1] == "Chưa đạt"
 
 
+def test_poster_cases_use_all_four_scores_and_reject_mixed_runs(run, monkeypatch, tmp_path):
+    _, execute = run
+    monkeypatch.setattr(summarize, "RESULTS", tmp_path)
+
+    def score(path, text):
+        if path.name.startswith("p04_"):
+            return 0.9 if path.name.endswith("_4.png") else 0.1
+        return 0.35 if path.name.startswith("p07_") else 0.7
+
+    monkeypatch.setattr(clip_score, "load_scorer", lambda name: score)
+    result = execute()
+    cases = summarize.poster_cases("base", result)
+    assert cases[0] == ["base", "p04", "0.3000", "0.1000", "0.9000"]
+    assert [row[1] for row in cases] == ["p04", "p07", "p01"]
+    assert not summarize.poster_cases("base", {**result, "images": 79})
+    path = tmp_path / "poster_base_clip.csv"
+    csv_data = path.read_text(encoding="utf-8")
+    for old, new in [("p07_1.png", "p07_2.png"), ("p07_1.png", "p07_5.png"), ("0.35", "nan"), ("0.35", "0.72")]:
+        path.write_text(csv_data.replace(old, new), encoding="utf-8")
+        summarize.main()
+        report = (tmp_path / "summary.md").read_text(encoding="utf-8")
+        assert "Điểm từng ảnh của base chưa khớp" in report
+        assert "charts/ai04.svg" not in report and "p04" not in report
+
+
 def test_incomplete_generation_skips_scoring(run, monkeypatch):
     rows, execute = run
     rows.pop()
@@ -88,3 +114,33 @@ def test_duplicate_id_rejected(run):
     rows.append(rows[0])
     with pytest.raises(ValueError, match="lặp lại"):
         execute()
+
+
+def test_printable_survey_uses_the_complete_batch_without_ratings(run, tmp_path, monkeypatch):
+    rows, execute = run
+    monkeypatch.setattr(clip_score, "load_scorer", lambda name: lambda path, text: 0.4831)
+    execute()
+    folder = tmp_path / "posters" / "base"
+    folder.mkdir(parents=True)
+    for row in rows:
+        for name in row["images"].split("|"):
+            (folder / name).write_bytes(name.encode())
+    survey = folder / "survey.csv"
+    survey.write_text("Không sửa phiếu đã thu", encoding="utf-8")
+    prompts = clip_score.load_prompts()
+    prompts[0]["title"] = '<b>Tiêu đề & "mô tả"</b>'
+    monkeypatch.setattr(clip_score, "load_prompts", lambda: prompts)
+    html = poster_survey.generate("base").read_text(encoding="utf-8")
+    assert html.count("<img ") == 80 and html.count("<h2>") == 20
+    assert "0.4831" not in html and "Không sửa phiếu" not in html
+    assert html.index("p01_1.png") < html.index("p20_4.png")
+    assert "&lt;b&gt;Tiêu đề &amp;" in html and "<script" not in html
+    (folder / "p01_1.png").write_bytes(b"another batch")
+    assert poster_survey.generate("base").read_text(encoding="utf-8") != html
+    assert survey.read_text(encoding="utf-8") == "Không sửa phiếu đã thu"
+    rows[0]["error"] = "Lỗi sinh"
+    execute()
+    with pytest.raises(ValueError, match="p01"):
+        poster_survey.generate("base")
+    with pytest.raises(ValueError, match="Nhãn không hợp lệ"):
+        poster_survey.generate("../base")
