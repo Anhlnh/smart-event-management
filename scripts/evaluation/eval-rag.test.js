@@ -16,10 +16,84 @@ const db = require('../../src/config/db');
 const aiService = require('../../src/services/aiService');
 const gemini = require('../../src/ai/gemini');
 const { answerQuestion } = require('../../src/ai/rag/answer');
-const { evaluateItem, mergeResults, summarize } = require('./eval-rag');
+const { ensureDocuments, evaluateItem, mergeResults, planRag, runSignature, summarize } = require('./eval-rag');
+const { calibrate, chooseThreshold } = require('./calibrate-rag');
 const items = require('./datasets/rag.json');
 const item = (id) => items.find((q) => q.id === id);
 const docIds = { 'the-le-hackathon.pdf': 12, 'lich-trinh-hackathon.docx': 34 };
+
+test('Chọn ngưỡng dựa trên điểm đúng nguồn, đủ câu từ chối và ưu tiên ngưỡng cao hơn nếu hòa', () => {
+  const positive = { src: 0.45, max: 0.95 };
+  const negative = { src: null, max: 0.39 };
+  assert.equal(chooseThreshold([positive, negative]).picked.threshold, 0.4);
+  assert.equal(chooseThreshold([positive, { ...negative, max: 0.6 }]).picked, null);
+  assert.throws(() => chooseThreshold([positive]), /ngoài tài liệu/);
+  const outside = [...Array(4).fill(negative), { src: null, max: 0.95 }];
+  assert.deepEqual(chooseThreshold([positive, ...outside]).picked, { threshold: 0.4, hits: 1, reject: 4 });
+});
+
+test('Bộ hiệu chỉnh chỉ dùng từng sự kiện 7 và 8, tách khỏi 41 câu Hackathon', async (t) => {
+  const questions = require('./datasets/rag_dev.json');
+  assert.equal(new Set(questions.map(([, , q]) => q)).size, 24);
+  const rerank = t.mock.method(aiService, 'rerank', async (q, texts) => {
+    const [event, ext] = questions.find((row) => row[2] === q);
+    assert.ok(!items.some((it) => it.event_id === event || it.question === q));
+    assert.ok(!texts.some((text) => text.includes(event === 7 ? 'SỰ KIỆN 08' : 'SỰ KIỆN 07')));
+    return texts.map((_, i) => (ext && i === 0 ? 0.25 : 0.04));
+  });
+  const { samples, picked } = await calibrate(questions);
+  assert.equal(rerank.mock.callCount(), 24);
+  assert.equal(samples.filter((s) => s.src === null).length, 10);
+  assert.deepEqual(picked, { threshold: 0.2, hits: 8, reject: 10 });
+});
+
+test('Bộ đo không xóa hoặc thay tài liệu ngoài bộ thử, kể cả khi trùng tên', async (t) => {
+  t.mock.method(db, 'one', async () => ({ user_id: 1 }));
+  const queries = t.mock.method(db, 'query', async () => [
+    { id: 8, title: 'the-le-hackathon.pdf', file_url: 'https://example.org/organizer', mime_type: 'application/pdf' },
+  ]);
+  await assert.rejects(ensureDocuments(), /DB thử riêng/);
+  assert.equal(queries.mock.callCount(), 1);
+  assert.match(queries.mock.calls[0].arguments[0], /^SELECT /);
+});
+
+test('Giữ điểm cũ và chỉ bổ sung cặp câu, chế độ chưa chạy', () => {
+  const cases = [item('r01'), item('r36')];
+  const modes = ['cosine', 'rerank'];
+  const health = { embed_model: 'embed-a', rerank_model: 'rerank-a' };
+  const signature = runSignature(cases, health);
+  const good = {
+    id: 'r01',
+    question: cases[0].question,
+    mode: 'cosine',
+    expected_found: '1',
+    run_signature: signature,
+  };
+  const failed = { ...good, mode: 'rerank', error: 'AI_UNAVAILABLE' };
+  const old = [good, failed];
+  const pending = planRag(cases, modes, old, { resume: true, signature });
+  assert.deepEqual(
+    pending,
+    modes.map((mode) => ({ item: cases[1], mode })),
+  );
+  assert.deepEqual(planRag(cases, modes, old, { retryErrors: true, signature }), [{ item: cases[0], mode: 'rerank' }]);
+  assert.deepEqual(planRag(cases, ['cosine'], old, { retryErrors: true, signature }), []);
+  const added = { id: 'r36', mode: 'cosine', got_found: 0, refuse_ok: 1 };
+  const merged = mergeResults(old, [added]);
+  assert.equal(merged.length, 3);
+  assert.deepEqual(merged[0], good);
+  assert.deepEqual(merged[2], added);
+  const different = runSignature(cases, { ...health, rerank_model: 'rerank-b' });
+  assert.notEqual(signature, different);
+  for (const previous of [
+    [good, good],
+    [{ ...good, question: 'Câu khác' }],
+    [{ ...good, id: 'r36', question: item('r36').question, expected_found: '' }],
+    [{ ...good, run_signature: different }],
+  ]) {
+    assert.throws(() => planRag(cases, modes, previous, { resume: true, signature }), /không cùng/);
+  }
+});
 
 function setup(t) {
   t.mock.method(db, 'one', async () => ({ id: 6, title: 'Hackathon' }));
@@ -112,6 +186,16 @@ test('lỗi tạo câu trả lời giữ kết quả truy hồi, không được
   assert.equal(neg.got_found, '');
   assert.equal(neg.refuse_ok, 0);
   assert.match(neg.error, /Lỗi tạo/);
+});
+
+test('Câu trả lời thiếu trích dẫn không mang lại điểm từ chối đúng cho câu ngoài tài liệu', async (t) => {
+  const { generate } = setup(t);
+  t.mock.method(globalThis, 'setTimeout', (fn) => fn());
+  generate.mock.mockImplementation(async () => ({ found: true, citations: [77], answer: 'Không có nguồn' }));
+  const row = await evaluateItem(item('r36'), 'cosine', docIds);
+  assert.equal(row.refuse_ok, 0);
+  assert.equal(row.got_found, '');
+  assert.match(row.error, /AI_UNAVAILABLE/);
 });
 
 test('không đoạn nào đạt ngưỡng là từ chối hợp lệ, không gọi Gemini', async (t) => {

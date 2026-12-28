@@ -211,6 +211,9 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
 
 - Khi chấm 41 câu Hackathon, dùng DB thử có seed sạch. `eval-rag.js` tự nạp hai tệp của sự kiện 6.
   Không tải tay trước vì tên tài liệu lưu qua O09 bỏ đuôi tệp, dễ tạo bản trùng khi chạy script.
+  Script dừng nếu có tài liệu khác bộ thử hoặc tên trùng. Mỗi lần cần chạy thêm câu hỏi, script lập chỉ mục
+  lại cho hai tệp mẫu. Dùng `node scripts/evaluation/eval-rag.js --prepare-only` nếu chỉ cần lập chỉ mục
+  cho AI02 với mô hình embedding đang chạy, chưa gọi Gemini.
 - `answer_keys`: mọi ý phải xuất hiện trong câu trả lời (không phân biệt hoa thường). `source`: tài liệu (và trang với PDF)
   phải nằm trong `citations`. DOCX không có số trang nên `page` là `null`.
   Chấm từng cụm chữ số, nên “5” không khớp “15” và “8” khớp “08:00”. Đọc lại các câu có phủ định trước khi báo cáo
@@ -219,10 +222,30 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
 - Chỉ số: tỉ lệ đúng (đủ ý + trích đúng nguồn) trên 35 câu, tỉ lệ từ chối đúng trên 6 câu; so sánh có / không rerank.
 - `retrieval_hit` dựa trên các đoạn được chọn ngay trong lượt trả lời. Nếu Gemini lỗi sau khi truy hồi,
   vẫn giữ kết quả truy hồi. Lượt lỗi có `got_found` trống, tính 0 điểm trả lời hoặc từ chối và vẫn nằm trong mẫu số.
-- Dùng `node scripts/evaluation/eval-rag.js --retry-errors` để chạy lại các cặp câu và chế độ bị lỗi trong
-  `results/rag.csv`. Khi chuyển từ cách chấm cũ, chạy lại cả hai chế độ trên DB thử vì điểm các câu thành công
-  được giữ nguyên khi chạy lại riêng các lỗi. Dùng `node --test scripts/evaluation/eval-rag.test.js` để kiểm tra
-  cách chấm ngoại tuyến.
+
+### Chọn ngưỡng trước khi chấm AI03
+
+`node scripts/evaluation/calibrate-rag.js` dùng 24 dòng `[mã sự kiện, loại tệp hoặc null, câu hỏi]` trong
+`rag_dev.json`. Chỉ dùng tài liệu sự kiện 7 và 8, độc lập với bộ Hackathon. Cần ai-service và DB thử cho
+`ai_logs`. Lệnh không gọi Gemini và không đổi cấu hình.
+
+Với mỗi ngưỡng từ 0,1 đến 0,6, đếm số câu có đoạn đạt ngưỡng trong đúng tệp trên 14 câu và số câu có
+tất cả đoạn dưới ngưỡng trên 10 câu ngoài tài liệu. Giữ ngưỡng từ chối được ít nhất 8/10 câu, ưu tiên số
+câu giữ đúng tệp cao nhất, rồi ngưỡng cao hơn nếu bằng nhau. Kết quả ở `results/rag_dev_scores.json`.
+Đây là điểm trên đoạn gốc. Khi trả lời thật, nếu mọi đoạn gốc dưới ngưỡng, SEMS còn thử chấm các phần
+ngắn của đoạn dài một lần rồi dùng đoạn gốc và trang gốc để trả lời.
+
+### Đo hai chế độ trên cùng bộ Hackathon
+
+Ghi lại `RAG_MIN_SCORE` dùng cho lần đo. Đặt biến trong tiến trình thử nếu muốn dùng ngưỡng đã chọn.
+Chạy `node scripts/evaluation/eval-rag.js` để đo mới cả hai chế độ. Chế độ cosine lấy tối đa 5 đoạn
+không áp ngưỡng của mô hình xếp hạng. CSV được ghi sau từng cặp câu và chế độ.
+
+- `node scripts/evaluation/eval-rag.js --resume` chỉ bổ sung cặp còn thiếu.
+- `node scripts/evaluation/eval-rag.js --retry-errors` chỉ thử lại cặp lỗi trong `results/rag.csv`.
+- Khi câu hỏi, nhãn, tệp mẫu, tên mô hình hoặc ngưỡng đã đổi, hai lệnh này sẽ dừng. Lưu riêng kết quả cũ
+  rồi đo lại từ đầu. Cũng đo lại khi thay mã xử lý, trọng số cùng tên hoặc chuyển từ CSV cũ chưa có
+  `run_signature`. Dùng `node --test scripts/evaluation/eval-rag.test.js` để thử cách chấm ngoại tuyến.
 
 ## poster_prompts.json (AI04)
 
