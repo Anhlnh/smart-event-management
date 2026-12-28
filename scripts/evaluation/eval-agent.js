@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // AI02 — Đánh giá agent trên datasets/agent.json: hàm được gọi ĐẦU TIÊN có đúng không, tham số có đúng không.
 // Cần: MySQL đã nạp seed, GEMINI_API_KEY thật, ai-service đang chạy và đã build-index (search_events, ask_event_docs).
-//   node scripts/evaluation/eval-agent.js [--delay 4000] [--only a01,a02] [--retry-errors]
+//   node scripts/evaluation/eval-agent.js [--delay 4000] [--only a01,a02 | --resume | --retry-errors]
+// --resume: bổ sung câu còn thiếu sau khi thử một nhóm hoặc khi bị gián đoạn.
 // --retry-errors: chỉ chạy lại các câu bị lỗi dịch vụ (503/429) trong results/agent.csv cũ rồi ghi đè kết quả gộp.
 // Ghi results/agent.csv và results/agent_summary.json.
 const crypto = require('crypto');
@@ -28,37 +29,59 @@ function judge(expect, first, error) {
   return { toolOk: true, argsOk: missing.length === 0, missing };
 }
 
+const expectedTool = (it) =>
+  Array.isArray(it.expect.tool) ? it.expect.tool.map(String).join(' / ') : String(it.expect.tool);
+
+function planAgent(items, old, { only, resume, retryErrors }) {
+  if ([only !== undefined, resume, retryErrors].filter(Boolean).length > 1) {
+    throw new Error('Chỉ chọn một trong --only, --resume và --retry-errors.');
+  }
+  const ids = new Map(items.map((it) => [it.id, it]));
+  const selected = only?.split(',').map((id) => id.trim());
+  if (selected && (selected.some((id) => !ids.has(id)) || new Set(selected).size !== selected.length)) {
+    throw new Error('Kiểm tra lại mã câu trong --only, không dùng mã trống, lạ hoặc trùng.');
+  }
+  const previous = new Map();
+  for (const row of old) {
+    const it = ids.get(row.id);
+    if (
+      !it ||
+      previous.has(row.id) ||
+      row.message !== it.message ||
+      row.user !== it.user ||
+      row.expected_tool !== expectedTool(it)
+    ) {
+      throw new Error('Kết quả cũ không khớp bộ câu hỏi AI02. Lưu riêng và chạy lại cả bộ.');
+    }
+    previous.set(row.id, row);
+  }
+  if (selected && old.some((row) => !selected.includes(row.id))) {
+    throw new Error('--only sẽ làm mất các câu đã đo. Hãy lưu riêng kết quả hoặc dùng --resume.');
+  }
+  return items.filter((it) => {
+    if (retryErrors) return Boolean(previous.get(it.id)?.error);
+    if (resume) return !previous.has(it.id);
+    return !selected || selected.includes(it.id);
+  });
+}
+
 async function main() {
-  const {
-    db,
-    readJson,
-    readCsv,
-    mergeRetry,
-    sleep,
-    writeCsv,
-    writeJson,
-    sessionUser,
-    withRetry,
-    pct,
-    arg,
-  } = require('./_common');
+  const { db, readJson, readCsv, sleep, writeCsv, writeJson, sessionUser, withRetry, pct, arg } = require('./_common');
   const env = require('../../src/config/env');
   const { runAgentTurn } = require('../../src/ai/agent');
   const items = readJson('agent.json');
   const retryErrors = process.argv.includes('--retry-errors');
-  const old = retryErrors ? readCsv('agent.csv') : [];
-  const only = retryErrors
-    ? old.filter((r) => r.error).map((r) => r.id)
-    : (arg('only', '') || '').split(',').filter(Boolean);
-  if (retryErrors && !only.length) {
-    console.info('Không có câu nào bị lỗi trong results/agent.csv.');
-    await db.pool.end();
-    return;
-  }
+  const resume = process.argv.includes('--resume');
+  const only = process.argv.includes('--only') ? arg('only') || '' : undefined;
+  const old = retryErrors || resume || only !== undefined ? readCsv('agent.csv') : [];
+  const pending = planAgent(items, old, { only, resume, retryErrors });
+  if (retryErrors && !old.length) throw new Error('Chưa có agent.csv để thử lại.');
   const delay = Number(arg('delay', 4000));
-  const attendee = await sessionUser('attendee@sems.local');
-  const rows = [];
-  for (const it of items.filter((x) => !only.length || only.includes(x.id))) {
+  if (!Number.isFinite(delay) || delay < 0) throw new Error('--delay cần là số mili giây không âm.');
+  const attendee = pending.some((it) => it.user === 'attendee') ? await sessionUser('attendee@sems.local') : null;
+  const rows = new Map(old.map((r) => [r.id, r]));
+  const ordered = () => items.map((it) => rows.get(it.id)).filter(Boolean);
+  for (const it of pending) {
     const user = it.user === 'attendee' ? attendee : null;
     const started = Date.now();
     let reply = '';
@@ -81,11 +104,11 @@ async function main() {
       error = `${err.code || ''} ${err.message}`.trim() || 'Lượt đánh giá thất bại';
     }
     const v = judge(it.expect, first, error);
-    rows.push({
+    rows.set(it.id, {
       id: it.id,
       user: it.user,
       message: it.message,
-      expected_tool: Array.isArray(it.expect.tool) ? it.expect.tool.map(String).join(' / ') : String(it.expect.tool),
+      expected_tool: expectedTool(it),
       got_tool: first ? first.name : 'null',
       got_args: JSON.stringify(first ? first.args : {}),
       tool_ok: v.toolOk ? 1 : 0,
@@ -96,17 +119,18 @@ async function main() {
       reply,
       error,
     });
+    writeCsv('agent.csv', ordered());
     console.info(`${it.id} ${v.toolOk ? '✔' : '✘'} ${first ? first.name : 'null'} ${error}`);
-    await sleep(delay);
+    if (it !== pending.at(-1)) await sleep(delay);
   }
-  const all = retryErrors ? mergeRetry(old, rows, (r) => r.id) : rows;
-  writeCsv('agent.csv', all);
+  const all = ordered();
   const n = all.length;
   const answered = all.filter((r) => !r.error);
   const summary = {
     feature: 'AI02',
     model: env.gemini.modelMain,
     items: n,
+    expected_items: items.length,
     errors: n - answered.length,
     tool_accuracy: pct(all.filter((r) => Number(r.tool_ok)).length, n),
     tool_and_args_accuracy: pct(all.filter((r) => Number(r.args_ok)).length, n),
@@ -134,4 +158,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { judge };
+module.exports = { judge, planAgent };

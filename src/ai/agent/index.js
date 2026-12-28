@@ -57,6 +57,31 @@ function addCards(target, cards) {
   }
 }
 
+// Giữ nguyên ID, số liệu, mã trạng thái và thẻ trên web. Chỉ bọc văn bản do bên ngoài cung cấp khi gửi Gemini.
+const TEXT_FIELDS = new Set([
+  'title',
+  'event_title',
+  'summary',
+  'category',
+  'venue',
+  'address',
+  'organizer',
+  'room',
+  'speakers',
+  'name',
+  'ticket_type',
+  'content',
+  'answer',
+]);
+
+function toolData(value, field) {
+  if (Array.isArray(value)) return value.map((item) => toolData(item, field));
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, toolData(item, key)]));
+  }
+  return typeof value === 'string' && TEXT_FIELDS.has(field) ? gemini.asData(field, value) : value;
+}
+
 async function runAgentTurn({ user = null, guestKey = null, sessionId = null, message }) {
   const text = String(message || '').trim();
   if (!text)
@@ -97,17 +122,19 @@ async function runAgentTurn({ user = null, guestKey = null, sessionId = null, me
     contents.push(modelContent || { role: 'model', parts: fnCalls.map((fc) => ({ functionCall: fc })) });
     const parts = [];
     for (const fc of fnCalls) {
-      calls += 1;
-      const out =
-        calls <= MAX_TOOL_CALLS_PER_TURN
-          ? await runTool(fc.name, fc.args, ctx)
-          : { result: { error: 'Đã hết số lần gọi công cụ cho lượt này' } };
-      addCards(cards, out.cards);
-      if (out.handoff) handoff = out.handoff;
-      // Giữ nguyên cả giá trị sai kiểu để bộ đánh giá chấm đúng tham số do mô hình sinh.
-      await save(sid, 'tool', fc.name, { args: fc.args === undefined ? {} : fc.args, result: out.result });
+      // Một phản hồi có thể yêu cầu nhiều hàm. Vẫn trả đủ cặp ID cho Gemini nhưng chỉ lưu lượt thực sự chạy.
+      let result = { error: 'Đã hết số lần gọi công cụ cho lượt này' };
+      if (calls < MAX_TOOL_CALLS_PER_TURN) {
+        calls += 1;
+        const out = await runTool(fc.name, fc.args, ctx);
+        addCards(cards, out.cards);
+        if (out.handoff) handoff = out.handoff;
+        // Giữ nguyên cả giá trị sai kiểu để bộ đánh giá chấm đúng tham số do mô hình sinh.
+        await save(sid, 'tool', fc.name, { args: fc.args === undefined ? {} : fc.args, result: out.result });
+        result = toolData(out.result);
+      }
       parts.push({
-        functionResponse: { name: fc.name, response: { result: out.result }, ...(fc.id ? { id: fc.id } : {}) },
+        functionResponse: { name: fc.name, response: { result }, ...(fc.id ? { id: fc.id } : {}) },
       });
     }
     contents.push({ role: 'user', parts });

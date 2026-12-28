@@ -147,6 +147,21 @@ Nếu thay trọng số tại cùng một đường dẫn, hãy chủ động n�
 Chạy `node --test scripts/evaluation/eval-agent.test.js` để kiểm tra cách chấm ngoại tuyến. Lệnh dùng nhãn
 trong `agent.json`, không cần `.env`, MySQL hay Gemini và không ghi kết quả vào `results/`.
 
+Để thử trên Gemini thật, dùng MySQL thử riêng với `seed_eval.sql`, chạy ai-service và nạp kho AI01.
+Chuẩn bị tài liệu sự kiện 6 theo mục AI03 trước khi thử các câu hỏi tài liệu. Lượt thử tạo phiên chat
+và có thể tạo yêu cầu hỗ trợ trong DB thử. Các lệnh sau dùng chung một cấu hình trong suốt lần đo.
+
+```sh
+node scripts/evaluation/eval-agent.js --only a01,a02,a03,a12,a13,a17,a21,a29,a34,a37
+node scripts/evaluation/eval-agent.js --resume
+```
+
+Lệnh đầu thử 10 câu. Xem lại câu trả lời, bộ lọc, quyền xem vé và việc chuyển hỗ trợ trong `results/agent.csv`.
+Lệnh sau giữ nguyên các câu đã chạy và bổ sung câu còn thiếu cho đủ 40. CSV được lưu sau từng câu.
+Nếu bị ngắt, chạy lại `--resume` để hoàn tất và tạo `agent_summary.json`. Không kết hợp `--only`, `--resume`
+và `--retry-errors`. Sau khi đổi mô hình, nhãn hoặc mã xử lý, lưu kết quả cũ riêng rồi chạy
+`node scripts/evaluation/eval-agent.js` không kèm các lựa chọn trên để đo mới toàn bộ.
+
 - Lượt lỗi nhận 0 điểm cho cả hàm và tham số. Chỉ lượt thành công mới có thể khớp nhãn `null` ở a37–a40.
   Với a40, nếu gọi `get_event_detail` thì phải có `event_id` hợp lệ. Tham số văn bản bắt buộc không được để trắng.
 - Đối chiếu ngưỡng AI02 trong SPEC bằng `tool_accuracy` trên đủ 40 câu (ít nhất 34/40). Chỉ số có hậu tố
