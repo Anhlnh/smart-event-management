@@ -280,6 +280,11 @@ không áp ngưỡng của mô hình xếp hạng. CSV được ghi sau từng c
 
 ### Tổng hợp phiếu khảo sát AI04
 
+Với đợt khảo sát `B974FB4AAC`, dùng [bản PDF dành cho người chấm](AI04-B974FB4AAC.pdf).
+Tệp gồm hướng dẫn và 20 trang ảnh. Gửi cùng một tệp cho mọi người, chỉ nhận một bộ ba điểm mỗi người
+sau khi xem hết. Để tránh gợi ý câu trả lời, gửi liên kết trực tiếp đến PDF và nhận điểm qua tin nhắn riêng.
+Không đăng phiếu hoặc thông tin người tham gia lên GitHub.
+
 Từ thư mục gốc, chạy `python scripts/evaluation/poster_survey.py --label base` với nhãn của lần sinh.
 Lệnh kiểm tra 80 PNG theo CSV như khi chấm CLIP. Mở `results/posters/base/survey.html` tại chỗ và in
 thành PDF khổ A4 ngang, tỉ lệ 100%, tắt đầu và chân trang của trình duyệt. Kiểm tra có một trang hướng dẫn
