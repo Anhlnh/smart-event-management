@@ -275,6 +275,19 @@ không áp ngưỡng của mô hình xếp hạng. CSV được ghi sau từng c
 - Khảo sát ít nhất 10 người, chấm 1–5 theo ba tiêu chí đúng chủ đề, thẩm mỹ và dùng được làm ảnh bìa.
   Mục tiêu trung bình từ 3,5/5 theo đặc tả AI04.
 
+### Tổng hợp phiếu khảo sát AI04
+
+Với mỗi bộ ảnh, cho những người tham gia xem cùng bộ rồi ghi một dòng cho mỗi người vào
+`results/posters/<label>/survey.csv`. Dùng CSV UTF-8, dòng tiêu đề `respondent_id,topic,aesthetics,cover`.
+Mã người chấm là mã ẩn danh riêng, không dùng họ tên, email hoặc mã sinh viên. Ba cột điểm theo thứ tự
+là đúng chủ đề, thẩm mỹ và dùng được làm ảnh bìa. Mỗi điểm là số nguyên từ 1 đến 5.
+
+Chạy `clip_score.py` cho đúng nhãn rồi chạy `summarize.py`. Khi có đủ 20 mô tả, 80 ảnh và ít nhất
+10 phiếu hợp lệ, bảng hiển thị trung bình từng tiêu chí và trung bình chung, so với mốc 3,5 trước khi
+làm tròn. Báo cáo không xuất mã người chấm. Nếu thiếu điểm, trùng mã hoặc tệp khảo sát cũ hơn lần
+sinh ảnh, kiểm tra lại dữ liệu gốc trước khi dùng kết quả. Đặt nhãn mới khi sinh bộ ảnh mới để
+tránh dùng nhầm phiếu. Giữ phiếu trong thư mục kết quả cục bộ, không commit.
+
 ## sentiment/test.csv (AI05)
 
 - Cột `text,label`, `label` ∈ `positive | neutral | negative`, UTF-8, xáo trộn với seed 42.
@@ -351,3 +364,24 @@ chạy lại `clip_score.py` trước khi tổng hợp. AI05 dùng thêm `sentim
 `sentiment_confusion.json` để vẽ F1 từng nhãn và tìm cặp nhãn nhầm nhiều nhất theo số câu.
 Mẫu số trong bảng lỗi là tổng số câu thực sự mang nhãn đó. Nếu các tệp không khớp về số lượng,
 chạy lại `eval_sentiment.py` trên cùng dữ liệu trước khi dùng biểu đồ chi tiết.
+
+### Phân tích lỗi cho P1.12
+
+Với AI01, giữ thư mục `results/search_runs/details/` cạnh các CSV cùng tên. Báo cáo tính lại nDCG@10
+từ danh sách kết quả và nhãn của từng câu để so sánh `hybrid_rerank` với `hybrid`. Chỉ hiển thị
+phân tích khi bộ câu hỏi, thứ tự và điểm tổng khớp. Đọc các truy vấn giảm điểm theo số thứ tự từ 1
+trong `search.json`, đối chiếu thứ hạng của từng đáp án trước và sau khi xếp hạng lại.
+
+Với AI02 và AI03, giữ từng cặp CSV và JSON tổng hợp của cùng lần đo. CSV mới hơn JSON, mã câu trùng, nhãn không khớp
+hoặc điểm khác bảng tổng hợp sẽ chặn phần tương ứng. Kiểm tra lại bộ câu hỏi, mô hình và ngưỡng
+trước khi dùng `--resume` cho lượt đang dở. Nếu chỉ còn JSON cũ, vẫn xem được bảng tổng hợp nhưng
+thiếu phân tích theo câu. Báo cáo chỉ liệt kê mã ví dụ, không chép hội thoại hay chi tiết lỗi dịch vụ.
+
+- AI02 tính cả lượt lỗi trên 40 câu. Mốc 85% yêu cầu ít nhất 34 lần chọn đúng hàm đầu tiên.
+  Kiểm tra riêng tham số và nội dung trả lời cuối. Xem `ai_logs` để biết khi nào hệ thống đã dùng
+  mô hình dự phòng, vì tên trong bảng là mô hình cấu hình.
+- AI03 so theo cặp khi hai chế độ dùng đúng cùng mã câu. Lượt lỗi vẫn mất điểm. Trong nhóm có đáp án,
+  cần ít nhất 28/35 câu đúng kèm nguồn. Bộ hiện tại có 6 câu ngoài tài liệu nên cần từ chối đúng
+  ít nhất 5/6 để đạt 80%. Mỗi lượt chỉ tính một nguyên nhân đầu tiên. Đọc lại đáp án, tệp và trang
+  trước khi kết luận nội dung sai, nhất là câu chứa phủ định hoặc cách nói đồng nghĩa.
+- Kiểm tra ngoại tuyến bằng `python -m pytest -q scripts/evaluation/test_question_results.py`.

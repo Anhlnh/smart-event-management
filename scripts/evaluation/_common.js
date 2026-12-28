@@ -12,7 +12,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function csvCell(v) {
   const s = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 /** Ghi mảng object ra results/<name>.csv (cột = hợp các khoá, theo thứ tự xuất hiện). */
@@ -23,7 +23,7 @@ function writeCsv(name, rows) {
   fs.writeFileSync(path.join(RESULTS, name), `\ufeff${lines.join('\n')}\n`);
 }
 
-/** Đọc results/<name>.csv do writeCsv ghi (mọi giá trị là chuỗi). Không có file thì trả []. */
+/** Đọc CSV của Node hoặc Python, giữ nguyên xuống dòng trong ô có dấu ngoặc kép. */
 function readCsv(name) {
   const file = path.join(RESULTS, name);
   if (!fs.existsSync(file)) return [];
@@ -44,13 +44,15 @@ function readCsv(name) {
     else if (ch === ',') {
       row.push(cell);
       cell = '';
-    } else if (ch === '\n') {
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1;
       row.push(cell);
       records.push(row);
       row = [];
       cell = '';
     } else cell += ch;
   }
+  if (quoted) throw new Error('Tệp kết quả CSV bị ngắt giữa một ô. Kiểm tra bản lưu trước khi chạy tiếp.');
   if (cell || row.length) records.push([...row, cell]);
   const [cols, ...data] = records;
   return data.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? ''])));

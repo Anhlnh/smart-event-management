@@ -1,6 +1,11 @@
 """P1.06 — kiểm tra bảng AI01 với CSV giả, không đọc kết quả thật."""
 
+import hashlib
+import json
+from pathlib import Path
+
 import summarize
+from eval_search import metrics
 
 HEADER = "mode,recall@5,recall@10,mrr@10,ndcg@10,ms_per_query"
 
@@ -46,3 +51,32 @@ def test_search_report_ignores_unrelated_csv(monkeypatch, tmp_path):
     for folder in [tmp_path, nested]:
         (folder / "other.csv").write_text("column\nvalue\n", encoding="utf-8")
     assert summarize.search_rows() == []
+
+
+def test_search_changes_match_by_number_and_require_same_dataset_and_totals(tmp_path, monkeypatch):
+    monkeypatch.setattr(summarize, "RESULTS", tmp_path)
+    data = (Path(__file__).with_name("datasets") / "search.json").read_bytes()
+    items = json.loads(data.decode("utf-8-sig"))
+    folder = tmp_path / "search_runs" / "details"
+    folder.mkdir(parents=True)
+    queries = []
+    totals = ["mode,queries,ndcg@10"]
+    for mode, missing in [("hybrid", 2), ("hybrid_rerank", 1)]:
+        total = 0
+        for number, item in enumerate(items, 1):
+            ids = [] if number == missing else item["relevant"][:10]
+            queries.append({"mode": mode, "number": number, "ids": ids})
+            total += metrics(ids, set(item["relevant"]))["ndcg@10"]
+        totals.append(f"{mode},{len(items)},{round(total / len(items), 4)}")
+    csv_file = folder.parent / "demo.csv"
+    csv_file.write_text("\n".join(totals), encoding="utf-8")
+    path = folder / "demo.json"
+    detail = {"dataset_sha256": hashlib.sha256(data).hexdigest(), "queries": queries[::-1]}
+    path.write_text(json.dumps(detail), encoding="utf-8")
+    assert f"| demo | 1 | 1 | {len(items) - 2} | 1 |" in summarize.search_changes()
+    for broken in [{"dataset_sha256": "khác"}, {"queries": queries[:-1]}, {"queries": [*queries, queries[0]]}]:
+        path.write_text(json.dumps({**detail, **broken}), encoding="utf-8")
+        assert not summarize.search_changes()
+    path.write_text(json.dumps(detail), encoding="utf-8")
+    csv_file.write_text("\n".join(totals[:-1]), encoding="utf-8")
+    assert not summarize.search_changes()
