@@ -3,7 +3,7 @@
 <%- include('../../partials/head', { title }) %>
 <%- include('../../partials/header') %>
 <main id="main" class="container pb-5 ss-qa" data-qa-room data-qa-id="<%= qa.id %>" data-code="<%= qa.code %>" data-logged-in="<%= currentUser ? '1' : '0' %>">
-  <div class="ss-page-head">
+  <div class="ss-page-head text-break">
     <span class="ss-eyebrow">Hỏi đáp trực tiếp · Mã <%= qa.code %></span>
     <h1><%= qa.title %></h1>
     <p class="text-secondary mb-0">
@@ -25,7 +25,7 @@
               <div class="form-text">Hoặc <a href="/login?next=/qa/<%= qa.code %>">đăng nhập</a> để dùng tên tài khoản.</div>
             </div>
           <% } else { %>
-            <p class="small text-secondary">Hỏi với tên <strong><%= currentUser.full_name %></strong>.</p>
+            <p class="small text-secondary text-break">Hỏi với tên <strong><%= currentUser.full_name %></strong>.</p>
           <% } %>
           <div class="mb-2">
             <label class="form-label" for="qaContent">Câu hỏi</label>
@@ -39,13 +39,13 @@
     </div>
     <div class="col-lg-7">
       <section aria-labelledby="qaListHead">
-        <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
           <h2 id="qaListHead" class="h5 fw-bold mb-0">Câu hỏi <span class="text-secondary fw-normal" data-qa-total></span></h2>
           <span class="small text-secondary" data-qa-conn role="status">Đang kết nối…</span>
         </div>
         <div data-qa-loading><%- include('../../partials/components/loading', { variant: 'inline', message: 'Đang tải câu hỏi…' }) %></div>
         <div data-qa-empty hidden><%- include('../../partials/components/empty-state', { message: 'Chưa có câu hỏi nào. Hãy là người đầu tiên!', icon: 'bi-chat-square-text' }) %></div>
-        <div data-qa-error hidden><%- include('../../partials/components/error-state', { message: 'Không kết nối được. Hãy tải lại trang.' }) %></div>
+        <div data-qa-error hidden><%- include('../../partials/components/error-state', { message: 'Không kết nối được. Hãy thử lại.', retry: true }) %></div>
         <ol class="list-unstyled mb-0" data-qa-list aria-live="polite"></ol>
       </section>
     </div>

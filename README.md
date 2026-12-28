@@ -22,7 +22,7 @@ Cần: Node.js ≥ 22, MySQL 8 (cài máy hoặc dùng chung Aiven), Git.
 
 ```bash
 git clone https://github.com/Anhlnh/smart-event-management.git && cd smart-event-management
-npm install
+npm ci
 ```
 
 Nếu chưa có `.env`, chạy `cp .env.example .env` (Windows dùng `copy .env.example .env`).
@@ -42,15 +42,26 @@ Nếu chưa có `.env`, chạy `cp .env.example .env` (Windows dùng `copy .env.
 
 ### B. Khởi tạo MySQL riêng trên máy
 
-Kiểm tra `DB_HOST=localhost`, `DB_SSL=false` và `DB_NAME` trỏ tới DB thử riêng có thể xóa dữ liệu.
+Nếu đã cấu hình Aiven, dùng bản sao repo riêng cho MySQL cục bộ để tránh ghi nhầm hoặc ghi đè `.env`.
+Kiểm tra `NODE_ENV=development`, `DB_HOST=127.0.0.1`, `DB_PORT` và tài khoản MySQL **trên máy**,
+`DB_SSL=false` và `DB_NAME` trỏ tới DB thử riêng có thể xóa dữ liệu. Bỏ `DB_RESET`.
 Tạo DB rỗng bằng MySQL Workbench với `CREATE DATABASE sems CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` nếu chưa có.
 
 ```bash
-npm run db:schema               # tạo lại bảng, xoá dữ liệu cũ
-npm run db:procedures           # 3 procedure vé (đăng ký, huỷ, check-in)
-npm run db:seed                 # nạp sự kiện, diễn giả, vé, video và phản hồi mẫu
+npm run db:init                 # tạo bảng, procedure, trigger và dữ liệu mẫu cho DB trống
 npm run dev                     # http://localhost:3000
 ```
+
+### C. Xác nhận chạy được trên từng máy (P6.02)
+
+Giữ server ở mục B chạy, mở terminal thứ hai tại thư mục dự án. Chạy `npm run deploy:check -- http://localhost:3000`
+(đổi cổng nếu cần), rồi mở web và đăng nhập bằng tài khoản thử bên dưới. Kiểm tra mở được danh sách sự kiện
+và khi tải lại trang vẫn đăng nhập. `db:check` ở mục A chỉ xác nhận kết nối Aiven.
+
+Mỗi thành viên gửi nhóm trưởng một dòng, chẳng hạn
+`Tên | hệ điều hành | node -v | git rev-parse --short=8 HEAD | Aiven 4/4 | web local đạt | đăng nhập đạt`.
+Thay từng trường bằng kết quả thật, ghi rõ bước chưa thử hoặc mã lỗi. Giữ kín tệp cấu hình, cookie và mật khẩu.
+Nhóm trưởng đối chiếu đủ 6 máy trước khi chốt bước này.
 
 Tài khoản demo (mật khẩu `Demo@123`): `admin@`, `admin2@`, `admin3@`, `organizer@`, `organizer2@`, `organizer3@`,
 `attendee@`, `attendee2@`, `attendee3@` (đuôi `sems.local`); thêm `sv01@` … `sv27@` là người tham dự để có dữ liệu phản hồi
@@ -123,6 +134,8 @@ Cần đổi schema, API contract hoặc thêm package → mở Issue mẫu **Đ
 | `npm run check`                         | Kiểm tra luật dự án                                                                        |
 | `npm run format`                        | Prettier cho file JS/CSS/JSON                                                              |
 | `npm run db:check`                      | Kiểm tra kết nối Aiven qua TLS và đọc thử danh sách sự kiện                                |
+| `npm run db:init`                       | Khởi tạo DB trống hoặc chạy migration trên DB cũ. [Xem cảnh báo dữ liệu](docs/DEPLOY.md) |
+| `npm run deploy:check -- URL SHA`       | Kiểm tra web và phiên bản triển khai. Có thể bỏ SHA khi thử trên máy cá nhân              |
 | `npm run db:schema` / `npm run db:seed` | Tạo bảng / nạp seed vào DB trong `.env` (xoá dữ liệu cũ!)                                  |
 | `npm run db:procedures`                 | Nạp lại procedure vé và trigger (chạy sau mỗi lần `db:schema`)                             |
 | `npm run test:constraints`              | Ghi thẳng 61 dữ liệu vô lý vào DB thử, mỗi cái phải bị đúng ràng buộc chặn                 |

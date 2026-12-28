@@ -1,65 +1,70 @@
 #!/usr/bin/env node
-// Khởi tạo database lần đầu khi deploy (P6.10): npm run db:init
-// Database còn trống → chạy schema.sql, procedures.sql, triggers.sql, seed.sql. Đã có bảng events → bỏ qua (không xoá dữ liệu thật).
-// Muốn nạp lại từ đầu trên server: đặt biến DB_RESET=true cho MỘT lần deploy rồi xoá biến đó đi.
-// Database đã có dữ liệu → chạy các file trong database/migrations (viết để chạy lại nhiều lần không lỗi) rồi nạp lại
-// procedures.sql, triggers.sql để bản sửa có hiệu lực trên server.
-const { execFileSync } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-const mysql = require('mysql2/promise');
-const env = require('../src/config/env');
+// P6.10 — npm run db:init chỉ tạo dữ liệu mẫu lần đầu. DB đang dùng nhận các migration theo thứ tự.
+const fs = require('node:fs');
+const path = require('node:path');
+const { runSql } = require('./db-run');
 
-async function hasTables() {
-  const conn = await mysql.createConnection({
-    host: env.db.host,
-    port: env.db.port,
-    user: env.db.user,
-    password: env.db.password,
-    database: env.db.database,
-    ssl: env.db.ssl ? { rejectUnauthorized: false } : undefined,
-    allowPublicKeyRetrieval: !env.db.ssl && env.db.allowPublicKeyRetrieval,
-  });
+const dir = path.join(__dirname, '..', 'database');
+const schemaFile = path.join(dir, 'schema.sql');
+
+async function initialize(db, run = runSql, reset = process.env.DB_RESET) {
+  if (reset === 'true') throw new Error('Hãy bỏ DB_RESET. db:init không hỗ trợ xoá dữ liệu khi triển khai.');
+
+  const schema = fs.readFileSync(schemaFile, 'utf8');
+  const tables = [...schema.matchAll(/^CREATE TABLE\s+(\w+)\s*\(/gim)];
+  if (!tables.length) throw new Error('Không đọc được danh sách bảng trong schema.sql.');
+  // Bỏ phần dọn bảng ở đầu schema. Nếu có bảng vừa được tạo, CREATE TABLE phải báo lỗi.
+  const createOnly = schema.slice(tables[0].index);
+  if (/\b(?:DROP|TRUNCATE)\b/i.test(createOnly)) throw new Error('Phần tạo bảng trong schema.sql có lệnh xoá.');
+
+  const conn = await db.pool.getConnection();
   try {
-    const [rows] = await conn.query(
-      "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = ? AND table_name = 'events'",
-      [env.db.database],
+    // Khóa theo kết nối vì DDL tự commit. Tránh hai lần deploy cùng chạy migration, nạp seed hoặc tạo trigger.
+    const lock = await db.one("SELECT GET_LOCK(CONCAT('sems:', LEFT(DATABASE(), 59)), 0) AS acquired", [], conn);
+    if (lock.acquired !== 1) throw new Error('Không lấy được khoá db:init. Kiểm tra lần triển khai khác.');
+
+    const rows = await db.query(
+      'SELECT TABLE_NAME AS name, TABLE_TYPE AS kind FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()',
+      [],
+      conn,
     );
-    return rows[0].n > 0;
-  } finally {
-    await conn.end();
-  }
-}
+    const fresh = rows.every((r) => r.name === 'sessions' && r.kind === 'BASE TABLE');
+    if (fresh) {
+      await run(schemaFile, createOnly);
+    } else {
+      const existing = new Map(rows.map((r) => [r.name, r.kind]));
+      const missing = tables
+        .map((match) => match[1])
+        // Migration 001 bổ sung bảng này cho các bản SEMS cũ.
+        .filter((name) => name !== 'event_photos' || existing.has(name))
+        .filter((name) => existing.get(name) !== 'BASE TABLE');
+      if (missing.length) throw new Error(`Dừng trước khi cập nhật. Thiếu bảng hoặc quyền xem: ${missing.join(', ')}.`);
 
-const runSql = (file) =>
-  execFileSync(process.execPath, [path.join(__dirname, 'db-run.js'), file], { stdio: 'inherit' });
-
-function runMigrations() {
-  const dir = path.join(__dirname, '..', 'database', 'migrations');
-  const files = fs.existsSync(dir)
-    ? fs
-        .readdirSync(dir)
+      const migrations = path.join(dir, 'migrations');
+      for (const file of fs
+        .readdirSync(migrations)
         .filter((f) => f.endsWith('.sql'))
-        .sort()
-    : [];
-  for (const f of files) runSql(path.join('database', 'migrations', f));
-  if (files.length) console.info(`[db:init] Đã chạy ${files.length} migration.`);
-}
-
-async function main() {
-  const reset = process.env.DB_RESET === 'true';
-  if (!reset && (await hasTables())) {
-    console.info('[db:init] Database đã có dữ liệu, không nạp lại (đặt DB_RESET=true nếu muốn nạp lại).');
-    runMigrations();
-    runSql('database/procedures.sql');
-    runSql('database/triggers.sql');
-    return;
+        .sort()) {
+        await run(path.join(migrations, file));
+      }
+    }
+    await run(path.join(dir, 'procedures.sql'));
+    await run(path.join(dir, 'triggers.sql'));
+    if (fresh) await run(path.join(dir, 'seed.sql'));
+  } finally {
+    // Kết thúc kết nối để nhả GET_LOCK kể cả khi một tệp SQL bị lỗi.
+    conn.destroy();
   }
-  for (const file of ['schema.sql', 'procedures.sql', 'triggers.sql', 'seed.sql']) runSql(`database/${file}`);
-  console.info('[db:init] Đã tạo bảng, procedure và dữ liệu demo.');
 }
 
-main().catch((err) => {
-  console.error('[db:init]', err.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  const db = require('../src/config/db');
+  initialize(db)
+    .finally(() => db.pool.end())
+    .catch((err) => {
+      console.error('[db:init]', err.code || err.message);
+      process.exitCode = 1;
+    });
+}
+
+module.exports = { initialize };

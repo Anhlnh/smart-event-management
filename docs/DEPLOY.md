@@ -9,19 +9,39 @@ AI hội thoại **Gemini**. ai-service (mô hình tự dựng, cần GPU) chạ
 2. Đợi trạng thái **Running**, mở service → **Overview → Connection information**, ghi lại `Host`, `Port`, `User`
    (`avnadmin`), `Password`, `Database name` (`defaultdb`). Aiven bắt buộc SSL nên `DB_SSL=true`.
 
-Không cần tạo bảng bằng tay: lần deploy đầu, `npm run db:init` (trong build command) thấy database trống sẽ tự chạy
-`schema.sql`, `procedures.sql`, `triggers.sql`, `seed.sql`. Các lần deploy sau thấy đã có bảng `events` thì không nạp lại seed, chỉ chạy các file
-trong `database/migrations`. Riêng `002_rut_gon_du_lieu_demo.sql` xoá 62 sự kiện cũ của Đoàn - Hội (kèm vé, phản hồi, album ảnh) và
-thêm 10 sự kiện mẫu; file chỉ có tác dụng một lần. `003_rang_buoc.sql` chỉ thêm ràng buộc, không sửa hay xoá dòng nào.
+**Trước khi merge nếu bật tự triển khai**, xác nhận đúng DB và có bản sao lưu khôi phục được.
+Bước build chạy SQL trực tiếp trên DB cấu hình cho service. Đọc các tệp trong `database/migrations` trước khi chạy.
+Đặc biệt, nếu còn sự kiện Đoàn - Hội cũ trong danh sách, `002_rut_gon_du_lieu_demo.sql` có thể xoá đến 62 sự kiện
+cùng vé, check-in, phản hồi và album liên quan rồi thêm dữ liệu demo. Nếu cần giữ chúng, dừng và thống nhất với nhóm.
+Quay lại bản web cũ không tự khôi phục dữ liệu đã xoá.
+
+`npm run db:init` khoá theo tên DB trong suốt lần chạy. Bỏ biến `DB_RESET` khỏi môi trường.
+
+- DB trống hoặc chỉ có bảng `sessions` sẽ nhận phần tạo bảng của `schema.sql`, procedure, trigger và seed.
+- Với DB SEMS đã có bảng, lệnh chạy migration theo thứ tự rồi nạp lại procedure và trigger. Migration 001 có thể
+  bổ sung `event_photos`. Migration 003 thêm ràng buộc. Không nạp lại `seed.sql`.
+- Thiếu bảng bắt buộc, thiếu quyền xem bảng, có lượt khởi tạo khác hoặc `DB_RESET=true` sẽ làm lệnh dừng.
+  Kiểm tra tên DB, quyền và log lần chạy trước. Trên DB dùng chung, tránh `db:schema`, `db:seed` và `npm test`.
 
 Sau mỗi lần deploy, tìm dấu `⚠` trong log build:
 
 - `Chưa thêm được <bảng>.<luật>`: dữ liệu cũ đang vi phạm luật đó. Sửa dữ liệu rồi deploy lại; web vẫn chạy bình thường.
-- `Máy chủ MySQL không cho tạo trigger`: tài khoản không đủ quyền. Web vẫn chạy đúng vì service đã kiểm tra cùng các luật.
-
-Muốn nạp lại từ đầu: thêm biến `DB_RESET=true`, deploy một lần, rồi **xoá biến đó**.
+- `Máy chủ MySQL không cho tạo trigger` cho biết build đã bỏ qua bước này do quyền MySQL.
+  Ghi nhận phần thiếu và nhờ quản trị DB kiểm tra. Build thành công chưa xác nhận đủ trigger.
 
 ## 2. Render
+
+### Service nhóm đang dùng
+
+1. Nhóm trưởng mở đúng workspace và service theo URL công khai. Đối chiếu repo `Anhlnh/smart-event-management`,
+   nhánh `main`, trạng thái tự triển khai và commit của lần chạy gần nhất trong **Events**.
+2. Kiểm tra cấu hình thực tế với `render.yaml`. Build dùng `npm ci && npm run db:init`, start dùng `npm start`,
+   health check dùng `/healthz`. Đặt `NODE_ENV=production`, `APP_URL` đúng URL HTTPS, `DB_SSL=true`.
+   Kiểm tra các biến DB và dịch vụ trong **Environment** mà không chia sẻ giá trị bí mật.
+3. Sau khi hoàn tất bước sao lưu và merge, theo dõi lần deploy của commit mới. Nếu chưa có lượt chạy và nhóm
+   đã sẵn sàng, chọn **Manual Deploy → Deploy latest commit**. Đọc log build và khởi động, đối chiếu mục 3.
+
+### Tạo service lần đầu
 
 1. Render Dashboard → **New → Blueprint** → kết nối GitHub, chọn repo `smart-event-management`, nhánh `main`.
    Render đọc `render.yaml` ở gốc repo.
@@ -39,12 +59,27 @@ Muốn nạp lại từ đầu: thêm biến `DB_RESET=true`, deploy một lần
 `SESSION_SECRET` và `AI_SERVICE_TOKEN` Render tự sinh. Khi chạy ai-service trên Colab, copy `AI_SERVICE_TOKEN` từ Render
 (service → Environment) sang biến cùng tên trong notebook.
 
-3. Bấm **Apply**. Build lần đầu khoảng 3–5 phút (cài package + nạp seed). Xong mở URL, đăng nhập `admin@sems.local` /
-   `Demo@123` để kiểm tra.
+3. Khi gửi thư thật, cấu hình thêm `SMTP_PORT` và `MAIL_FROM` theo nhà cung cấp, dùng địa chỉ gửi đã xác minh.
+   Bấm **Apply** sau khi kiểm tra cấu hình. Theo dõi log khởi tạo, bảo vệ các tài khoản demo trước khi chia sẻ URL.
 
 ## 3. Sau khi deploy
 
-- Kiểm tra nhanh: `<APP_URL>/healthz` trả `{ ok: true }`; trang chủ có sự kiện; đăng nhập 4 vai trò.
+Từ bản repo đã có lệnh `deploy:check`, thay `https://sems-xxxx.onrender.com` bằng URL của service.
+Lấy SHA của `main` sau merge, vì squash tạo commit mới.
+
+```bash
+git fetch origin main
+npm run deploy:check -- https://sems-xxxx.onrender.com $(git rev-parse origin/main)
+```
+
+Lệnh chỉ gửi GET công khai, không cần `.env`. Kết quả đạt khi `/healthz` báo `up`, `/api/events?limit=1` trả
+danh sách hợp lệ và cả trang chủ lẫn `/login` dùng phiên bản CSS và JS khớp 8 ký tự đầu của SHA.
+Đối chiếu thêm SHA trong **Events**. Nếu gặp 502 lúc khởi động, đợi service sẵn sàng và thử lại.
+Nếu sai SHA hoặc vẫn lỗi, kiểm tra đúng URL, nhánh, commit đang phục vụ, log build và log khởi động.
+
+- Kiểm tra bằng tài khoản thử của nhóm cho từng vai trò. Mở danh sách sự kiện và kiểm tra phiên sau khi tải lại.
+  Xác nhận hiển thị Q&A từ điện thoại và màn hình MC trên phiên thử. Không tạo dữ liệu thử trên DB thật khi chưa được phép.
+- Ghi nhận URL, SHA, thời điểm, kết quả từng bước và cảnh báo còn lại trước khi chốt P6.10. Giữ kín cookie và khoá.
 - Camera check-in (P5.07) cần HTTPS: URL Render đã là HTTPS.
 - Gói free của Render tạm ngủ sau 15 phút không có truy cập; lần mở đầu tiên chờ khoảng 30–60 giây. Trước buổi demo mở
   web trước vài phút.

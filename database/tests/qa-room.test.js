@@ -1,4 +1,4 @@
-// P5.10 — kiểm tra trạng thái trang khán giả khi kết nối và danh sách Q&A thay đổi.
+// P6.07, P5.10 — trang khán giả khi kết nối và danh sách Q&A thay đổi.
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
@@ -53,13 +53,19 @@ function guest() {
   const root = { dataset: { code: 'ABC123', qaId: '11' }, querySelectorAll: buttons };
   const submit = node();
   const form = { ...node(), hidden: false, querySelector: () => submit };
+  const addEventListener = (name, handler) => (listeners[name] = handler);
   const document = {
+    addEventListener,
+    hidden: false,
     createElement: node,
     querySelector: (key) => (key === '[data-qa-room]' ? root : form),
     getElementById: $,
   };
   const socket = {
     connected: true,
+    connect() {
+      this.reconnecting = true;
+    },
     on(name, fn) {
       listeners[name] = fn;
     },
@@ -71,6 +77,7 @@ function guest() {
     },
   };
   const window = {
+    addEventListener,
     ssNotifySocket: socket,
     get localStorage() {
       throw new Error('Không cho phép lưu trữ');
@@ -83,6 +90,8 @@ function guest() {
   script.runInNewContext({ window, document, jQuery: $, ui, setTimeout() {} });
   return {
     $,
+    document,
+    socket,
     requests,
     messages,
     listeners,
@@ -160,5 +169,86 @@ test('Khách không dùng được localStorage vẫn gửi một lần và gi�
   await pending;
   assert.deepEqual(g.messages, ['Đã gửi câu hỏi.']);
   assert.equal(g.$('qaContent').value, 'Câu tiếp');
+  assert.equal(g.submit.disabled, false);
+});
+
+test('Hiện lại tab và khôi phục trang từ bộ nhớ đệm chỉ đồng bộ một lần, giữ nháp và lượt thích', async () => {
+  const g = guest();
+  g.requests[0].ack(null, session);
+  await Promise.resolve();
+  g.$('qaContent').value = 'Câu đang viết';
+  g.document.hidden = true;
+  g.listeners.visibilitychange();
+  assert.equal(g.requests.length, 1);
+  g.document.hidden = false;
+  const resuming = g.listeners.visibilitychange();
+  g.listeners.pageshow({ persisted: true });
+  g.listeners.online();
+  assert.equal(g.requests.length, 2);
+  assert.equal(g.requests[1].event, 'qa:join');
+  assert.equal(g.requests[1].payload.code, 'ABC123');
+  assert.ok(g.submit.disabled);
+  g.refresh();
+  g.requests[1].ack(null, { ...session, voted: [42] });
+  await resuming;
+  assert.equal(g.buttons()[0]['aria-pressed'], 'true');
+  assert.equal(g.$('qaContent').value, 'Câu đang viết');
+  assert.equal(g.submit.disabled, false);
+});
+
+test('Trở về trang đã ngắt mạng, thử lại khi vào phòng lỗi và nhận trạng thái đóng mới nhất', async () => {
+  const g = guest();
+  g.socket.connected = false;
+  g.listeners.disconnect();
+  g.listeners.pageshow({ persisted: true });
+  assert.ok(g.socket.reconnecting);
+  assert.equal(g.requests.length, 1);
+  g.socket.connected = true;
+  const reconnecting = g.listeners.connect();
+  g.requests[1].ack(new Error('timeout'));
+  await reconnecting;
+  assert.equal(g.$('[data-qa-error]').hidden, false);
+  g.refresh();
+  assert.equal(g.$('[data-qa-error]').hidden, false);
+  const retrying = g.$('[data-qa-error] [data-action="retry"]').click();
+  g.requests[2].ack(null, { ...session, status: 'closed' });
+  await retrying;
+  assert.ok(g.form.hidden && g.submit.disabled && g.buttons()[0].disabled);
+  assert.equal(g.$('[data-qa-error]').hidden, true);
+});
+
+test('Đồng bộ khi quay lại không làm mất lượt thích vừa được xác nhận trên cùng kết nối', async () => {
+  const g = guest();
+  g.requests[0].ack(null, session);
+  await Promise.resolve();
+  g.refresh();
+  const voting = g.vote();
+  const resuming = g.listeners.pageshow({ persisted: true });
+  g.requests[1].ack(null, { ok: true, voted: true });
+  await voting;
+  g.requests[2].ack(null, session);
+  await resuming;
+  g.refresh();
+  assert.equal(g.buttons()[0]['aria-pressed'], 'true');
+  await g.vote();
+  assert.equal(g.requests.length, 3);
+});
+
+test('Phản hồi gửi câu hỏi từ kết nối cũ không xoá bản nháp hay tự gửi lại sau khi có mạng', async () => {
+  const g = guest();
+  g.requests[0].ack(null, session);
+  await Promise.resolve();
+  g.$('qaName').value = 'Mai';
+  g.$('qaContent').value = 'Câu hỏi';
+  const sending = g.send();
+  g.listeners.offline(); // Trình duyệt báo mất mạng trước khi Socket.IO nhận ra.
+  assert.ok(g.submit.disabled);
+  const reconnecting = g.listeners.online();
+  g.requests[2].ack(null, session);
+  await reconnecting;
+  g.requests[1].ack(null, { ok: true });
+  await sending;
+  assert.equal(g.$('qaContent').value, 'Câu hỏi');
+  assert.equal(g.requests.filter((r) => r.event === 'qa:ask').length, 1);
   assert.equal(g.submit.disabled, false);
 });

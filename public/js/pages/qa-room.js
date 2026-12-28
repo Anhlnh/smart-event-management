@@ -8,6 +8,7 @@
   const code = root.dataset.code;
   const NAME_KEY = 'ssQaName';
   const $list = $('[data-qa-list]');
+  const $retry = $('[data-qa-error] [data-action="retry"]');
   const form = document.querySelector('[data-qa-form]');
   const nameInput = document.getElementById('qaName');
   const content = document.getElementById('qaContent');
@@ -15,11 +16,12 @@
   const qaId = Number(root.dataset.qaId);
   const submit = form.querySelector('[type=submit]');
   const pendingVotes = new Set();
+  const voted = new Set();
   let version = 0;
   let statusVersion = 0;
+  let joining = false;
   let ready = false;
   let sending = false;
-  let voted = new Set();
   let loaded = false;
 
   const socket =
@@ -29,6 +31,7 @@
     $('[data-qa-conn]').text('Không thể kết nối');
     $('[data-qa-loading]').prop('hidden', true);
     $('[data-qa-error]').prop('hidden', false);
+    $retry.on('click', () => window.location.reload());
     return;
   }
 
@@ -60,7 +63,6 @@
   function render(questions) {
     loaded = true;
     $('[data-qa-loading]').prop('hidden', true);
-    $('[data-qa-error]').prop('hidden', true);
     $('[data-qa-empty]').prop('hidden', questions.length > 0);
     $('[data-qa-total]').text(questions.length ? `(${questions.length})` : '');
     const items = questions.map((q) => {
@@ -76,7 +78,7 @@
       const icon = el('i', 'bi bi-hand-thumbs-up');
       icon.setAttribute('aria-hidden', 'true');
       btn.append(icon, el('span', 'd-block', String(q.vote_count)));
-      const body = el('div', 'flex-grow-1 min-w-0');
+      const body = el('div', 'flex-grow-1');
       if (STATUS_LABEL[q.status]) {
         body.append(
           el(
@@ -86,7 +88,7 @@
           ),
         );
       }
-      body.append(el('p', 'mb-1 ss-qa-text', q.content), el('span', 'small text-secondary', q.display_name));
+      body.append(el('p', 'mb-1 ss-qa-text', q.content), el('span', 'small text-secondary ss-qa-text', q.display_name));
       li.append(btn, body);
       return li;
     });
@@ -104,10 +106,13 @@
   }
 
   async function join() {
-    const current = ++version;
+    if (joining) return;
+    joining = true;
+    const current = version;
     const previousStatus = statusVersion;
     ready = false;
     updateControls();
+    $('[data-qa-error]').prop('hidden', true);
     $('[data-qa-conn]').text('Đang kết nối…');
     try {
       const res = await emit('qa:join', { code });
@@ -115,7 +120,8 @@
       if (res?.qa_session_id !== qaId || !['open', 'closed'].includes(res.status)) {
         throw new Error('Không thể vào đúng phiên hỏi đáp. Hãy tải lại trang.');
       }
-      voted = new Set(res.voted || []);
+      // Cùng kết nối có thể đã xác nhận thêm lượt thích trong lúc chờ danh sách.
+      for (const id of res.voted || []) voted.add(id);
       ready = true;
       // Trong lúc chờ xác nhận, phòng có thể đã nhận thông báo đóng của MC.
       if (statusVersion === previousStatus) setOpen(res.status === 'open');
@@ -125,7 +131,9 @@
       if (version !== current) return;
       $('[data-qa-conn]').text('Không thể vào phiên');
       $('[data-qa-loading]').prop('hidden', true);
-      $('[data-qa-error]').prop('hidden', false).find('p').text(err.message);
+      $('[data-qa-error]').prop('hidden', false).find('p.text-secondary').text(err.message);
+    } finally {
+      if (version === current) joining = false;
     }
   }
 
@@ -134,14 +142,30 @@
     $(form).prop('hidden', !open);
   }
 
-  socket.on('connect', join);
-  socket.on('disconnect', () => {
+  function disconnect() {
     version++;
+    joining = false;
     ready = false;
     pendingVotes.clear();
+    voted.clear();
     updateControls();
     $('[data-qa-conn]').text('Mất kết nối, đang thử lại…');
-  });
+  }
+
+  // Khi quay lại từ tab nền hoặc bộ nhớ đệm, socket có thể vẫn kết nối nhưng đã lỡ thông báo.
+  function resume() {
+    if (document.hidden) return;
+    if (socket.connected) return join();
+    socket.connect();
+  }
+
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('pageshow', (event) => event.persisted && resume());
+  window.addEventListener('offline', disconnect);
+  window.addEventListener('online', resume);
+  $retry.on('click', resume);
+  socket.on('connect', join);
+  socket.on('disconnect', disconnect);
   socket.on('qa:questions', (p) => render(p.questions || []));
   socket.on('qa:status', (p) => {
     if (!['open', 'closed'].includes(p?.status)) return;
@@ -169,6 +193,7 @@
     e.preventDefault();
     if (!canSend() || sending) return;
     $(form).find('.is-invalid').removeClass('is-invalid');
+    const current = version;
     const draft = content.value;
     const payload = { qa_session_id: qaId, content: draft.trim() };
     if (nameInput) payload.display_name = nameInput.value.trim();
@@ -176,11 +201,13 @@
     ui.setLoading(submit, true);
     try {
       await emit('qa:ask', payload);
+      if (current !== version) return;
       guestName(payload.display_name);
       if (content.value === draft) content.value = '';
       $('[data-qa-count]').text(content.value.length);
       ui.toast('Đã gửi câu hỏi.', 'success');
     } catch (err) {
+      if (current !== version) return;
       (err.details || []).forEach((d) => {
         $(form).find(`[name="${d.field}"]`).addClass('is-invalid');
         $(form).find(`[data-error-for="${d.field}"]`).text(d.message);

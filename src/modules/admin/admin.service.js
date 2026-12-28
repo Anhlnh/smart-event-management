@@ -21,9 +21,21 @@ async function audit(actorId, action, targetType, targetId, detail = null, conn 
  * Phiên đăng nhập nằm trong bảng `sessions` do express-mysql-session tự tạo (cột data là JSON).
  * Khoá tài khoản → xoá mọi phiên của người đó; đổi vai trò → ghi lại session.user cho các phiên đang mở.
  */
-async function destroyUserSessions(userId) {
-  await db.query("DELETE FROM sessions WHERE JSON_VALID(data) AND JSON_EXTRACT(data, '$.user.id') = ?", [userId]);
+async function destroyUserSessions(userId, conn) {
+  await db.query("DELETE FROM sessions WHERE JSON_VALID(data) AND JSON_EXTRACT(data, '$.user.id') = ?", [userId], conn);
 }
+
+function disconnectUserSockets(userId) {
+  let io;
+  try {
+    io = require('../../sockets').getIo();
+  } catch {
+    // Script hoặc kiểm thử HTTP không khởi tạo Socket.IO.
+    return;
+  }
+  io.in(`user:${userId}`).disconnectSockets(true);
+}
+
 async function refreshUserSessions(userId) {
   const user = await buildSessionUser(userId);
   if (!user) return;
@@ -223,16 +235,21 @@ async function listUsers({ q, role, locked }, paging) {
 
 async function setLocked(adminId, userId, locked) {
   if (adminId === userId) throw new AppError('CONFLICT', 'Không thể tự khoá tài khoản của mình', 409);
-  const u = await db.one('SELECT id, is_locked FROM users WHERE id = ?', [userId]);
-  if (!u) throw AppError.notFound('Không tìm thấy người dùng');
-  await db.query(
-    locked
-      ? 'UPDATE users SET is_locked = 1 WHERE id = ?'
-      : 'UPDATE users SET is_locked = 0, failed_logins = 0, locked_until = NULL WHERE id = ?',
-    [userId],
-  );
-  if (locked) await destroyUserSessions(userId);
-  await audit(adminId, locked ? 'user.lock' : 'user.unlock', 'user', userId);
+  await db.tx(async (conn) => {
+    const u = await db.one('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId], conn);
+    if (!u) throw AppError.notFound('Không tìm thấy người dùng');
+    await db.query(
+      locked
+        ? 'UPDATE users SET is_locked = 1 WHERE id = ?'
+        : 'UPDATE users SET is_locked = 0, failed_logins = 0, locked_until = NULL WHERE id = ?',
+      [userId],
+      conn,
+    );
+    if (locked) await destroyUserSessions(userId, conn);
+    await audit(adminId, locked ? 'user.lock' : 'user.unlock', 'user', userId, null, conn);
+  });
+  // Chỉ ngắt socket sau khi đã thu hồi phiên HTTP để máy khách không dùng lại cookie cũ.
+  if (locked) disconnectUserSockets(userId);
   return { id: userId, is_locked: locked };
 }
 

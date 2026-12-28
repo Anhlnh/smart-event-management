@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Kiểm thử Socket.IO, thông báo và phiên hỏi đáp (P6.04, P6.06, P5.10): npm run test:sockets
+// Kiểm thử Socket.IO, hỗ trợ, thông báo, khoá tài khoản và hỏi đáp (P6.04–08, P5.10): npm run test:sockets
 // Dựng server giống src/server.js (Express + Socket.IO dùng chung session), kết nối bằng WebSocket có sẵn của Node
 // theo giao thức Engine.IO v4 (không cần cài socket.io-client), rồi kiểm tra notify.send() tới đúng phòng user:<id>.
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 const http = require('node:http');
+const bcrypt = require('bcryptjs');
 const app = require('../../src/app');
 const db = require('../../src/config/db');
 const { initSockets } = require('../../src/sockets');
@@ -203,10 +205,80 @@ async function testQa(base, eventId) {
   }
 }
 
+async function testSupport(browsers, clients, adminSock, outsider) {
+  const requests = await Promise.all(browsers.map((b) => b.api('POST', '/api/support/request', {})));
+  const id = requests[0].data.data.support_session_id;
+  assert.ok(id && requests.every((r) => r.data.data.support_session_id === id));
+  const session = { support_session_id: id };
+  assert.equal((await adminSock.waitFor('support:requested'))?.support_session_id, id);
+  assert.ok((await adminSock.emit('support:accept', session)).ok);
+  assert.equal((await clients[1].waitFor('support:accepted'))?.support_session_id, id);
+  const message = { ...session, content: 'Kiểm tra thông tin vé' };
+  assert.equal((await outsider.emit('support:message', message)).error.code, 'FORBIDDEN');
+  assert.ok((await clients[0].emit('support:message', message)).ok);
+  assert.equal((await adminSock.waitFor('support:message'))?.content, message.content);
+  const reply = { ...session, content: 'Bạn kiểm tra mục Vé của tôi nhé' };
+  assert.ok((await adminSock.emit('support:message', reply)).ok);
+  for (const client of clients) {
+    const received = await client.waitFor('support:message', 2000, (m) => m.sender === 'staff');
+    assert.equal(received?.content, reply.content);
+  }
+  assert.ok((await adminSock.emit('support:close', session)).ok);
+  assert.equal((await clients[1].waitFor('support:closed'))?.support_session_id, id);
+  assert.equal((await clients[0].emit('support:message', message)).error.code, 'CONFLICT');
+  assert.equal(adminSock.events.filter((e) => e.name === 'support:requested').length, 1);
+  assert.ok(!outsider.events.some((e) => e.name.startsWith('support:')));
+  console.info('  ✔ Hai tab cùng yêu cầu chỉ tạo một phiên, đúng người nhận tin, chặn tin sau khi đóng');
+}
+
+async function testSupportAndLock(base, io, admin, adminSock, outsider) {
+  const email = `socket-${randomUUID()}@sems.local`;
+  const password = randomUUID();
+  const { insertId: id } = await db.query('INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)', [
+    'Thử khoá tài khoản',
+    email,
+    await bcrypt.hash(password, 10),
+  ]);
+  const clients = [];
+  try {
+    const browsers = [new Browser(base), new Browser(base)];
+    for (const browser of browsers) {
+      await browser.login(email, password);
+      clients.push(await connect(base, `ss.sid=${browser.cookies.get('ss.sid')}`));
+    }
+    const room = `user:${id}`;
+    const sockets = await io.in(room).fetchSockets();
+    assert.equal(sockets.length, 2);
+    assert.notEqual(browsers[0].cookies.get('ss.sid'), browsers[1].cookies.get('ss.sid'));
+    await testSupport(browsers, clients, adminSock, outsider);
+    const result = await admin.api('POST', `/api/admin/users/${id}/lock`, {});
+    assert.equal(result.status, 200);
+    assert.ok(
+      sockets.every((s) => !s.connected),
+      'phải ngắt mọi socket của người bị khoá',
+    );
+    clients.push(await connect(base, `ss.sid=${browsers[0].cookies.get('ss.sid')}`));
+    assert.equal((await io.in(room).fetchSockets()).length, 0, 'cookie cũ không được vào lại phòng người dùng');
+    for (const browser of browsers) {
+      const profile = await browser.req('/me/profile');
+      assert.equal(profile.status, 302);
+      assert.equal(profile.location, '/login');
+    }
+  } finally {
+    clients.forEach((client) => client.close());
+    await db.query('DELETE FROM chat_sessions WHERE user_id = ?', [id]);
+    await db.query("DELETE FROM audit_logs WHERE target_type = 'user' AND target_id = ? AND action = 'user.lock'", [
+      id,
+    ]);
+    await db.query('DELETE FROM users WHERE id = ? AND email = ?', [id, email]);
+  }
+}
+
 async function main() {
   const server = http.createServer(app);
   const io = initSockets(server, app.get('sessionMiddleware'));
   app.set('io', io);
+  await app.get('sessionStore').onReady();
   await new Promise((r) => server.listen(0, r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const created = [];
@@ -248,10 +320,10 @@ async function main() {
     const adminSock = await connect(base, `ss.sid=${admin.cookies.get('ss.sid')}`);
     const s = [...io.sockets.sockets.values()].find((x) => x.data.user?.role === 'admin');
     assert.ok(s.rooms.has('admins'));
-    io.to('admins').emit('support:requested', { support_session_id: 0 });
-    assert.ok(await adminSock.waitFor('support:requested'));
-    assert.equal(await mine.waitFor('support:requested', 300), null);
-    console.info('  ✔ Admin vào phòng admins và chỉ admin nhận sự kiện của phòng này');
+    await testSupportAndLock(base, io, admin, adminSock, mine);
+    assert.ok(userSocket.connected && s.connected, 'tài khoản khác và admin phải giữ kết nối');
+    assert.equal((await b.req('/me/profile')).status, 200);
+    console.info('  ✔ Khoá tài khoản thu hồi cả hai phiên HTTP và socket, giữ kết nối tài khoản khác');
     [mine, other, adminSock].forEach((c) => c.close());
 
     // Job nhắc lịch + huỷ đơn quá hạn.
@@ -272,7 +344,14 @@ async function main() {
       [ev.insertId],
     );
     await db.callProc('sp_register_ticket', [7, free.insertId, 1, 'web']);
-    assert.equal(await jobs.sendTomorrowReminders(), 1);
+    const reminders = await Promise.all([jobs.sendTomorrowReminders(), jobs.sendTomorrowReminders()]);
+    assert.deepEqual(reminders.sort(), [0, 1], 'hai lượt chạy đồng thời chỉ gửi một lần');
+    const { n: reminderCount } = await db.one(
+      `SELECT COUNT(*) AS n FROM notifications n JOIN events e ON n.link = CONCAT('/events/', e.slug)
+       WHERE n.type = 'event_reminder' AND e.id = ? AND n.user_id = ?`,
+      [ev.insertId, 7],
+    );
+    assert.equal(reminderCount, 1);
     assert.equal(await jobs.sendTomorrowReminders(), 0, 'không nhắc trùng trong ngày');
     await db.query(
       "UPDATE orders SET expires_at = NOW() - INTERVAL 1 MINUTE WHERE event_id = ? AND status = 'pending'",
