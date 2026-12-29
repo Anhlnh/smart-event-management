@@ -2158,11 +2158,6 @@ h6,
   border-radius: var(--ss-radius-round);
   border: 1px solid var(--ss-border);
 }
-.ss-checkin-counter {
-  display: flex;
-  align-items: baseline;
-  gap: 0.25rem;
-}
 .ss-qr-reader {
   width: 100%;
   min-height: 12rem;
@@ -2182,6 +2177,23 @@ h6,
 .ss-checkin-result > .bi {
   font-size: 2.5rem;
   line-height: 1;
+}
+@media (max-width: 991.98px) {
+  /* Giữ kết quả và bộ đếm trong tầm nhìn khi camera sau hiển thị video dọc. */
+  .ss-checkin-result {
+    position: sticky;
+    top: var(--ss-header-h);
+    z-index: 5;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+  .ss-checkin-result > .bi {
+    font-size: 1.5rem;
+  }
+  .ss-qr-reader {
+    max-width: min(22rem, 48svh);
+    margin-inline: auto;
+  }
 }
 .ss-checkin-result[data-state='ok'] {
   background: var(--ss-success-soft);
