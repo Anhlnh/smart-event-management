@@ -1,0 +1,31 @@
+event_id,slug,title,cover_url
+1,workshop-nhap-mon-hoc-may-cho-nguoi-moi,Workshop nhập môn học máy cho người mới,https://res.cloudinary.com/renlngfw/image/upload/v1798598103/sems/covers/p207/htzkll18iuwzmnweuld9.jpg
+2,xay-chatbot-hoi-dap-voi-mo-hinh-ngon-ngu-lon,Xây chatbot hỏi đáp với mô hình ngôn ngữ lớn,https://res.cloudinary.com/renlngfw/image/upload/v1798598118/sems/covers/p207/antgw86yfgieqrnm6ug4.jpg
+3,seminar-mo-hinh-khuech-tan-va-ai-tao-sinh-anh,Seminar: Mô hình khuếch tán và AI tạo sinh ảnh,https://res.cloudinary.com/renlngfw/image/upload/v1798598119/sems/covers/p207/txgonsjc01a2bfannhfb.jpg
+4,thi-giac-may-tinh-ung-dung-dem-vat-the-trong-anh,Thị giác máy tính ứng dụng: đếm vật thể trong ảnh,https://res.cloudinary.com/renlngfw/image/upload/v1798598118/sems/covers/p207/y3cmqycyhimsehbxwmut.jpg
+5,phan-tich-du-lieu-voi-python-cho-nguoi-khong-chuyen,Phân tích dữ liệu với Python cho người không chuyên,https://res.cloudinary.com/renlngfw/image/upload/v1798598121/sems/covers/p207/fslxrwyrfpoxsqolifqv.jpg
+6,hackathon-24-gio-ung-dung-ai-cho-giao-duc,Hackathon 24 giờ: Ứng dụng AI cho giáo dục,https://res.cloudinary.com/renlngfw/image/upload/v1798598121/sems/covers/p207/gwqznpzc79jbypl52iuv.jpg
+7,luyen-thi-lap-trinh-thi-dau-do-thi-va-quy-hoach-dong,Luyện thi lập trình thi đấu: Đồ thị và quy hoạch động,https://res.cloudinary.com/renlngfw/image/upload/v1798598205/sems/covers/p207/dru9gkee57yn8jcwvtxu.jpg
+8,thiet-ke-giao-dien-web-de-dung-tren-dien-thoai,Thiết kế giao diện web dễ dùng trên điện thoại,https://res.cloudinary.com/renlngfw/image/upload/v1798598205/sems/covers/p207/tc41ay7szbw5hd8ys5me.jpg
+9,devops-cho-sinh-vien-ci-cd-va-docker-tu-a-den-z,DevOps cho sinh viên: CI/CD và Docker từ A đến Z,https://res.cloudinary.com/renlngfw/image/upload/v1798598205/sems/covers/p207/luufdyakzcn59d4f793t.jpg
+10,talkshow-tu-do-an-mon-hoc-den-startup,Talkshow: Từ đồ án môn học đến startup,https://res.cloudinary.com/renlngfw/image/upload/v1798598208/sems/covers/p207/loyqcxffykxk1fa40p9z.jpg
+11,goi-von-hat-giong-nha-dau-tu-thien-than-can-gi,Gọi vốn hạt giống: Nhà đầu tư thiên thần cần gì?,https://res.cloudinary.com/renlngfw/image/upload/v1798598208/sems/covers/p207/gn13326d6iimidtih81y.jpg
+12,phap-ly-cho-startup-nhan-hieu-va-hop-dong-co-dong,Pháp lý cho startup: nhãn hiệu và hợp đồng cổ đông,https://res.cloudinary.com/renlngfw/image/upload/v1798598208/sems/covers/p207/okcbuqgytzfpq9bnzhp7.jpg
+13,ngay-hoi-viec-lam-it-2026,Ngày hội việc làm IT 2027,https://res.cloudinary.com/renlngfw/image/upload/v1798598296/sems/covers/p207/d7cxofbiwvsg5sujyug7.jpg
+14,viet-cv-va-phong-van-ky-thuat-cho-sinh-vien-it,Viết CV và phỏng vấn kỹ thuật cho sinh viên IT,https://res.cloudinary.com/renlngfw/image/upload/v1798598297/sems/covers/p207/vxhflccfgxu2x2komw3x.jpg
+15,giai-bong-da-sinh-vien-mo-rong,Giải bóng đá sinh viên mở rộng,https://res.cloudinary.com/renlngfw/image/upload/v1798598297/sems/covers/p207/m5xzwipmcqj73j4xamfk.jpg
+16,workshop-git-va-github-cho-lam-viec-nhom,Workshop Git và GitHub cho làm việc nhóm,https://res.cloudinary.com/renlngfw/image/upload/v1798598301/sems/covers/p207/g67ndtvni2nd3wmlevqz.jpg
+17,nhap-mon-xu-ly-ngon-ngu-tu-nhien-tieng-viet,Nhập môn xử lý ngôn ngữ tự nhiên tiếng Việt,https://res.cloudinary.com/renlngfw/image/upload/v1798598301/sems/covers/p207/kokqdfmoqrwslokgntvn.jpg
+18,demo-day-mua-thu-10-startup-sinh-vien-goi-von,Demo Day mùa thu: 10 startup sinh viên gọi vốn,https://res.cloudinary.com/renlngfw/image/upload/v1798598300/sems/covers/p207/tjmqxow1w5etor2aydff.jpg
+19,kien-truc-backend-real-time-voi-socket-io,Kiến trúc backend real-time với Socket.IO,https://res.cloudinary.com/renlngfw/image/upload/v1798598389/sems/covers/p207/izr0w33tufrfrxcmp91i.jpg
+20,dem-nhac-acoustic-chao-tan-sinh-vien,Đêm nhạc acoustic chào tân sinh viên,https://res.cloudinary.com/renlngfw/image/upload/v1798598389/sems/covers/p207/zejzhnluqiedrdg2vppf.jpg
+21,hoc-may-trong-thuc-te-tu-notebook-den-san-pham,Học máy trong thực tế: từ notebook đến sản phẩm,https://res.cloudinary.com/renlngfw/image/upload/v1798598387/sems/covers/p207/eipxlnvbdq6igvvfuqja.jpg
+22,marketing-so-voi-ngan-sach-0-dong,Marketing số với ngân sách 0 đồng,https://res.cloudinary.com/renlngfw/image/upload/v1798598393/sems/covers/p207/l26pdnkulvdheoz2h685.jpg
+23,ky-nang-thuyet-trinh-do-an-truoc-hoi-dong,Kỹ năng thuyết trình đồ án trước hội đồng,https://res.cloudinary.com/renlngfw/image/upload/v1798598392/sems/covers/p207/zbcb7snu20ym6jalxtwu.jpg
+24,workshop-react-native-co-ban,Workshop React Native cơ bản,https://res.cloudinary.com/renlngfw/image/upload/v1798598392/sems/covers/p207/tmhcib9udjeatymbvo4m.jpg
+25,chuoi-seminar-doc-bai-bao-hoc-sau,Chuỗi seminar đọc bài báo học sâu,https://res.cloudinary.com/renlngfw/image/upload/v1798598477/sems/covers/p207/aly2brhs6rx7mxkunxn5.jpg
+26,cuoc-thi-y-tuong-xanh-2026,Cuộc thi ý tưởng xanh 2027,https://res.cloudinary.com/renlngfw/image/upload/v1798598477/sems/covers/p207/yizoy7jujahkubjitukr.jpg
+27,an-toan-thong-tin-cho-ung-dung-web,An toàn thông tin cho ứng dụng web,https://res.cloudinary.com/renlngfw/image/upload/v1798598477/sems/covers/p207/p5f7tcaqwym96fsowmdb.jpg
+28,trien-lam-anh-thien-nhien-viet-nam,Triển lãm ảnh thiên nhiên Việt Nam,https://res.cloudinary.com/renlngfw/image/upload/v1798598480/sems/covers/p207/hwgbu5f0zar6c1tvq4hl.jpg
+29,ban-khoa-hoc-lam-giau-nhanh,Bán khoá học làm giàu nhanh,https://res.cloudinary.com/renlngfw/image/upload/v1798598480/sems/covers/p207/lak43pfbwkzof0ef3iw5.jpg
+30,giao-luu-co-vua-lien-khoa,Giao lưu cờ vua liên khoa,https://res.cloudinary.com/renlngfw/image/upload/v1798598480/sems/covers/p207/daa5f251mqdz1brgvjtu.jpg
