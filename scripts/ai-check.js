@@ -2,7 +2,7 @@
 // Kiểm tra nhanh cấu hình AI trên máy thật: npm run ai:check
 // 1) Gemini: GEMINI_API_KEY + GEMINI_MODEL_MAIN/LITE gọi được, structured output chạy.
 // 2) ai-service: AI_SERVICE_URL trả /health, embed và rerank chạy.
-// P1.03: npm run ai:check -- --service-only chỉ chạy bước 2 với AI_SERVICE_TOKEN.
+// P1.03: --service-only chỉ chạy bước 2 với AI_SERVICE_TOKEN. Thêm --real-models để loại backend giả.
 // Các lần gọi mô hình vẫn ghi ai_logs như lúc chạy web.
 const env = require('../src/config/env');
 const db = require('../src/config/db');
@@ -43,12 +43,19 @@ async function checkGemini() {
   return main && lite;
 }
 
-async function checkService(requireToken) {
+async function checkService({ requireToken, realModels }) {
   // /health công khai, chỉ các yêu cầu POST mới gửi X-AI-Token.
   const healthy = await step('ai-service /health', async () => {
     if (!aiService.isConfigured()) throw new Error('Chưa đặt AI_SERVICE_URL trong .env');
     const h = await aiService.health();
     if (h?.ok !== true) throw new Error('Kiểm tra AI_SERVICE_URL và tiến trình FastAPI');
+    // FastAPI vẫn có thể trả vector chuẩn hoá và điểm hợp lệ khi dùng hash hoặc tắt reranker.
+    if (realModels) {
+      const named = (name) => typeof name === 'string' && name.trim().length > 0;
+      if (!named(h.embed_model) || /^hash\b/i.test(h.embed_model.trim()) || !named(h.rerank_model)) {
+        throw new Error('Cần EMBED_BACKEND=sentence_transformers, RERANK_ENABLED=true và đủ tên hai mô hình.');
+      }
+    }
     return `embed=${h.embed_model} rerank=${h.rerank_model} image=${h.image_backend} sentiment=${h.sentiment_model}`;
   });
   if (!healthy) return false;
@@ -57,7 +64,7 @@ async function checkService(requireToken) {
     return false;
   }
 
-  if (requireToken && !(await step('ai-service từ chối yêu cầu thiếu token', aiService.checkTokenRequired)))
+  if (requireToken && !(await step('ai-service từ chối yêu cầu thiếu token (401)', aiService.checkTokenRequired)))
     return false;
 
   const embedded = await step('ai-service /embed', async () => {
@@ -79,13 +86,14 @@ async function checkService(requireToken) {
 }
 
 async function run(args) {
-  if (args.length && (args.length !== 1 || args[0] !== '--service-only')) {
-    console.error('Cách dùng: npm run ai:check [-- --service-only]');
+  const serviceOnly = args.includes('--service-only');
+  const realModels = args.includes('--real-models');
+  if (args.length && (!serviceOnly || args.length !== (realModels ? 2 : 1))) {
+    console.error('Cách dùng: npm run ai:check [-- --service-only [--real-models]]');
     return false;
   }
-  const serviceOnly = args.includes('--service-only');
   const geminiOk = serviceOnly || (await checkGemini());
-  const serviceOk = await checkService(serviceOnly);
+  const serviceOk = await checkService({ requireToken: serviceOnly, realModels });
   return geminiOk && serviceOk;
 }
 

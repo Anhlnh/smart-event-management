@@ -17,6 +17,7 @@ const env = require('../src/config/env');
 const gemini = require('../src/ai/gemini');
 const { run } = require('./ai-check');
 const serviceOnly = ['--service-only'];
+const realModels = [...serviceOnly, '--real-models'];
 
 function setup(t, overrides = {}) {
   const requests = [];
@@ -63,6 +64,42 @@ test('kiểm tra riêng xác nhận thiếu token bị chặn trước khi thử
   assert.equal(main.mock.callCount() + lite.mock.callCount(), 0);
 });
 
+test('kiểm tra mô hình thật vẫn đòi 401 và thử đủ hai mô hình qua Node', async (t) => {
+  const { requests, main, lite, output } = setup(t, {
+    '/health': { ok: true, embed_model: 'encoder-test', rerank_model: 'ranker-test' },
+  });
+  assert.equal(await run(realModels), true);
+  assert.equal(main.mock.callCount() + lite.mock.callCount(), 0);
+  assert.deepEqual(requests, [
+    ['GET', '/health', null],
+    ['POST', '/rerank', null],
+    ['POST', '/embed', token],
+    ['POST', '/rerank', token],
+  ]);
+  assert.match(output.join('\n'), /401/);
+});
+
+for (const [description, embed, rerank] of [
+  ['dùng vector băm', 'hash (giả lập)', 'ranker-test'],
+  ['tắt xếp hạng', 'encoder-test', null],
+  ['thiếu tên bộ mã hoá', '  ', 'ranker-test'],
+  ['tên bộ xếp hạng sai kiểu', 'encoder-test', true],
+]) {
+  test(`--real-models dừng trước khi gửi token nếu ${description}`, async (t) => {
+    const { requests, output } = setup(t, {
+      '/health': { ok: true, embed_model: embed, rerank_model: rerank },
+    });
+    assert.equal(await run(realModels), false);
+    assert.deepEqual(requests, [['GET', '/health', null]]);
+    assert.match(output.join('\n'), /EMBED_BACKEND.*RERANK_ENABLED/);
+  });
+}
+
+test('vẫn thử được đường truyền với backend giả khi chỉ dùng --service-only', async (t) => {
+  setup(t, { '/health': { ok: true, embed_model: 'hash (giả lập)', rerank_model: null } });
+  assert.equal(await run(serviceOnly), true);
+});
+
 for (const status of [200, 307, 422, 503]) {
   test(`không gửi token nếu yêu cầu ẩn danh trả ${status} thay vì 401`, async (t) => {
     const { requests, output } = setup(t, { anonymousStatus: status });
@@ -86,6 +123,9 @@ test('lệnh mặc định vẫn kiểm tra cả Gemini và ai-service', async (
 test('gõ sai tùy chọn không làm phát sinh lượt gọi mô hình', async (t) => {
   const { requests, main, lite } = setup(t);
   assert.equal(await run(['--service-onl']), false);
+  assert.equal(await run(['--real-models']), false);
+  assert.equal(await run([...realModels, '--typo']), false);
+  assert.equal(await run([...serviceOnly, ...serviceOnly]), false);
   assert.equal(requests.length + main.mock.callCount() + lite.mock.callCount(), 0);
 });
 
