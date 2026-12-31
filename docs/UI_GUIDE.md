@@ -69,9 +69,21 @@ Khi chèn chuỗi người dùng nhập vào HTML bằng JS, luôn qua `ui.escap
 | published, valid, paid, ready | `text-bg-success` |
 | rejected, cancelled, failed | `text-bg-danger` |
 
-## Kiểm tra bố cục ban tổ chức và quản trị (P2.06)
+## Kiểm tra bố cục toàn site (P2.06)
 
 Dùng dữ liệu thử ở 360, 768 và 1280 px. Thử thêm 992 px khi sidebar xuất hiện và 1200 px khi lưới thống kê đổi số cột.
+Kiểm tra cả sau khi tải xong phông chữ và mở menu, hộp thoại. Trang không được cuộn ngang.
+Riêng dải gợi ý tìm kiếm và thanh mục của sự kiện có thể cuộn trong khung để chọn mục cuối.
+
+### Trang công khai và tài khoản
+
+| Trang | Cách thử và kết quả cần thấy |
+| --- | --- |
+| Sự kiện, diễn giả, ban tổ chức, FAQ, vé và lịch sử xem | Dùng tên hoặc đường dẫn dài liền mạch trong giới hạn của trường. Chữ xuống dòng trong khung, không đẩy nút thao tác ra ngoài. Thẻ có giới hạn hai dòng vẫn giữ giới hạn đó. |
+| C13 khi chưa có quyền | Mở video dành cho người có vé khi chưa đăng nhập ở 360 px. Thử thêm cỡ chữ 125%. Đọc được cả lý do, thấy và bấm được hai nút Đăng nhập và Xem sự kiện. |
+| C13 khi có quyền | Khung phát giữ tỷ lệ 16:9. Thử mất kết nối khi tải để kiểm tra nút Thử lại. Tên chương dài được xuống dòng cạnh mốc thời gian, không cần cuộn ngang. |
+
+### Ban tổ chức và quản trị
 
 | Trang | Cách thử và kết quả cần thấy |
 | --- | --- |
@@ -81,6 +93,7 @@ Dùng dữ liệu thử ở 360, 768 và 1280 px. Thử thêm 992 px khi sidebar
 | A03, A06 | Thử email dài hơn 80 ký tự. Nội dung phải xuống dòng trong khung và các nút duyệt, từ chối, ẩn, giữ vẫn nhìn thấy. |
 | O05, O13, A04, A05, A08 | Thử bảng người tham gia, đơn hàng, người dùng, danh mục và nhật ký AI ở 360, 767 và 768 px. Dưới 768 px, mỗi dòng phải đọc được theo từng trường, không cần cuộn ngang để thấy trạng thái, nút khoá, sửa hoặc xoá. Từ 768 px, giữ bố cục bảng và chỉ cuộn ngang trong `table-responsive` nếu cần. |
 | O02, O12, A02, A03, A06 | Chọn bộ lọc cuối cùng. Các lựa chọn và trạng thái đang chọn phải hiển thị đủ trong khung. |
+| Diễn giả, video, danh mục và kho tri thức | Mở rồi đóng hộp thoại thêm hoặc sửa ở cả ba chiều rộng. Trong hộp thoại sửa video, thêm một chương và kiểm tra ô mốc thời gian, tên chương, nút xoá và nút lưu. |
 
 Năm bảng này dùng `ss-record-table`. Giữ `th scope="col"` và thêm `data-label` tiếng Việt cho từng
 `td` để có nhãn trên điện thoại. Dùng `ss-table-text` cho nội dung dài, `ss-record-wide` cho ô cần cả
