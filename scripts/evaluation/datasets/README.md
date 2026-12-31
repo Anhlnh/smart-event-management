@@ -350,6 +350,10 @@ trong báo cáo. Mỗi mô hình được nạp lần lượt để giảm lư�
 
 ### Đối chiếu AI05 trên hai tập kiểm thử (P1.12)
 
+Để so sánh thêm ViSoBERT, xem [P1.11](../../../docs/P1_11.md). Trong cùng một lượt đánh giá,
+thêm `--model ai-service/output/visobert-sems` bên cạnh `--model ai-service/output/xlmr-sems`.
+Xác nhận cả hai thư mục chứa mô hình đã chọn trên tập phát triển trước khi chạy.
+
 Sau khi chuẩn bị UIT-VSFC, chạy từ thư mục gốc trong môi trường Python 3.11 của ai-service.
 Giữ riêng 300 câu SEMS. Dùng thư mục đầu ra mới nếu cần giữ mô hình cũ.
 

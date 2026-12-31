@@ -8,7 +8,7 @@ trình duyệt không bao giờ gọi thẳng. Phụ trách: P1.
 | `POST /search/index`, `POST /search` | AI01 tìm kiếm ngữ nghĩa | BM25 + `Qwen/Qwen3-Embedding-0.6B` + RRF + `BAAI/bge-reranker-v2-m3` | Không |
 | `POST /embed`, `POST /rerank` | AI03 trợ lý tài liệu (Node lưu vector, Gemini viết câu trả lời) | như trên | Không |
 | `POST /generate/poster` | AI04 sinh poster | `stabilityai/sdxl-turbo` (+ LoRA tuỳ chọn) | **Có** |
-| `POST /sentiment` | AI05 cảm xúc phản hồi | XLM-R nhóm fine-tune (`training/train_sentiment.py`) hoặc PhoBERT có sẵn | Không, có thể huấn luyện trên CPU |
+| `POST /sentiment` | AI05 cảm xúc phản hồi | PhoBERT có sẵn, có thể chuyển sang ViSoBERT hoặc XLM-R nhóm huấn luyện | Không, có thể huấn luyện trên CPU |
 | `GET /health` | kiểm tra | – | – |
 
 Kiểm tra lại tên mô hình trên huggingface.co trước khi dùng. Đổi mô hình = đổi biến trong `.env`, không sửa code.
@@ -27,6 +27,17 @@ uvicorn app.main:app --port 8000 --reload
 Mở http://localhost:8000/docs để thử từng endpoint. Lần gọi đầu có thể phải tải vài GB trọng số.
 Máy yếu hoặc chỉ làm giao diện: đặt `EMBED_BACKEND=hash`, `SENTIMENT_BACKEND=keyword`, `IMAGE_BACKEND=off` để chạy bằng
 backend giả, không tải mô hình (kết quả không dùng cho báo cáo).
+
+### Gắn nhãn phản hồi bằng mô hình của nhóm (P1.11)
+
+[Hướng dẫn và số đo AI05](../docs/P1_11.md) ghi phiên bản ViSoBERT, cách kiểm tra bộ tách từ,
+cách dùng `--tokenizer-json` khi Transformers không đọc được SentencePiece BPE và cách đo trên hai tập riêng.
+Sau khi tạo đủ thư mục mô hình, đặt `SENTIMENT_BACKEND=transformers` và `SENTIMENT_MODEL=output/visobert-sems`
+trong `ai-service/.env`. Khởi động lại từ thư mục `ai-service/`.
+
+Dùng MySQL **thử riêng** có dữ liệu mẫu. Từ gốc repo, chạy
+`npm run test:account -- --expect-ai05-model output/visobert-sems` để kiểm tra tên mô hình, điểm tin cậy,
+bộ lọc và thống kê. Chế độ này báo lỗi nếu nhận xét có chữ chỉ được gán nhãn theo sao.
 
 ### Kiểm tra từ Node (P1.03)
 

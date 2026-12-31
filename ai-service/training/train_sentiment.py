@@ -1,4 +1,4 @@
-"""AI05 — Fine-tune XLM-R/PhoBERT phân loại cảm xúc 3 lớp trên CPU hoặc GPU.
+"""AI05 — Fine-tune XLM-R, ViSoBERT hoặc PhoBERT phân loại cảm xúc 3 lớp trên CPU hoặc GPU.
 
 Dữ liệu: CSV có cột `text,label` (label ∈ negative|neutral|positive), chia sẵn train.csv / dev.csv / test.csv.
 Chỉ train và chọn mô hình trên train/dev UIT-VSFC. Giữ riêng 300 phản hồi sự kiện SEMS cho eval_sentiment.py.
@@ -8,7 +8,7 @@ Chỉ train và chọn mô hình trên train/dev UIT-VSFC. Giữ riêng 300 ph�
         --model FacebookAI/xlm-roberta-base --out output/xlmr-sems
 
 vinai/phobert-base(-v2) trên Hugging Face đã chuyển sang dạng gated (cần đăng nhập, đồng ý điều khoản, HF_TOKEN);
-uitnlp/visobert không nạp được tokenizer với transformers 5. Mặc định dùng XLM-R base (đa ngôn ngữ, có tiếng Việt).
+ViSoBERT dùng --tokenizer-json khi môi trường không đọc trực tiếp được SentencePiece (xem ai-service/README.md).
 Vẫn dùng được PhoBERT nếu đặt HF_TOKEN của tài khoản đã được cấp quyền: --model vinai/phobert-base-v2.
 
 Sau khi train: đặt SENTIMENT_MODEL=output/xlmr-sems trong ai-service/.env (hoặc push lên Hugging Face Hub).
@@ -50,6 +50,41 @@ def segment(texts: list[str]) -> list[str]:
     return [word_tokenize(t, format="text") for t in texts]
 
 
+def load_tokenizer(model: str, revision: str | None, tokenizer_json: Path | None):
+    """ViSoBERT phát hành SentencePiece dạng BPE. Giữ nguyên BPE từ bản chuyển đổi đã đối chiếu."""
+    from transformers import AutoTokenizer, PreTrainedTokenizerFast
+
+    if tokenizer_json is None:
+        return AutoTokenizer.from_pretrained(model, revision=revision)
+
+    tok = PreTrainedTokenizerFast(
+        tokenizer_file=str(tokenizer_json),
+        bos_token="<s>",
+        cls_token="<s>",
+        pad_token="<pad>",
+        eos_token="</s>",
+        sep_token="</s>",
+        unk_token="<unk>",
+        mask_token="<mask>",
+        model_max_length=512,
+        model_input_names=["input_ids", "attention_mask"],
+    )
+    # Không dùng độ dài đệm hoặc giới hạn cắt của lần xuất tokenizer trước.
+    tok.backend_tokenizer.no_padding()
+    tok.backend_tokenizer.no_truncation()
+    return tok
+
+
+def check_tokenizer(tok, config) -> None:
+    """Số hàng embedding có thể lớn hơn số token, nhưng không được thiếu hàng."""
+    if max(tok.get_vocab().values()) >= config.vocab_size:
+        raise ValueError("Bộ tách từ có mã vượt số hàng embedding của mô hình")
+    for name in ("bos_token_id", "pad_token_id", "eos_token_id"):
+        expected = getattr(config, name, None)
+        if expected is not None and getattr(tok, name) != expected:
+            raise ValueError(f"Bộ tách từ không khớp {name} của mô hình")
+
+
 def run_baseline(data_dir: Path) -> None:
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.linear_model import LogisticRegression
@@ -70,7 +105,6 @@ def run_finetune(args) -> None:
     from sklearn.metrics import f1_score
     from transformers import (
         AutoModelForSequenceClassification,
-        AutoTokenizer,
         DataCollatorWithPadding,
         Trainer,
         TrainingArguments,
@@ -81,7 +115,7 @@ def run_finetune(args) -> None:
     set_seed(42)
     cuda = torch.cuda.is_available()
     data_dir = Path(args.data_dir)
-    tok = AutoTokenizer.from_pretrained(args.model, revision=args.revision)
+    tok = load_tokenizer(args.model, args.revision, args.tokenizer_json)
     needs_seg = "phobert" in args.model.lower()
 
     def build(name: str) -> Dataset:
@@ -90,7 +124,6 @@ def run_finetune(args) -> None:
         ds = Dataset.from_dict({"text": texts, "label": labels})
         return ds.map(lambda b: tok(b["text"], truncation=True, max_length=args.max_len), batched=True)
 
-    train, dev, test = build("train"), build("dev"), build("test")
     model = AutoModelForSequenceClassification.from_pretrained(
         args.model,
         revision=args.revision,
@@ -98,6 +131,9 @@ def run_finetune(args) -> None:
         id2label=dict(enumerate(LABELS)),
         label2id={label: i for i, label in enumerate(LABELS)},
     )
+    if args.tokenizer_json is not None:
+        check_tokenizer(tok, model.config)
+    train, dev = build("train"), build("dev")
 
     def metrics(pred):
         y_pred = np.argmax(pred.predictions, axis=-1)
@@ -140,7 +176,7 @@ def run_finetune(args) -> None:
     print("DEV:", trainer.state.best_model_checkpoint, trainer.state.best_metric)
     trainer.save_model(args.out)
     tok.save_pretrained(args.out)
-    print("TEST:", trainer.evaluate(test, metric_key_prefix="test"))
+    print("TEST:", trainer.evaluate(build("test"), metric_key_prefix="test"))
 
 
 if __name__ == "__main__":
@@ -148,6 +184,7 @@ if __name__ == "__main__":
     p.add_argument("--data_dir", default="data/sentiment")
     p.add_argument("--model", default="FacebookAI/xlm-roberta-base")
     p.add_argument("--revision", help="Cố định cùng phiên bản bộ tách từ và trọng số trên Hugging Face")
+    p.add_argument("--tokenizer-json", type=Path, help="Tệp tokenizer.json tương thích ViSoBERT đã đối chiếu")
     p.add_argument("--out", default="output/xlmr-sems")
     p.add_argument("--epochs", type=int, default=4)
     p.add_argument("--lr", type=float, default=2e-5)

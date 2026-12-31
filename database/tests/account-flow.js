@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Kiểm thử tài khoản cá nhân qua HTTP: npm run test:account
+// P1.11: thêm -- --expect-ai05-model <SENTIMENT_MODEL> để bắt buộc suy luận bằng mô hình vừa huấn luyện.
 //   P4.08 hồ sơ + avatar + đổi mật khẩu · P4.09 đăng ký làm ban tổ chức · P4.10 phản hồi sau sự kiện (AI05) · P4.11 thông báo
 // Dùng một tài khoản tạm (xoá khi xong); vé đi qua procedure như thật, chỉ dời giờ sự kiện về quá khứ để có "đã kết thúc".
 const assert = require('node:assert/strict');
+const { parseArgs } = require('node:util');
 const bcrypt = require('bcryptjs');
 const db = require('../../src/config/db');
 const notify = require('../../src/services/notify');
@@ -42,7 +44,44 @@ async function makeEndedEventWithCheckin(userId, endedDaysAgo, { checkin = true 
   return { id: e.insertId, slug, ticketId: Number(String(reg.ticket_ids).split(',')[0]) };
 }
 
+async function verifySentiment(base, feedback, expectedModel) {
+  const { id, event_id: eventId, sentiment, sentiment_score: score } = feedback;
+  const saved = await db.one('SELECT sentiment, sentiment_score, sentiment_model FROM feedbacks WHERE id = ?', [id]);
+  assert.ok(saved.sentiment_model, 'có ghi mô hình gắn nhãn');
+  assert.equal(saved.sentiment, sentiment);
+  assert.equal(saved.sentiment_score === null ? null : Number(saved.sentiment_score), score);
+  if (saved.sentiment_model === 'rating') {
+    assert.equal(sentiment, 'positive', '5 sao khi AI05 không khả dụng');
+    assert.equal(score, null);
+  } else {
+    assert.ok(Number.isFinite(score) && score >= 0 && score <= 1, 'điểm tin cậy trên phản hồi');
+  }
+  if (expectedModel) {
+    // Node lưu tối đa 80 ký tự, kể cả khi đường dẫn mô hình dài hơn.
+    assert.equal(saved.sentiment_model, Array.from(expectedModel).slice(0, 80).join(''), 'sai mô hình AI05');
+    const organizer = new Browser(base);
+    await organizer.login('organizer@sems.local');
+    const filter = await organizer.api('GET', `/api/organizer/events/${eventId}/feedback?sentiment=${sentiment}`);
+    assert.equal(filter.status, 200);
+    assert.deepEqual(filter.data.data.map((row) => row.id), [id]);
+    assert.equal(filter.data.data[0].sentiment_model, saved.sentiment_model);
+    const stats = await organizer.req(`/organizer/stats?event_id=${eventId}`);
+    assert.equal(stats.status, 200);
+    const raw = stats.html.match(/data-stats="([^"]+)"/)?.[1];
+    assert.ok(raw, 'trang thống kê phải có dữ liệu biểu đồ');
+    const chart = JSON.parse(raw.replaceAll('&#34;', '"'));
+    assert.equal(chart.ratings.total, 1);
+    assert.deepEqual(chart.sentiment, { positive: 0, neutral: 0, negative: 0, unlabeled: 0, [sentiment]: 1 });
+  }
+  return saved.sentiment_model;
+}
+
 async function main() {
+  const { values } = parseArgs({ options: { 'expect-ai05-model': { type: 'string' } } });
+  const expectedModel = values['expect-ai05-model']?.trim();
+  if (expectedModel !== undefined) {
+    assert.ok(expectedModel && !/^(rating|keyword)(\s|$)/i.test(expectedModel), 'cần tên mô hình AI05 thật');
+  }
   const hash = await bcrypt.hash('Demo@123', 10);
   const u = await db.query("INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, 'attendee')", [
     'Người Thử Tài Khoản',
@@ -220,8 +259,7 @@ async function main() {
     assert.equal(fb.comment, 'Diễn giả rất hay, tổ chức chu đáo!');
     assert.equal(fb.user_name, 'Tên Mới Đã Sửa');
     assert.ok(['positive', 'neutral', 'negative'].includes(fb.sentiment), 'AI05 (hoặc dự phòng theo sao) đã gắn nhãn');
-    const saved = await db.one('SELECT sentiment_model FROM feedbacks WHERE id = ?', [fb.id]);
-    assert.ok(saved.sentiment_model, 'có ghi mô hình gắn nhãn');
+    const model = await verifySentiment(app.base, fb, expectedModel);
     r = await b.api('POST', `/api/events/${ok.id}/feedback`, { rating: 1 });
     assert.equal(r.status, 409, 'mỗi người một lần');
     r = await b.req('/me/tickets/' + ok.ticketId);
@@ -233,8 +271,16 @@ async function main() {
     r = await b.api('POST', '/api/events/999999999/feedback', { rating: 5 });
     assert.equal(r.status, 404);
     console.info(
-      `  ✔ Phản hồi: chặn chưa check-in, quá 7 ngày, trùng; lưu + gắn nhãn "${fb.sentiment}" (${saved.sentiment_model})`,
+      `  ✔ Phản hồi: chặn chưa check-in, quá 7 ngày, trùng; lưu + gắn nhãn "${fb.sentiment}" (${model})`,
     );
+
+    const starsOnly = await makeEndedEventWithCheckin(created.userId, 1);
+    r = await b.api('POST', `/api/events/${starsOnly.id}/feedback`, { rating: 3 });
+    assert.equal(r.status, 200);
+    assert.equal(r.data.data.sentiment, 'neutral');
+    assert.equal(r.data.data.sentiment_score, null);
+    const stars = await db.one('SELECT sentiment_model FROM feedbacks WHERE id = ?', [r.data.data.id]);
+    assert.equal(stars.sentiment_model, 'rating', 'phản hồi không nhận xét chỉ dùng số sao');
 
     // ----- P4.11 -----
     for (let i = 1; i <= 3; i += 1) {
