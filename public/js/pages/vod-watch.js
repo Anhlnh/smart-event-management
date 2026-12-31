@@ -26,7 +26,11 @@
 
   let hls = null;
   let resumeAt = 0;
+  let pendingSeek = null;
+  let hasPlayed = false;
   let lastSaved = -1;
+  let pendingSave = null;
+  let saving = false;
   let saveTimer = null;
 
   function fmtTime(total) {
@@ -38,6 +42,9 @@
   }
 
   function showError(message) {
+    stopTimer();
+    hasPlayed = false;
+    resumeBtn.hidden = true;
     loadingEl.hidden = true;
     errorText.textContent = message;
     errorEl.hidden = false;
@@ -45,16 +52,16 @@
 
   // ------------------------------------------------------------------ phát
   function attach(url) {
-    if (hls) {
-      hls.destroy();
-      hls = null;
-    }
-    if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = url; // Safari / iOS: HLS gốc
+    // Chrome cũng có thể trả "maybe" nhưng không phát được một số luồng Cloudinary.
+    const native = video.canPlayType('application/vnd.apple.mpegurl');
+    const supported = window.Hls?.isSupported();
+    if (native && (window.navigator.vendor?.startsWith('Apple') || !supported)) {
+      video.src = url;
       return;
     }
-    if (window.Hls && window.Hls.isSupported()) {
-      hls = new window.Hls();
+    if (supported) {
+      // CSP của SEMS không cho khởi tạo worker từ blob.
+      hls = new window.Hls({ enableWorker: false });
       hls.on(window.Hls.Events.ERROR, (_e, data) => {
         if (data.fatal) showError('Không tải được video. Kiểm tra mạng rồi thử lại.');
       });
@@ -66,12 +73,16 @@
   }
 
   async function load() {
+    hls?.destroy();
+    hls = null;
+    pendingSeek = null;
+    resumeBtn.hidden = true;
     errorEl.hidden = true;
     loadingEl.hidden = false;
     try {
       const data = await window.api.get(`/api/videos/${encodeURIComponent(videoId)}/stream`);
       resumeAt = Number(data.resume_seconds) || 0;
-      if (resumeAt > 5) {
+      if (resumeAt > 0) {
         resumeText.textContent = `Xem tiếp từ ${fmtTime(resumeAt)}`;
         resumeBtn.hidden = false;
       }
@@ -82,13 +93,16 @@
   }
 
   function seek(seconds) {
-    if (!Number.isFinite(seconds)) return;
-    const go = () => {
-      video.currentTime = seconds;
-      video.play().catch(() => {});
-    };
-    if (video.readyState >= 1) go();
-    else video.addEventListener('loadedmetadata', go, { once: true });
+    if (!Number.isFinite(seconds) || !errorEl.hidden) return;
+    if (video.readyState < 1) {
+      pendingSeek = seconds;
+      return;
+    }
+    pendingSeek = null;
+    video.currentTime = seconds;
+    video.play().catch(() => {});
+    const rect = video.getBoundingClientRect();
+    if (rect.top < 0 || rect.bottom > window.innerHeight) video.scrollIntoView({ block: 'center' });
   }
 
   // ------------------------------------------------------------------ chương
@@ -97,7 +111,7 @@
     const t = video.currentTime;
     let current = null;
     chapterButtons.forEach((b) => {
-      if (Number(b.dataset.seek) <= t + 0.5) current = b;
+      if (Number(b.dataset.seek) <= t) current = b;
     });
     chapterButtons.forEach((b) => {
       const on = b === current;
@@ -110,36 +124,52 @@
   chapterButtons.forEach((b) => b.addEventListener('click', () => seek(Number(b.dataset.seek))));
 
   // ------------------------------------------------------------------ lưu vị trí
+  function stopTimer() {
+    window.clearInterval(saveTimer);
+    saveTimer = null;
+  }
+
   async function saveProgress() {
-    if (!loggedIn) return;
-    const pos = Math.floor(video.currentTime || 0);
-    if (pos === lastSaved) return;
-    lastSaved = pos;
-    try {
-      await window.api.put(`/api/videos/${encodeURIComponent(videoId)}/progress`, { position_seconds: pos });
-    } catch {
-      // Lưu vị trí là phụ: lỗi mạng tạm thời không làm phiền người xem.
+    // Đổi tab trước lần phát đầu tiên không được ghi đè vị trí cũ bằng 0.
+    if (!loggedIn || !hasPlayed || !Number.isFinite(video.currentTime)) return;
+    pendingSave = Math.floor(video.currentTime);
+    if (saving) return;
+    saving = true;
+    // Chỉ gửi một yêu cầu mỗi lúc. Nếu người xem tua trong lúc chờ, giữ mốc mới nhất.
+    while (pendingSave !== null) {
+      const pos = pendingSave;
+      pendingSave = null;
+      if (pos === lastSaved) continue;
+      try {
+        await window.api.put(`/api/videos/${encodeURIComponent(videoId)}/progress`, { position_seconds: pos });
+        lastSaved = pos;
+      } catch {
+        // Mốc chưa lưu được sẽ có thể gửi lại khi dừng hoặc ở chu kỳ sau.
+      }
     }
+    saving = false;
   }
 
   video.addEventListener('playing', () => {
+    hasPlayed = true;
     loadingEl.hidden = true;
     resumeBtn.hidden = true;
     if (loggedIn && !saveTimer) saveTimer = window.setInterval(saveProgress, SAVE_EVERY_MS);
   });
   video.addEventListener('loadedmetadata', () => {
     loadingEl.hidden = true;
+    if (pendingSeek !== null) seek(pendingSeek);
+    markChapter();
   });
   video.addEventListener('waiting', () => {
-    loadingEl.hidden = false;
+    if (errorEl.hidden) loadingEl.hidden = false;
   });
   video.addEventListener('canplay', () => {
     loadingEl.hidden = true;
   });
   ['pause', 'ended'].forEach((ev) =>
     video.addEventListener(ev, () => {
-      window.clearInterval(saveTimer);
-      saveTimer = null;
+      stopTimer();
       saveProgress();
     }),
   );

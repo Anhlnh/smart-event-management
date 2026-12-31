@@ -167,6 +167,11 @@ async function getResume(userId, videoId) {
   return row ? row.position_seconds : 0;
 }
 
+// Dùng cùng một mốc cho trình phát và lịch sử. Đoạn cuối chỉ chiếm tối đa 10% với video ngắn.
+function isFinished(duration, position) {
+  return duration > 0 && position >= duration - Math.min(10, duration / 10);
+}
+
 /** Dữ liệu trang xem video C13 (không có link phát: link chỉ trả qua API stream sau khi kiểm tra quyền). */
 async function getWatchPage(id, user) {
   const video = await findVisibleVideo(id);
@@ -210,9 +215,11 @@ async function getStream(id, user) {
   }
   if (!upload.configured()) throw new AppError('INTERNAL', 'Video chưa sẵn sàng để phát', 500);
   const [chapters, resume] = await Promise.all([listChapters(video.id), getResume(user && user.id, video.id)]);
-  // Gần hết video thì xem lại từ đầu thay vì nhảy tới cuối.
-  const nearEnd = video.duration_seconds && resume >= video.duration_seconds - 10;
-  return { hls_url: upload.hlsUrl(video.cloudinary_public_id), chapters, resume_seconds: nearEnd ? 0 : resume };
+  return {
+    hls_url: upload.hlsUrl(video.cloudinary_public_id),
+    chapters,
+    resume_seconds: isFinished(video.duration_seconds, resume) ? 0 : resume,
+  };
 }
 
 /**
@@ -252,7 +259,7 @@ async function listHistory(user, paging) {
     items: items.map((r) => {
       const card = toCard(r);
       const pct = r.duration_seconds ? Math.min(100, Math.round((r.position_seconds / r.duration_seconds) * 100)) : 0;
-      return { ...card, progress_pct: pct, finished: r.duration_seconds > 0 && r.position_seconds >= r.duration_seconds - 10 };
+      return { ...card, progress_pct: pct, finished: isFinished(r.duration_seconds, r.position_seconds) };
     }),
     meta: buildMeta(paging, count.total),
   };
