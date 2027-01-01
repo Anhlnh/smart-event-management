@@ -1,0 +1,209 @@
+1
+00:00:00,000 --> 00:00:09,000
+SE347.R13  ·  Nhóm 6
+Tạo sự kiện, nhận vé và đọc phản hồi trên bản thử cục bộ.
+
+2
+00:00:09,000 --> 00:00:16,000
+Tạo sự kiện
+Ban tổ chức mở biểu mẫu từ trang quản lý của câu lạc bộ.
+
+3
+00:00:16,000 --> 00:00:26,000
+Thông tin chung
+Buổi thực hành diễn ra trực tiếp tại Hội trường A.
+
+4
+00:00:26,000 --> 00:00:35,000
+Nội dung buổi học
+Người đăng ký biết trước bài thực hành và dụng cụ cần mang.
+
+5
+00:00:35,000 --> 00:00:41,000
+Lưu bản nháp
+Ban tổ chức có thể quay lại để bổ sung lịch trình, diễn giả và vé.
+
+6
+00:00:41,000 --> 00:00:51,000
+Thiết lập vé
+Có 40 vé miễn phí. Mỗi người được đăng ký một vé.
+
+7
+00:00:51,000 --> 00:00:56,000
+Lưu loại vé
+Tên vé, giá và giới hạn được lưu cùng sự kiện.
+
+8
+00:00:56,000 --> 00:01:08,000
+Ảnh bìa đã đo trên Tesla T4
+Bốn ảnh thật từ lượt thử đầu tiên. Khảo sát người dùng còn chờ đủ phiếu.
+
+9
+00:01:08,000 --> 00:01:16,000
+Gửi duyệt
+Bản nháp chuyển sang trạng thái chờ quản trị viên duyệt.
+
+10
+00:01:16,000 --> 00:01:25,000
+Duyệt sự kiện
+Quản trị viên duyệt buổi học để sinh viên có thể tìm và đăng ký.
+
+11
+00:01:25,000 --> 00:01:33,000
+Tìm bằng tiếng Việt
+Người tham dự tìm “học máy dữ liệu miễn phí”.
+
+12
+00:01:33,000 --> 00:01:42,000
+Kết quả tìm kiếm
+Hệ thống nhận điều kiện miễn phí và xếp hạng các sự kiện phù hợp.
+
+13
+00:01:42,000 --> 00:01:50,000
+Xem chi tiết
+Kiểm tra nội dung, thời gian, địa điểm và loại vé trước khi đăng ký.
+
+14
+00:01:50,000 --> 00:01:57,000
+Chọn vé
+Người tham dự chọn một vé theo giới hạn của sự kiện.
+
+15
+00:01:57,000 --> 00:02:05,000
+Xác nhận đăng ký
+Sau khi máy chủ kiểm tra chỗ trống, người tham dự nhận vé có mã QR.
+
+16
+00:02:05,000 --> 00:02:11,000
+Vé của tôi
+Đây là vé thử trên máy. Mã nhập tay nằm ngay dưới ảnh QR.
+
+17
+00:02:11,000 --> 00:02:20,000
+Hỏi trợ lý cách tìm vé
+Khách truy cập hỏi cách mở lại vé đã đăng ký.
+
+18
+00:02:20,000 --> 00:02:29,000
+Chỉ dẫn từ trợ lý
+Trợ lý hướng dẫn đăng nhập và mở “Vé của tôi”. Đã rút ngắn thời gian chờ.
+
+19
+00:02:29,000 --> 00:02:38,000
+Kiểm tra vé tại cửa
+Ban tổ chức chọn ảnh QR của vé vừa cấp. Hệ thống ghi nhận một lượt.
+
+20
+00:02:38,000 --> 00:02:46,000
+Quét lại cùng một vé
+Lần thứ hai bị từ chối. Bộ đếm vẫn là một.
+
+21
+00:02:46,000 --> 00:02:54,000
+Mở phiên trực tiếp
+Người điều phối tạo phiên và nhận mã tham gia cùng ảnh QR.
+
+22
+00:02:54,000 --> 00:03:04,000
+Gửi câu hỏi từ khán phòng
+Khách dùng tên hiển thị để hỏi về cách ước tính số ghế.
+
+23
+00:03:04,000 --> 00:03:10,000
+Cập nhật trực tiếp
+Câu hỏi xuất hiện ở phía người điều phối mà không cần tải lại trang.
+
+24
+00:03:10,000 --> 00:03:17,000
+Bình chọn
+Một người tham dự khác thích câu hỏi. Số lượt thích tăng lên một.
+
+25
+00:03:17,000 --> 00:03:24,000
+Ghim câu hỏi
+Người điều phối chọn câu hỏi để cả phòng cùng theo dõi.
+
+26
+00:03:24,000 --> 00:03:29,000
+Màn hình khán giả
+Khán giả thấy nhãn “Đang ghim” và một lượt thích.
+
+27
+00:03:29,000 --> 00:03:35,000
+Đánh dấu đã trả lời
+Người điều phối cập nhật trạng thái khi diễn giả trả lời xong.
+
+28
+00:03:35,000 --> 00:03:41,000
+Đóng phiên
+Hệ thống dừng nhận câu hỏi mới cho phiên này.
+
+29
+00:03:41,000 --> 00:03:51,000
+Tra cứu thể lệ Hackathon
+Một sự kiện khác có tệp thể lệ PDF ba trang để đối chiếu câu trả lời.
+
+30
+00:03:51,000 --> 00:04:02,000
+Kiểm tra nguồn trả lời
+Đáp án khớp trang 1 của thể lệ. Đã rút ngắn thời gian chờ.
+
+31
+00:04:02,000 --> 00:04:10,000
+Quyền xem bản ghi
+Trong dữ liệu thử sau buổi học, khách chưa đăng nhập chưa thể phát video.
+
+32
+00:04:10,000 --> 00:04:21,000
+Phát video và chuyển chương
+Tệp HLS thử trên Cloudinary dài 12 giây. Chương hai bắt đầu ở giây 4.
+
+33
+00:04:21,000 --> 00:04:29,000
+Lưu vị trí xem
+Tải lại trang, nút “Xem tiếp từ 0:06” xuất hiện.
+
+34
+00:04:29,000 --> 00:04:37,000
+Tiếp tục phát
+Video phát tiếp và chuyển sang chương cuối ở giây 8.
+
+35
+00:04:37,000 --> 00:04:47,000
+Bình luận theo mốc thời gian
+Người xem đính kèm vị trí đang xem vào bình luận.
+
+36
+00:04:47,000 --> 00:04:57,000
+Nhận xét sau buổi học
+Người đã check-in chọn 5 sao và viết nhận xét về phần thực hành.
+
+37
+00:04:57,000 --> 00:05:05,000
+Gắn nhãn cho nhận xét
+ViSoBERT xếp nhận xét vào nhóm tích cực. Điểm tin cậy là 0,999.
+
+38
+00:05:05,000 --> 00:05:13,000
+Lọc phản hồi
+Ban tổ chức mở nhóm tích cực để kiểm tra lời nhận xét vừa gửi.
+
+39
+00:05:13,000 --> 00:05:20,000
+Thống kê theo sự kiện
+Buổi học vừa thử có một nhận xét 5 sao, được gắn nhãn tích cực.
+
+40
+00:05:20,000 --> 00:05:30,000
+Đối chiếu trên 17 nhận xét mẫu
+Ở sự kiện khác, có 10 nhận xét tích cực, 2 trung tính và 5 tiêu cực.
+
+41
+00:05:30,000 --> 00:05:39,000
+Điểm sao chưa nói hết trải nghiệm
+Một người chấm 4 sao nhưng phàn nàn phải chờ gần nửa tiếng để vào cửa.
+
+42
+00:05:39,000 --> 00:05:49,000
+Theo dõi hoạt động AI
+Nhật ký cho biết lượt phân loại, thời gian phản hồi và trạng thái xử lý.
