@@ -11,7 +11,7 @@
       <div class="ss-page-head">
         <span class="ss-eyebrow"><a class="text-reset" href="/organizer/stats?event_id=<%= event.id %>"><%= event.title %></a></span>
         <h1>Phản hồi</h1>
-        <p class="text-secondary mb-0">Mục “Tất cả” bao gồm phản hồi chưa phân tích. Khi AI không khả dụng, hệ thống dùng số sao để gán nhãn cho phản hồi mới.</p>
+        <% if (aiExtras) { %><p class="text-secondary mb-0">Mục “Tất cả” bao gồm phản hồi chưa phân tích. Khi AI không khả dụng, hệ thống dùng số sao để gán nhãn cho phản hồi mới.</p><% } %>
       </div>
 
       <% if (locals.errors) { %>
@@ -20,6 +20,7 @@
           <a class="alert-link" href="/organizer/events/<%= event.id %>/feedback">Đặt lại bộ lọc</a>
         </div>
       <% } else { %>
+        <% if (aiExtras) { %>
         <nav class="ss-tabs mb-3" aria-label="Lọc theo cảm xúc">
           <% ['', ...Object.keys(lab)].forEach(function (key) { %>
             <a class="ss-tab <%= sentiment === key ? 'active' : '' %>" href="?<%= new URLSearchParams({ sentiment: key, limit: meta.limit }) %>" <% if (sentiment === key) { %>aria-current="page"<% } %>>
@@ -27,6 +28,7 @@
             </a>
           <% }) %>
         </nav>
+        <% } %>
 
         <% if (!items.length && meta.total > 0) { %>
           <%- include('../../partials/components/empty-state', { message: 'Trang này không có phản hồi.', actionHref: '?' + new URLSearchParams({ sentiment, limit: meta.limit }), actionText: 'Về trang đầu' }) %>
@@ -39,10 +41,10 @@
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                   <span class="fw-semibold"><%= f.user_name %></span>
                   <span class="text-warning" role="img" aria-label="<%= f.rating %> trên 5 sao"><% for (let i = 1; i <= 5; i++) { %><i class="bi <%= i <= f.rating ? 'bi-star-fill' : 'bi-star' %>" aria-hidden="true"></i><% } %></span>
-                  <% if (l) { %>
+                  <% if (aiExtras && l) { %>
                     <span class="ss-badge <%= l.badge %>"><i class="bi <%= l.icon %>" aria-hidden="true"></i><%= l.label %><% if (f.sentiment_score !== null && f.sentiment_model !== 'rating') { %> · <%= Math.round(f.sentiment_score * 100) %>%<% } %></span>
                     <% if (f.sentiment_model === 'rating') { %><span class="small text-secondary">(theo số sao)</span><% } %>
-                  <% } else { %>
+                  <% } else if (aiExtras) { %>
                     <span class="ss-badge ss-badge-dark">Chưa phân tích</span>
                   <% } %>
                   <span class="small text-secondary ms-auto"><%= fmtDateTime(f.created_at) %></span>

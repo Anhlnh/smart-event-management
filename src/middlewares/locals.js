@@ -1,5 +1,5 @@
 // Biến và helper dùng được trong MỌI view EJS: currentUser, flash, path, fmtDate, fmtDateTime, fmtMoney, fmtDuration, eventWhen, asset,
-// TOPICS, topicClass(danh mục), coverOf(sự kiện).
+// TOPICS, topicClass(danh mục), coverOf(sự kiện), aiExtras (có bật sinh poster và nhãn cảm xúc không).
 const { randomUUID } = require('node:crypto');
 const dayjs = require('dayjs');
 const env = require('../config/env');
@@ -52,6 +52,7 @@ function locals(req, res, next) {
     TOPICS,
     topicClass,
     coverOf,
+    aiExtras: env.ai.extras,
   });
   next();
 }

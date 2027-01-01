@@ -74,9 +74,15 @@ Dự phòng bắt buộc: bọc lời gọi ai-service bằng `try/catch` **ch�
 gán theo sao với `sentiment_model = 'rating'`); chỗ khác để `AI_UNAVAILABLE` đi lên error middleware.
 
 Model Gemini mức `main` hay bị Google trả 503 "high demand" hoặc hết hạn mức miễn phí (429). `gemini.js` tự xử lý: khi model chính trả lỗi 5xx, 429 hoặc chờ quá
-`GEMINI_TIMEOUT_MS` (mặc định 45 giây), nó ghi một dòng lỗi vào `ai_logs` rồi thử lại **một lần** bằng
-`GEMINI_MODEL_FALLBACK` (để trống thì dùng `GEMINI_MODEL_LITE`, đặt `off` để tắt). Hạn mức tính riêng từng model nên model dự phòng thường vẫn dùng được; các lỗi 4xx khác (sai yêu cầu, sai khoá) không thử lại. Cột `model`
+`GEMINI_TIMEOUT_MS` (mặc định 15 giây), nó ghi một dòng lỗi vào `ai_logs` rồi thử lại **một lần** bằng
+`GEMINI_MODEL_FALLBACK` (để trống thì dùng `GEMINI_MODEL_LITE`, đặt `off` để tắt). Trong 5 phút sau đó các lượt gọi dùng thẳng model dự phòng. Hạn mức tính riêng từng model nên model dự phòng thường vẫn dùng được; các lỗi 4xx khác (sai yêu cầu, sai khoá) không thử lại. Cột `model`
 của `ai_logs` cho biết câu trả lời đến từ model nào, nên báo cáo đánh giá đọc được tỉ lệ phải dùng model dự phòng.
+
+Cả hai model đều lỗi thì khung chat vẫn trả lời: `src/ai/agent/fallback.js` tra kho hướng dẫn hoặc tìm sự kiện theo từ khoá và
+nói rõ là trợ lý đang quá tải. Bộ đánh giá AI02 gọi thẳng `runAgentTurn` nên không tính các câu trả lời thay này.
+
+Sinh poster (AI04) và nhãn cảm xúc (AI05) **tắt trên web** theo quyết định ngày 01/01/2027: cần GPU chạy liên tục nên hay báo bận.
+Mô hình, script đánh giá và mã nguồn vẫn giữ. Đặt `AI_EXTRAS=true` để bật lại.
 
 ## 4. Quy tắc an toàn (bắt buộc)
 

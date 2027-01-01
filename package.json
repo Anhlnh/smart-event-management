@@ -33,7 +33,7 @@
     "test:tickets": "node database/tests/tickets-flow.js",
     "test:organizer": "node database/tests/organizer-event-flow.js",
     "test:account": "node database/tests/account-flow.js",
-    "test:ai": "node database/tests/ai-flow.js",
+    "test:ai": "node database/tests/ai-flow.js && node database/tests/ai-extras-off.js",
     "test:search": "node database/tests/search.js",
     "test:security": "node database/tests/security.js",
     "test:photos": "node database/tests/photos-flow.js",

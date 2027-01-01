@@ -5,6 +5,7 @@
 // Dùng một tài khoản tạm (xoá khi xong); vé đi qua procedure như thật, chỉ dời giờ sự kiện về quá khứ để có "đã kết thúc".
 const assert = require('node:assert/strict');
 const { parseArgs } = require('node:util');
+process.env.AI_EXTRAS = 'true'; // kiểm cả phần gắn nhãn AI05, trên web đang tắt
 const bcrypt = require('bcryptjs');
 const db = require('../../src/config/db');
 const notify = require('../../src/services/notify');
@@ -63,7 +64,10 @@ async function verifySentiment(base, feedback, expectedModel) {
     await organizer.login('organizer@sems.local');
     const filter = await organizer.api('GET', `/api/organizer/events/${eventId}/feedback?sentiment=${sentiment}`);
     assert.equal(filter.status, 200);
-    assert.deepEqual(filter.data.data.map((row) => row.id), [id]);
+    assert.deepEqual(
+      filter.data.data.map((row) => row.id),
+      [id],
+    );
     assert.equal(filter.data.data[0].sentiment_model, saved.sentiment_model);
     const stats = await organizer.req(`/organizer/stats?event_id=${eventId}`);
     assert.equal(stats.status, 200);
@@ -270,9 +274,7 @@ async function main() {
     assert.doesNotMatch(r.html, /data-feedback-form/);
     r = await b.api('POST', '/api/events/999999999/feedback', { rating: 5 });
     assert.equal(r.status, 404);
-    console.info(
-      `  ✔ Phản hồi: chặn chưa check-in, quá 7 ngày, trùng; lưu + gắn nhãn "${fb.sentiment}" (${model})`,
-    );
+    console.info(`  ✔ Phản hồi: chặn chưa check-in, quá 7 ngày, trùng; lưu + gắn nhãn "${fb.sentiment}" (${model})`);
 
     const starsOnly = await makeEndedEventWithCheckin(created.userId, 1);
     r = await b.api('POST', `/api/events/${starsOnly.id}/feedback`, { rating: 3 });

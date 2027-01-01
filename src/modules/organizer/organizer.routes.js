@@ -1,5 +1,7 @@
 // Route khu ban tổ chức (O01–O14, API mục 4). Mọi route yêu cầu vai trò organizer đã được duyệt.
 const express = require('express');
+const env = require('../../config/env');
+const AppError = require('../../utils/AppError');
 const controller = require('./organizer.controller');
 const {
   videoSignatureRules,
@@ -131,8 +133,25 @@ router.post('/api/organizer/qa-sessions/:id/close', organizerOnly, idParam, vali
 router.get('/api/organizer/qa-sessions/:id/questions', organizerOnly, idParam, validate, controller.qaQuestions);
 router.put('/api/organizer/qa-questions/:id', organizerOnly, qaQuestionRules, validate, controller.updateQaQuestion);
 
-// P1.10/P5.04 AI04 sinh poster (aiLimiter: mỗi lần sinh 4 ảnh tốn GPU)
-router.post('/api/organizer/ai/posters', organizerOnly, aiLimiter, posterRules, validate, controller.generatePosters);
-router.post('/api/organizer/ai/posters/choose', organizerOnly, posterChooseRules, validate, controller.choosePoster);
+// P1.10/P5.04 AI04 sinh poster (aiLimiter: mỗi lần sinh 4 ảnh tốn GPU). Tắt AI_EXTRAS thì hai route này trả 404.
+const postersOn = (req, res, next) =>
+  next(env.ai.extras ? undefined : AppError.notFound('Tính năng sinh poster đang tắt'));
+router.post(
+  '/api/organizer/ai/posters',
+  organizerOnly,
+  postersOn,
+  aiLimiter,
+  posterRules,
+  validate,
+  controller.generatePosters,
+);
+router.post(
+  '/api/organizer/ai/posters/choose',
+  organizerOnly,
+  postersOn,
+  posterChooseRules,
+  validate,
+  controller.choosePoster,
+);
 
 module.exports = router;

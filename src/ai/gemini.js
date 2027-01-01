@@ -50,19 +50,27 @@ function isOverload(err) {
   return status >= 500 || /overload|high demand|unavailable|deadline|timed? ?out|aborted/i.test(err?.message || '');
 }
 
+// Model chính vừa quá tải thì các lượt sau dùng thẳng model dự phòng trong 5 phút, không bắt người dùng chờ hết giờ lần nữa.
+const COOLDOWN_MS = 5 * 60 * 1000;
+const coolingUntil = new Map();
+
 /**
  * Gọi model chính; quá tải thì ghi log lỗi rồi thử lại MỘT lần với model dự phòng.
  * call(model) trả response; onOk(model, response) ghi log và trả kết quả cuối.
  */
 async function withFallback({ tier, kind, feature, userId, contents }, call, onOk) {
-  const model = modelName(tier);
+  const main = modelName(tier);
+  const spare = fallbackFor(tier, main);
+  const cooling = Boolean(spare) && Date.now() < (coolingUntil.get(main) || 0);
+  const model = cooling ? spare : main;
   const startedAt = Date.now();
   try {
     return await onOk(model, await call(model), startedAt);
   } catch (err) {
     await log({ feature, userId, model, kind, input: contents, startedAt, status: 'error', error: err.message });
-    const fb = fallbackFor(tier, model);
+    const fb = cooling ? null : spare;
     if (!fb || !isOverload(err)) throw toAppError(err);
+    coolingUntil.set(model, Date.now() + COOLDOWN_MS);
     const retryAt = Date.now();
     try {
       return await onOk(fb, await call(fb), retryAt);
