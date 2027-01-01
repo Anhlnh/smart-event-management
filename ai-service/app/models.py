@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import inspect
 import io
-import math
 import re
 import threading
 from functools import lru_cache
@@ -36,17 +36,28 @@ def _hash_vector(text: str, dim: int = 256) -> np.ndarray:
 def _sentence_transformer():
     from sentence_transformers import SentenceTransformer
 
-    return SentenceTransformer(config.EMBED_MODEL)
+    model = SentenceTransformer(config.EMBED_MODEL)
+    return model.float() if model.device.type == "cpu" else model
 
 
 def embed(texts: list[str], kind: str = "passage") -> np.ndarray:
     """Trả ma trận (n, d) đã chuẩn hoá L2. kind='query' thêm instruction cho câu truy vấn (Qwen3-Embedding, e5…)."""
     if config.EMBED_BACKEND == "hash":
         return np.stack([_hash_vector(t) for t in texts]) if texts else np.zeros((0, 256), dtype=np.float32)
+    if not texts:
+        return np.empty((0, 0), dtype=np.float32)
     model = _sentence_transformer()
-    inputs = [config.EMBED_QUERY_PROMPT + t for t in texts] if kind == "query" else texts
-    vectors = model.encode(inputs, normalize_embeddings=True, batch_size=16, show_progress_bar=False)
-    return np.asarray(vectors, dtype=np.float32)
+    prefix = config.EMBED_QUERY_PROMPT if kind == "query" else config.EMBED_PASSAGE_PROMPT
+    inputs = [prefix + text for text in texts]
+    # Một số checkpoint chạy bfloat16. Chuẩn hóa ở float32 để giữ chuẩn L2 khi API làm tròn 6 chữ số.
+    raw = model.encode(inputs, normalize_embeddings=False, batch_size=16, show_progress_bar=False)
+    vectors = np.asarray(raw, dtype=np.float32)
+    if vectors.ndim != 2 or len(vectors) != len(inputs):
+        raise ValueError("Số vector không khớp số văn bản")
+    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+    if not np.all(np.isfinite(norms) & (norms > 0)):
+        raise ValueError("Vector embedding không hợp lệ")
+    return vectors / norms
 
 
 # ---------------------------------------------------------------------------
@@ -57,8 +68,12 @@ def embed(texts: list[str], kind: str = "passage") -> np.ndarray:
 @lru_cache(maxsize=1)
 def _cross_encoder():
     from sentence_transformers import CrossEncoder
+    from torch.nn import Sigmoid
 
-    return CrossEncoder(config.RERANK_MODEL, max_length=512)
+    # Có checkpoint đã áp sigmoid, có checkpoint trả logit. Đặt tường minh để chỉ áp đúng một lần.
+    parameters = inspect.signature(CrossEncoder).parameters
+    activation = "activation_fn" if "activation_fn" in parameters else "default_activation_function"
+    return CrossEncoder(config.RERANK_MODEL, max_length=512, **{activation: Sigmoid()})
 
 
 def rerank(query: str, passages: list[str]) -> list[float]:
@@ -68,8 +83,11 @@ def rerank(query: str, passages: list[str]) -> list[float]:
     if config.EMBED_BACKEND == "hash" or not config.RERANK_ENABLED:
         q = _hash_vector(query)
         return [float((q @ _hash_vector(p) + 1) / 2) for p in passages]
-    raw = _cross_encoder().predict([(query, p) for p in passages], show_progress_bar=False)
-    return [float(1 / (1 + math.exp(-float(s)))) for s in raw]
+    # CrossEncoder gom các cặp gần độ dài và trả điểm về đúng thứ tự đầu vào.
+    scores = _cross_encoder().predict(
+        [(query, p) for p in passages], batch_size=config.RERANK_BATCH_SIZE, show_progress_bar=False
+    )
+    return [float(score) for score in scores]
 
 
 # ---------------------------------------------------------------------------

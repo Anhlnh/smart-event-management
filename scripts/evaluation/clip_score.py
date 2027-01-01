@@ -23,6 +23,19 @@ HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
 
 
+def validate_label(label: str) -> None:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", label):
+        raise ValueError("Nhãn không hợp lệ")
+
+
+def load_prompts() -> list[dict]:
+    """Dùng cùng bộ mô tả, cùng thứ tự cho CLIP và phiếu khảo sát."""
+    items = json.loads((HERE / "datasets" / "poster_prompts.json").read_text(encoding="utf-8"))
+    if len(items) != 20 or {it["id"] for it in items} != {f"p{i:02}" for i in range(1, 21)}:
+        raise ValueError("Cần đủ 20 mô tả từ p01 đến p20")
+    return items
+
+
 def check_image(path: Path) -> None:
     if not path.is_file():
         raise ValueError(f"Thiếu {path.name}")
@@ -99,12 +112,13 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--clip", default="openai/clip-vit-large-patch14")
     args = ap.parse_args(argv)
     labels = args.label or ["base"]
-    if any(not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", label) for label in labels):
-        ap.error("Nhãn không hợp lệ")
-    items = json.loads((HERE / "datasets" / "poster_prompts.json").read_text(encoding="utf-8"))
+    try:
+        for label in labels:
+            validate_label(label)
+        items = load_prompts()
+    except ValueError as error:
+        ap.error(str(error))
     prompts = {it["id"]: it["clip_text"] for it in items}
-    if len(items) != 20 or set(prompts) != {f"p{i:02}" for i in range(1, 21)}:
-        ap.error("Cần đủ 20 mô tả từ p01 đến p20")
 
     summary = {"clip_model": args.clip, "labels": {}}
     score = None

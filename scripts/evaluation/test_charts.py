@@ -86,3 +86,27 @@ def test_sentiment_mistake_uses_true_class_size_and_checks_consistency(tmp_path,
     assert "Trung tính | Tiêu cực | 2/3" in report
     assert "charts/ai05-classes.svg" in report
     assert not summarize.sentiment_details([{**row, "n": "6"}])
+
+
+def test_poster_survey_anonymous_scores_require_current_complete_batch(tmp_path, monkeypatch):
+    monkeypatch.setattr(summarize, "RESULTS", tmp_path)
+    batch = tmp_path / "poster_base.csv"
+    batch.write_text("id\np01\n", encoding="utf-8")
+    run = {"prompts": 20, "images": 80, "errors": {}}
+    path = tmp_path / "posters" / "base" / "survey.csv"
+    path.parent.mkdir(parents=True)
+    assert summarize.poster_survey("base", run)[-1] == "Chưa có phiếu"
+    header = "respondent_id,topic,aesthetics,cover\n"
+    rows = [f"test{i},3,4,{3 + i % 2}\n" for i in range(10)]
+    path.write_text(header + "".join(rows[:9]), encoding="utf-8-sig")
+    assert summarize.poster_survey("base", run)[-1] == "Chưa đủ 10 người"
+    path.write_text(header + "".join(rows), encoding="utf-8-sig")
+    assert summarize.poster_survey("base", run) == ["base", 10, "3.00", "4.00", "3.50", "3.50", "Đạt"]
+    assert summarize.poster_survey("base", {**run, "images": 76})[-1] == "Chưa đủ ảnh"
+    for bad in [" TEST0 ,5,4,3", ",4,5,3", "new,5,4,6", "new,4,3", "new,4,3,NaN"]:
+        path.write_text(header + "".join(rows) + bad, encoding="utf-8")
+        assert summarize.poster_survey("base", run)[2:6] == ["–"] * 4
+    path.write_text(header + "".join(rows).replace(",3,4,", ",2,4,"), encoding="utf-8")
+    assert summarize.poster_survey("base", run)[-1] == "Chưa đạt"
+    os.utime(path, (1, 1))
+    assert summarize.poster_survey("base", run)[-1] == "Cần đối chiếu lại bộ ảnh"

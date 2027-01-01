@@ -6,27 +6,33 @@
   <div class="ss-shell">
     <%- include('../../partials/components/sidebar-organizer', { active: 'events' }) %>
     <div class="ss-shell-main" id="checkinPage" data-event-id="<%= event.id %>">
-      <div class="ss-page-head d-flex flex-wrap align-items-end justify-content-between gap-3">
-        <div>
-          <span class="ss-eyebrow"><a class="text-reset" href="/organizer/events/<%= event.id %>/attendees"><%= event.title %></a></span>
-          <h1>Check-in</h1>
-        </div>
-        <div class="ss-checkin-counter" aria-live="polite">
-          <span class="ss-stat-value" id="ciCount"><%= checked_in_count %></span><span class="text-secondary"> / <span id="ciTotal"><%= total %></span> đã check-in</span>
-        </div>
+      <div class="ss-page-head">
+        <span class="ss-eyebrow"><a class="text-reset" href="/organizer/events/<%= event.id %>/attendees"><%= event.title %></a></span>
+        <h1>Check-in</h1>
       </div>
+      <section class="ss-checkin-result mb-3" id="ciResult" aria-live="assertive" aria-atomic="true" data-state="idle">
+        <i class="bi bi-qr-code" aria-hidden="true"></i>
+        <div>
+          <p class="fw-bold mb-0" id="ciTitle">Sẵn sàng</p>
+          <p class="small mb-0" id="ciDetail">Quét QR hoặc nhập mã để check-in.</p>
+        </div>
+        <div class="ms-auto text-end flex-shrink-0">
+          <span class="small d-block">Đã check-in</span>
+          <span class="fw-bold" id="ciCount"><%= checked_in_count %></span> / <span id="ciTotal"><%= total %></span>
+        </div>
+      </section>
 
       <div class="row g-3">
         <div class="col-lg-6">
           <section class="ss-panel h-100" aria-labelledby="scanHead">
-            <h2 id="scanHead" class="h6 fw-bold">Quét mã QR</h2>
-            <div id="qrReader" class="ss-qr-reader mb-3"></div>
+            <h2 id="scanHead" class="h6 fw-bold visually-hidden">Quét mã QR</h2>
             <div class="d-flex flex-wrap gap-2">
               <button class="btn btn-primary" type="button" id="scanStart" aria-describedby="scanHint"><i class="bi bi-camera me-1" aria-hidden="true"></i>Bật camera</button>
               <button class="btn btn-outline-secondary d-none" type="button" id="scanStop"><i class="bi bi-stop-circle me-1" aria-hidden="true"></i>Tắt camera</button>
               <button class="btn btn-outline-primary" type="button" id="scanImage" aria-describedby="scanHint"><i class="bi bi-image me-1" aria-hidden="true"></i>Chọn ảnh QR</button>
               <input type="file" accept="image/*" id="scanFile" hidden aria-label="Chọn ảnh mã QR trên thiết bị">
             </div>
+            <div id="qrReader" class="ss-qr-reader mt-3"></div>
             <p class="small text-secondary mt-2 mb-0" id="scanHint" role="status">Camera cần HTTPS hoặc localhost. Ảnh QR được đọc ngay trên thiết bị.</p>
           </section>
         </div>
@@ -39,13 +45,6 @@
               <button class="btn btn-primary" type="submit">Check-in</button>
             </div>
           </form>
-          <section class="ss-checkin-result" id="ciResult" aria-live="assertive" data-state="idle">
-            <i class="bi bi-qr-code" aria-hidden="true"></i>
-            <div>
-              <p class="fw-bold mb-0" id="ciTitle">Sẵn sàng</p>
-              <p class="small mb-0" id="ciDetail">Quét QR hoặc nhập mã để check-in.</p>
-            </div>
-          </section>
           <section class="ss-panel" aria-labelledby="logHead">
             <h2 id="logHead" class="h6 fw-bold">Vừa xử lý</h2>
             <ul class="list-unstyled small mb-0" id="ciLog"><li class="text-secondary" data-empty>Chưa có lượt nào.</li></ul>

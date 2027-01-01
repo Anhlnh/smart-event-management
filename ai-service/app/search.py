@@ -10,12 +10,27 @@ mode = bm25 | dense | hybrid | hybrid_rerank để so sánh trong báo cáo (abl
 from __future__ import annotations
 
 import json
+import logging
+import tempfile
 import threading
+from pathlib import Path
+from zipfile import BadZipFile
 
 import numpy as np
 from rank_bm25 import BM25Okapi
 
 from . import config, models
+
+logger = logging.getLogger(__name__)
+
+
+def _embedding_config() -> dict:
+    return {
+        "version": 1,
+        "backend": config.EMBED_BACKEND,
+        "model": config.EMBED_MODEL,
+        "passage_prompt": config.EMBED_PASSAGE_PROMPT,
+    }
 
 
 class HybridIndex:
@@ -35,27 +50,50 @@ class HybridIndex:
         bm25 = BM25Okapi([models.tokenize(t) or ["_"] for t in texts]) if docs else None
         vectors = models.embed(texts, kind="passage") if docs else None
         with self._lock:
+            self._save(docs, vectors)
             self.docs, self.bm25, self.vectors = docs, bm25, vectors
-        self.save()
         return len(docs)
 
-    def save(self) -> None:
+    @staticmethod
+    def _save(docs: list[dict], vectors: np.ndarray | None) -> None:
+        # Một tệp cho cả tài liệu và vector. Lần ghi bị ngắt không được làm lệch hai thứ tự.
         config.INDEX_DIR.mkdir(parents=True, exist_ok=True)
-        (config.INDEX_DIR / "docs.json").write_text(json.dumps(self.docs, ensure_ascii=False), encoding="utf-8")
-        if self.vectors is not None:
-            np.save(config.INDEX_DIR / "vectors.npy", self.vectors)
+        meta = json.dumps({"embedding": _embedding_config(), "docs": docs}, ensure_ascii=False)
+        with tempfile.NamedTemporaryFile(dir=config.INDEX_DIR, delete=False) as tmp:
+            path = Path(tmp.name)
+        try:
+            with path.open("wb") as stream:
+                np.savez(stream, meta=meta, vectors=vectors if vectors is not None else np.empty((0, 0)))
+            path.replace(config.INDEX_DIR / "search.npz")
+        finally:
+            path.unlink(missing_ok=True)
 
     def load(self) -> None:
-        docs_file, vec_file = config.INDEX_DIR / "docs.json", config.INDEX_DIR / "vectors.npy"
-        if not docs_file.exists():
+        # Kho docs.json + vectors.npy cũ không có tên mô hình, đợi Node lập lại chỉ mục.
+        snapshot = config.INDEX_DIR / "search.npz"
+        if not snapshot.exists():
             return
-        docs = json.loads(docs_file.read_text(encoding="utf-8"))
-        vectors = np.load(vec_file) if vec_file.exists() else None
-        texts = [self._doc_text(d) for d in docs]
+        try:
+            with np.load(snapshot, allow_pickle=False) as data:
+                meta = json.loads(data["meta"].item())
+                if meta["embedding"] != _embedding_config():
+                    logger.warning("Cấu hình embedding đã đổi, cần lập lại chỉ mục AI01")
+                    return
+                docs, vectors = meta["docs"], data["vectors"]
+                if not isinstance(docs, list) or not all(d.get("id") and d.get("type") for d in docs):
+                    raise ValueError("Danh sách tài liệu không hợp lệ")
+                if vectors.ndim != 2 or len(vectors) != len(docs) or (docs and not vectors.shape[1]):
+                    raise ValueError("Kích thước ma trận vector không khớp")
+                if not np.issubdtype(vectors.dtype, np.floating) or not np.isfinite(vectors).all():
+                    raise ValueError("Vector trong chỉ mục không hợp lệ")
+                texts = [self._doc_text(d) for d in docs]
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, BadZipFile, EOFError):
+            logger.warning("Không đọc được chỉ mục AI01, đợi Node nạp lại")
+            return
         with self._lock:
             self.docs = docs
             self.bm25 = BM25Okapi([models.tokenize(t) or ["_"] for t in texts]) if docs else None
-            self.vectors = vectors
+            self.vectors = vectors if docs else None
 
     # ----------------------------------------------------------------- search
     def _candidates(self, mask: np.ndarray, scores: np.ndarray, k: int) -> list[int]:

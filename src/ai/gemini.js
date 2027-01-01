@@ -186,8 +186,16 @@ function cosine(a, b) {
 
 /** Bọc nội dung do người khác viết trước khi đưa vào prompt (chống prompt injection). */
 function asData(label, text) {
-  const safe = String(text ?? '').replaceAll('</data>', '<\\/data>');
-  return `<data source="${label}">\n${safe}\n</data>`;
+  // Tên tài liệu cũng do người dùng đặt, không cho tên hoặc nội dung đóng khối dữ liệu.
+  const escape = (value) =>
+    String(value ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+  const source = escape(label)
+    .replaceAll('"', '&quot;')
+    .replace(/[\r\n]+/g, ' ');
+  return `<data source="${source}">\n${escape(text)}\n</data>`;
 }
 
 module.exports = { generate, generateJson, cosine, asData, log };

@@ -69,18 +69,62 @@ Trong môi trường chạy Python, đặt `AI_SERVICE_URL` và `AI_SERVICE_TOKE
    ```
 
 2. Để đo đủ bốn chế độ, đặt `EMBED_BACKEND=sentence_transformers`, `RERANK_ENABLED=true` và chọn
-   `EMBED_MODEL` cùng `EMBED_QUERY_PROMPT` phù hợp trong cấu hình ai-service. Khởi động lại dịch vụ,
-   chạy lại `node scripts/evaluation/build-index.js`, rồi chạy `python scripts/evaluation/eval_search.py --label embed-a`.
+   `EMBED_MODEL` cùng tiền tố câu hỏi và tài liệu phù hợp trong `ai-service/.env`.
+   [E5 đa ngôn ngữ](https://huggingface.co/intfloat/multilingual-e5-small) cần cả `EMBED_QUERY_PROMPT="query: "`
+   và `EMBED_PASSAGE_PROMPT="passage: "` (giữ dấu cách cuối). Với
+   [Qwen3-Embedding](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B), bỏ cả hai biến để dùng cấu hình mặc định.
+   Khởi động lại dịch vụ, chạy `npm run ai:check -- --service-only` để kiểm tra và nạp mô hình trước khi tính giờ.
+   Chạy lại `node scripts/evaluation/build-index.js`, kiểm tra đủ 125 tài liệu rồi
+   chạy `python scripts/evaluation/eval_search.py --label embed-a`.
    Đổi sang mô hình thứ hai, khởi động lại, **lập lại chỉ mục** và chạy với `--label embed-b`.
-   Giữ nguyên dữ liệu, bộ truy vấn, mô hình rerank và phần cứng. Nhãn do người chạy đặt nên cần ghi lại
+   Giữ nguyên dữ liệu, bộ truy vấn, mô hình rerank, `RERANK_TOP`, `RERANK_BATCH_SIZE` và phần cứng.
+   `RERANK_BATCH_SIZE` là số cặp mà mô hình xử lý trong một lô, mặc định 4. Dùng lô nhỏ để giảm
+   phần đệm giữa văn bản ngắn và dài trên CPU, vẫn giữ đủ 20 ứng viên khi `RERANK_TOP=20`.
+   Nhãn do người chạy đặt nên cần ghi lại
    tên và phiên bản mô hình tương ứng. Không lấy điểm các chế độ dùng vector giả để so sánh chất lượng.
 3. Chạy `python scripts/evaluation/summarize.py` để gộp các lần đo vào `results/summary.md`.
-   Mỗi nhãn tạo một tệp `results/search_runs/<label>.csv`. Trùng nhãn thì lệnh dừng trước khi gọi dịch vụ.
+   Mỗi nhãn tạo một tệp `results/search_runs/<label>.csv` và `results/search_runs/details/<label>.json`.
+   Tệp chi tiết ghi mã SHA-256 của bộ câu hỏi, số thứ tự câu, ID trả về, điểm và thời gian từng truy vấn.
+   Khi đo đủ bốn chế độ, tệp còn ghi thông tin mô hình và số tài liệu từ `/health` trước và sau lần đo.
+   Kiểm tra lại đường dẫn mô hình cục bộ trước khi chia sẻ tệp. Trùng nhãn thì lệnh dừng trước khi gọi dịch vụ.
    `--bm25-only` mặc định dùng nhãn `bm25`. Chạy đủ bốn chế độ không có nhãn vẫn ghi đè `results/search.csv`.
 
-Mỗi truy vấn có trọng số bằng nhau. Thời gian trung bình đo từ lúc gửi yêu cầu đến khi đọc xong JSON từ
-`/search`, chưa gồm bước lập chỉ mục hay hiển thị web. Kết quả lặp ID trong top 10 hoặc sai chế độ sẽ dừng
-lần đo. Kiểm tra ngoại tuyến bằng `python -m pytest -q scripts/evaluation/test_eval_search.py scripts/evaluation/test_summarize_search.py`.
+Mỗi truy vấn có trọng số bằng nhau. Thời gian đo từ lúc gửi yêu cầu đến khi đọc xong JSON từ
+`/search`, chưa gồm bước lập chỉ mục hay hiển thị web. Ngoài trung bình `ms_per_query`, xem thêm
+`p95_ms` (mốc của câu thứ 95 khi xếp 100 thời gian tăng dần) và `over_1500ms` (số câu vượt 1,5 giây).
+Kết quả lặp ID trong top 10 hoặc sai chế độ sẽ dừng
+lần đo. Khi đo đủ bốn chế độ, lệnh cũng dừng nếu chỉ mục rỗng, dùng embedding giả, tắt rerank hoặc đổi
+mô hình hay số tài liệu trong khi đo. Hai kho cùng kích thước vẫn có thể khác nội dung, do đó luôn dùng
+cùng bản `seed_eval.sql` và kiểm tra nhãn trước mỗi đợt.
+
+#### Cấu hình đề xuất khi chạy AI01 trên CPU
+
+Với bộ 100 câu và 125 tài liệu ở trên, ưu tiên E5 nhỏ và mMARCO MiniLM khi cần chạy đủ hai tầng
+trên CPU. Thay các dòng tương ứng trong môi trường **thử riêng** của ai-service. Cấu hình mặc định
+của dự án vẫn dùng Qwen. Đo lại trên máy đích vì độ trễ phụ thuộc phần cứng và độ dài tài liệu.
+
+```dotenv
+EMBED_BACKEND=sentence_transformers
+EMBED_MODEL=intfloat/multilingual-e5-small
+EMBED_QUERY_PROMPT="query: "
+EMBED_PASSAGE_PROMPT="passage: "
+RERANK_ENABLED=true
+RERANK_MODEL=cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+RERANK_BATCH_SIZE=4
+RERANK_TOP=20
+SEARCH_CANDIDATES=50
+RRF_K=60
+```
+
+Đối chiếu `hybrid_rerank` với BM25 cùng lần chạy theo `docs/SPEC.md`. Recall@5 cần đạt ít nhất 0,80,
+nDCG@10 cần cao hơn BM25 và không câu nào vượt 1.500 ms. Nếu dùng chung ai-service cho AI03,
+khi đổi mô hình hoặc tiền tố tài liệu phải tạo lại cả vector tài liệu AI03 trong `document_chunks`.
+Lệnh `build-index.js` chỉ cập nhật AI01.
+
+Chỉ mục mới lưu chung tài liệu, vector và cấu hình embedding trong `INDEX_DIR/search.npz`.
+Sau khi nâng cấp từ kho cũ hoặc thay đổi mô hình, backend hay tiền tố tài liệu, cần lập lại chỉ mục.
+Nếu thay trọng số tại cùng một đường dẫn, hãy chủ động nạp lại. Kiểm tra ngoại tuyến bằng
+`python -m pytest -q scripts/evaluation/test_eval_search.py scripts/evaluation/test_summarize_search.py`.
 
 ## agent.json (AI02)
 
@@ -102,6 +146,21 @@ lần đo. Kiểm tra ngoại tuyến bằng `python -m pytest -q scripts/evalua
 
 Chạy `node --test scripts/evaluation/eval-agent.test.js` để kiểm tra cách chấm ngoại tuyến. Lệnh dùng nhãn
 trong `agent.json`, không cần `.env`, MySQL hay Gemini và không ghi kết quả vào `results/`.
+
+Để thử trên Gemini thật, dùng MySQL thử riêng với `seed_eval.sql`, chạy ai-service và nạp kho AI01.
+Chuẩn bị tài liệu sự kiện 6 theo mục AI03 trước khi thử các câu hỏi tài liệu. Lượt thử tạo phiên chat
+và có thể tạo yêu cầu hỗ trợ trong DB thử. Các lệnh sau dùng chung một cấu hình trong suốt lần đo.
+
+```sh
+node scripts/evaluation/eval-agent.js --only a01,a02,a03,a12,a13,a17,a21,a29,a34,a37
+node scripts/evaluation/eval-agent.js --resume
+```
+
+Lệnh đầu thử 10 câu. Xem lại câu trả lời, bộ lọc, quyền xem vé và việc chuyển hỗ trợ trong `results/agent.csv`.
+Lệnh sau giữ nguyên các câu đã chạy và bổ sung câu còn thiếu cho đủ 40. CSV được lưu sau từng câu.
+Nếu bị ngắt, chạy lại `--resume` để hoàn tất và tạo `agent_summary.json`. Không kết hợp `--only`, `--resume`
+và `--retry-errors`. Sau khi đổi mô hình, nhãn hoặc mã xử lý, lưu kết quả cũ riêng rồi chạy
+`node scripts/evaluation/eval-agent.js` không kèm các lựa chọn trên để đo mới toàn bộ.
 
 - Lượt lỗi nhận 0 điểm cho cả hàm và tham số. Chỉ lượt thành công mới có thể khớp nhãn `null` ở a37–a40.
   Với a40, nếu gọi `get_event_detail` thì phải có `event_id` hợp lệ. Tham số văn bản bắt buộc không được để trắng.
@@ -152,6 +211,9 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
 
 - Khi chấm 41 câu Hackathon, dùng DB thử có seed sạch. `eval-rag.js` tự nạp hai tệp của sự kiện 6.
   Không tải tay trước vì tên tài liệu lưu qua O09 bỏ đuôi tệp, dễ tạo bản trùng khi chạy script.
+  Script dừng nếu có tài liệu khác bộ thử hoặc tên trùng. Mỗi lần cần chạy thêm câu hỏi, script lập chỉ mục
+  lại cho hai tệp mẫu. Dùng `node scripts/evaluation/eval-rag.js --prepare-only` nếu chỉ cần lập chỉ mục
+  cho AI02 với mô hình embedding đang chạy, chưa gọi Gemini.
 - `answer_keys`: mọi ý phải xuất hiện trong câu trả lời (không phân biệt hoa thường). `source`: tài liệu (và trang với PDF)
   phải nằm trong `citations`. DOCX không có số trang nên `page` là `null`.
   Chấm từng cụm chữ số, nên “5” không khớp “15” và “8” khớp “08:00”. Đọc lại các câu có phủ định trước khi báo cáo
@@ -160,10 +222,30 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
 - Chỉ số: tỉ lệ đúng (đủ ý + trích đúng nguồn) trên 35 câu, tỉ lệ từ chối đúng trên 6 câu; so sánh có / không rerank.
 - `retrieval_hit` dựa trên các đoạn được chọn ngay trong lượt trả lời. Nếu Gemini lỗi sau khi truy hồi,
   vẫn giữ kết quả truy hồi. Lượt lỗi có `got_found` trống, tính 0 điểm trả lời hoặc từ chối và vẫn nằm trong mẫu số.
-- Dùng `node scripts/evaluation/eval-rag.js --retry-errors` để chạy lại các cặp câu và chế độ bị lỗi trong
-  `results/rag.csv`. Khi chuyển từ cách chấm cũ, chạy lại cả hai chế độ trên DB thử vì điểm các câu thành công
-  được giữ nguyên khi chạy lại riêng các lỗi. Dùng `node --test scripts/evaluation/eval-rag.test.js` để kiểm tra
-  cách chấm ngoại tuyến.
+
+### Chọn ngưỡng trước khi chấm AI03
+
+`node scripts/evaluation/calibrate-rag.js` dùng 24 dòng `[mã sự kiện, loại tệp hoặc null, câu hỏi]` trong
+`rag_dev.json`. Chỉ dùng tài liệu sự kiện 7 và 8, độc lập với bộ Hackathon. Cần ai-service và DB thử cho
+`ai_logs`. Lệnh không gọi Gemini và không đổi cấu hình.
+
+Với mỗi ngưỡng từ 0,1 đến 0,6, đếm số câu có đoạn đạt ngưỡng trong đúng tệp trên 14 câu và số câu có
+tất cả đoạn dưới ngưỡng trên 10 câu ngoài tài liệu. Giữ ngưỡng từ chối được ít nhất 8/10 câu, ưu tiên số
+câu giữ đúng tệp cao nhất, rồi ngưỡng cao hơn nếu bằng nhau. Kết quả ở `results/rag_dev_scores.json`.
+Đây là điểm trên đoạn gốc. Khi trả lời thật, nếu mọi đoạn gốc dưới ngưỡng, SEMS còn thử chấm các phần
+ngắn của đoạn dài một lần rồi dùng đoạn gốc và trang gốc để trả lời.
+
+### Đo hai chế độ trên cùng bộ Hackathon
+
+Ghi lại `RAG_MIN_SCORE` dùng cho lần đo. Đặt biến trong tiến trình thử nếu muốn dùng ngưỡng đã chọn.
+Chạy `node scripts/evaluation/eval-rag.js` để đo mới cả hai chế độ. Chế độ cosine lấy tối đa 5 đoạn
+không áp ngưỡng của mô hình xếp hạng. CSV được ghi sau từng cặp câu và chế độ.
+
+- `node scripts/evaluation/eval-rag.js --resume` chỉ bổ sung cặp còn thiếu.
+- `node scripts/evaluation/eval-rag.js --retry-errors` chỉ thử lại cặp lỗi trong `results/rag.csv`.
+- Khi câu hỏi, nhãn, tệp mẫu, tên mô hình hoặc ngưỡng đã đổi, hai lệnh này sẽ dừng. Lưu riêng kết quả cũ
+  rồi đo lại từ đầu. Cũng đo lại khi thay mã xử lý, trọng số cùng tên hoặc chuyển từ CSV cũ chưa có
+  `run_signature`. Dùng `node --test scripts/evaluation/eval-rag.test.js` để thử cách chấm ngoại tuyến.
 
 ## poster_prompts.json (AI04)
 
@@ -186,12 +268,40 @@ Ngày tổ chức thay đổi theo ngày nạp seed. Hai phiếu thực hành l�
   sinh ảnh. Nếu thiếu lượt, sai mô tả, tệp lỗi hoặc chưa đủ ảnh, xem `errors` trong `results/poster_summary.json`.
   Khi đó không có điểm CLIP chính thức và CSV điểm chỉ chứa tiêu đề. Khi đủ 80 ảnh, đối chiếu trung bình
   của cả 80 điểm với ngưỡng 0,28 trước khi làm tròn. Điểm ảnh tốt nhất mỗi mô tả chỉ để tham khảo.
+- Khi có CSV điểm từng ảnh, báo cáo đối chiếu đủ 80 tên tệp, điểm trung bình và trung bình ảnh tốt nhất
+  với JSON tổng hợp. Ba mô tả có trung bình bốn ảnh thấp nhất giúp chọn ví dụ để xem lại bằng mắt.
+  Đối chiếu với mô tả gốc trước khi kết luận mô hình sai chủ đề hoặc bố cục.
 - Khi sinh lại với cùng nhãn, CSV được đặt về trạng thái chưa chạy rồi cập nhật sau mỗi lượt.
   Nếu quá trình bị ngắt, các dòng chưa chạy sẽ không dùng ảnh cũ. Dùng nhãn khác để giữ lần đo trước.
 - `within_20s` đếm số lượt đủ bốn ảnh mất tối đa 20 giây, gồm cả thời gian dựng prompt và thử lại.
   Xác nhận riêng phần cứng là GPU T4 trước khi kết luận về thời gian.
 - Khảo sát ít nhất 10 người, chấm 1–5 theo ba tiêu chí đúng chủ đề, thẩm mỹ và dùng được làm ảnh bìa.
   Mục tiêu trung bình từ 3,5/5 theo đặc tả AI04.
+
+### Tổng hợp phiếu khảo sát AI04
+
+Với đợt khảo sát `B974FB4AAC`, dùng [bản PDF dành cho người chấm](AI04-B974FB4AAC.pdf).
+Tệp gồm hướng dẫn và 20 trang ảnh. Gửi cùng một tệp cho mọi người, chỉ nhận một bộ ba điểm mỗi người
+sau khi xem hết. Để tránh gợi ý câu trả lời, gửi liên kết trực tiếp đến PDF và nhận điểm qua tin nhắn riêng.
+Không đăng phiếu hoặc thông tin người tham gia lên GitHub.
+
+Từ thư mục gốc, chạy `python scripts/evaluation/poster_survey.py --label base` với nhãn của lần sinh.
+Lệnh kiểm tra 80 PNG theo CSV như khi chấm CLIP. Mở `results/posters/base/survey.html` tại chỗ và in
+thành PDF khổ A4 ngang, tỉ lệ 100%, tắt đầu và chân trang của trình duyệt. Kiểm tra có một trang hướng dẫn
+và 20 trang ảnh. HTML cần các ảnh gốc và hai tệp CSS trong repo. Chỉ gửi PDF cho người chấm.
+Mã bộ trên trang đầu được tính từ nội dung 20 mô tả và 80 ảnh, để tránh trộn phiếu giữa hai lần sinh.
+Đối chiếu mã bộ khi nhận phiếu. Mã này dùng chung cho cả bộ, khác mã ẩn danh của từng người.
+
+Với mỗi bộ ảnh, cho những người tham gia xem cùng bộ rồi ghi một dòng cho mỗi người vào
+`results/posters/<label>/survey.csv`. Dùng CSV UTF-8, dòng tiêu đề `respondent_id,topic,aesthetics,cover`.
+Mã người chấm là mã ẩn danh riêng, không dùng họ tên, email hoặc mã sinh viên. Ba cột điểm theo thứ tự
+là đúng chủ đề, thẩm mỹ và dùng được làm ảnh bìa. Mỗi điểm là số nguyên từ 1 đến 5.
+
+Chạy `clip_score.py` cho đúng nhãn rồi chạy `summarize.py`. Khi có đủ 20 mô tả, 80 ảnh và ít nhất
+10 phiếu hợp lệ, bảng hiển thị trung bình từng tiêu chí và trung bình chung, so với mốc 3,5 trước khi
+làm tròn. Báo cáo không xuất mã người chấm. Nếu thiếu điểm, trùng mã hoặc tệp khảo sát cũ hơn lần
+sinh ảnh, kiểm tra lại dữ liệu gốc trước khi dùng kết quả. Đặt nhãn mới khi sinh bộ ảnh mới để
+tránh dùng nhầm phiếu. Giữ phiếu trong thư mục kết quả cục bộ, không commit.
 
 ## sentiment/test.csv (AI05)
 
@@ -234,9 +344,36 @@ mang nhãn thật (`support`), số lần mô hình dự đoán nhãn đó (`pre
 precision, recall và F1. Lớp không được dự đoán có precision bằng 0. Macro-F1 là trung bình F1 của
 cả ba lớp trước khi làm tròn. Dùng `python -m pytest -q scripts/evaluation/test_eval_sentiment.py` để kiểm tra.
 
-Sao lưu kết quả cần giữ trước khi chạy lại vì ba tệp này sẽ được ghi đè. Script kiểm tra nhãn, số dự đoán
+Sao lưu kết quả cần giữ trước khi chạy lại vì các tệp AI05 sẽ được ghi đè. Script kiểm tra nhãn, số dự đoán
 và tên mô hình trước khi ghi. Khi dùng nhiều `--model`, chọn các thư mục có tên cuối khác nhau để phân biệt
 trong báo cáo. Mỗi mô hình được nạp lần lượt để giảm lượng bộ nhớ cần dùng.
+
+### Đối chiếu AI05 trên hai tập kiểm thử (P1.12)
+
+Để so sánh thêm ViSoBERT, xem [P1.11](../../../docs/P1_11.md). Trong cùng một lượt đánh giá,
+thêm `--model ai-service/output/visobert-sems` bên cạnh `--model ai-service/output/xlmr-sems`.
+Xác nhận cả hai thư mục chứa mô hình đã chọn trên tập phát triển trước khi chạy.
+
+Sau khi chuẩn bị UIT-VSFC, chạy từ thư mục gốc trong môi trường Python 3.11 của ai-service.
+Giữ riêng 300 câu SEMS. Dùng thư mục đầu ra mới nếu cần giữ mô hình cũ.
+
+```sh
+python -m pip install -r ai-service/requirements.txt datasets accelerate scikit-learn
+python ai-service/training/train_sentiment.py --data_dir ai-service/training/data/sentiment --model FacebookAI/xlm-roberta-base --revision e73636d4f797dec63c3081bb6ed5c7b0bb3f2089 --out ai-service/output/xlmr-sems --epochs 4 --batch 32 --max_len 128
+python scripts/evaluation/eval_sentiment.py --data_dir ai-service/training/data/sentiment --model ai-service/output/xlmr-sems
+python scripts/evaluation/summarize.py
+```
+
+Phiên bản trên cố định bộ tách từ và trọng số ban đầu. Seed 42 được đặt trước khi tạo lớp phân loại.
+CPU dùng độ chính xác đơn và gom câu theo độ dài. CUDA dùng FP16. Kết quả trên hai loại máy có thể khác.
+Chọn lần lưu có macro-F1 cao nhất trên `dev.csv`. Dùng cả tập kiểm thử UIT-VSFC và tập SEMS khi so sánh,
+ghi riêng kết quả của từng tập với mốc 0,80. Không chọn mô hình hay điều chỉnh ngưỡng bằng hai tập này.
+
+`sentiment_predictions.csv` lưu thứ tự câu, nhãn thật và dự đoán, không chứa văn bản phản hồi.
+STT bắt đầu từ 1 cho từng tập và bỏ qua dòng tiêu đề. Tệp tổng hợp đối chiếu SHA-256 trong
+`sentiment_confusion.json`, thứ tự câu, nhãn thật và ma trận nhầm lẫn trước khi so sánh.
+“Sửa đúng” đếm câu TF-IDF sai mà mô hình kia đúng. “Sai thêm” đếm trường hợp ngược lại.
+Khi xuất hiện cảnh báo, chạy lại cả hai hệ thống trong cùng lệnh `eval_sentiment.py`.
 
 ## Chạy đánh giá (P1.12)
 
@@ -269,3 +406,24 @@ chạy lại `clip_score.py` trước khi tổng hợp. AI05 dùng thêm `sentim
 `sentiment_confusion.json` để vẽ F1 từng nhãn và tìm cặp nhãn nhầm nhiều nhất theo số câu.
 Mẫu số trong bảng lỗi là tổng số câu thực sự mang nhãn đó. Nếu các tệp không khớp về số lượng,
 chạy lại `eval_sentiment.py` trên cùng dữ liệu trước khi dùng biểu đồ chi tiết.
+
+### Phân tích lỗi cho P1.12
+
+Với AI01, giữ thư mục `results/search_runs/details/` cạnh các CSV cùng tên. Báo cáo tính lại nDCG@10
+từ danh sách kết quả và nhãn của từng câu để so sánh `hybrid_rerank` với `hybrid`. Chỉ hiển thị
+phân tích khi bộ câu hỏi, thứ tự và điểm tổng khớp. Đọc các truy vấn giảm điểm theo số thứ tự từ 1
+trong `search.json`, đối chiếu thứ hạng của từng đáp án trước và sau khi xếp hạng lại.
+
+Với AI02 và AI03, giữ từng cặp CSV và JSON tổng hợp của cùng lần đo. CSV mới hơn JSON, mã câu trùng, nhãn không khớp
+hoặc điểm khác bảng tổng hợp sẽ chặn phần tương ứng. Kiểm tra lại bộ câu hỏi, mô hình và ngưỡng
+trước khi dùng `--resume` cho lượt đang dở. Nếu chỉ còn JSON cũ, vẫn xem được bảng tổng hợp nhưng
+thiếu phân tích theo câu. Báo cáo chỉ liệt kê mã ví dụ, không chép hội thoại hay chi tiết lỗi dịch vụ.
+
+- AI02 tính cả lượt lỗi trên 40 câu. Mốc 85% yêu cầu ít nhất 34 lần chọn đúng hàm đầu tiên.
+  Kiểm tra riêng tham số và nội dung trả lời cuối. Xem `ai_logs` để biết khi nào hệ thống đã dùng
+  mô hình dự phòng, vì tên trong bảng là mô hình cấu hình.
+- AI03 so theo cặp khi hai chế độ dùng đúng cùng mã câu. Lượt lỗi vẫn mất điểm. Trong nhóm có đáp án,
+  cần ít nhất 28/35 câu đúng kèm nguồn. Bộ hiện tại có 6 câu ngoài tài liệu nên cần từ chối đúng
+  ít nhất 5/6 để đạt 80%. Mỗi lượt chỉ tính một nguyên nhân đầu tiên. Đọc lại đáp án, tệp và trang
+  trước khi kết luận nội dung sai, nhất là câu chứa phủ định hoặc cách nói đồng nghĩa.
+- Kiểm tra ngoại tuyến bằng `python -m pytest -q scripts/evaluation/test_question_results.py`.

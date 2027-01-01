@@ -83,7 +83,7 @@ function page(post, hardware = {}) {
     return fields.get(selector);
   }
   const document = {
-    getElementById: () => ({ dataset: { eventId: '12' } }),
+    getElementById: (id) => (id === 'ciResult' ? hardware.result : { dataset: { eventId: '12' } }),
     createTextNode: (text) => text,
     addEventListener(name, handler) {
       this[name] = handler;
@@ -106,6 +106,7 @@ function page(post, hardware = {}) {
   const window = {
     Html5Qrcode,
     isSecureContext: true,
+    matchMedia: () => ({ matches: false }),
     navigator: { mediaDevices: { getUserMedia() {} } },
     addEventListener(name, handler) {
       this[name] = handler;
@@ -115,7 +116,7 @@ function page(post, hardware = {}) {
   const input = { value: 'abcdef12', focus() {} };
   const form = $('#manualForm');
   form.elements = { qr_token: input };
-  script.runInNewContext({ jQuery: $, document, window, api: { post } });
+  script.runInNewContext({ jQuery: $, document, window, api: { post }, Date });
   return {
     input,
     button: $('#manualForm [type="submit"]'),
@@ -189,6 +190,69 @@ test('Camera đọc liên tiếp cùng QR chỉ gửi một lần, QR kế tiế
   assert.equal(post.mock.calls[0].arguments[1].method, 'qr');
   assert.equal(post.mock.calls[1].arguments[1].qr_token, 'b'.repeat(64));
   assert.equal(view.input.value, 'abcdef12');
+});
+
+test('Giữ vé trong khung không ghi đè kết quả, đưa vé trở lại sau 3 giây thì kiểm tra lại', async (t) => {
+  let now = 10000;
+  t.mock.method(Date, 'now', () => now);
+  const post = t.mock.fn(async () => {
+    if (post.mock.callCount()) throw new Error('Vé đã check-in');
+    return accepted;
+  });
+  const view = page(post);
+  await view.start();
+  const code = 'a'.repeat(64);
+  for (let frame = 0; frame < 12; frame++) {
+    await view.scan(code);
+    now += 500;
+  }
+  assert.equal(post.mock.callCount(), 1);
+  assert.equal(view.title.label, 'Hợp lệ: An');
+  now += 3000;
+  await view.scan(code);
+  assert.equal(post.mock.callCount(), 2);
+  assert.equal(view.detail.label, 'Vé đã check-in');
+  assert.equal(view.count.label, 1);
+});
+
+test('Bật lại camera cho phép quét lại ngay cả khi chưa hết thời gian lọc mã trùng', async (t) => {
+  const post = t.mock.fn(async () => accepted);
+  const view = page(post);
+  await view.start();
+  await view.scan('b'.repeat(64));
+  await view.stop();
+  await view.start();
+  await view.scan('b'.repeat(64));
+  assert.equal(post.mock.callCount(), 2);
+});
+
+test('Chỉ đưa kết quả vào tầm nhìn một lần khi mở camera trên màn hình nhỏ', async (t) => {
+  for (const mobile of [true, false]) {
+    const scrollIntoView = t.mock.fn();
+    const view = page(async () => accepted, {
+      result: { scrollIntoView },
+      window: { matchMedia: () => ({ matches: mobile }) },
+    });
+    await view.start();
+    await view.scan('a'.repeat(64));
+    await view.scan('b'.repeat(64));
+    assert.equal(scrollIntoView.mock.callCount(), mobile ? 1 : 0);
+    assert.equal(view.count.label, 1);
+  }
+});
+
+test('Mở camera lỗi sau khi đã có luồng video vẫn trả lại camera cho thiết bị', async (t) => {
+  const stop = t.mock.fn();
+  const view = page(t.mock.fn(), {
+    start: async () => {
+      throw new Error('Không khởi tạo được khung quét');
+    },
+    video: { srcObject: { getTracks: () => [{ stop }] } },
+  });
+  await view.start();
+  assert.equal(stop.mock.callCount(), 1);
+  assert.equal(view.imageButton.disabled, false);
+  assert.match(view.hint.label, /Không mở được camera/);
 });
 
 test('Không mở hai camera và tắt ngay khi quay lại từ hộp thoại quyền sau khi ẩn trang', async (t) => {

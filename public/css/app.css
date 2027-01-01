@@ -14,6 +14,8 @@ body {
 }
 body > main {
   flex: 1 0 auto;
+  /* Tên, đường dẫn và nội dung do người dùng nhập có thể dài liền mạch. */
+  overflow-wrap: anywhere;
 }
 h1,
 h2,
@@ -1098,12 +1100,15 @@ h6,
 /* Trình xem video (P3.07) */
 .ss-player {
   position: relative;
+  display: grid;
   aspect-ratio: 16 / 9;
-  overflow: hidden;
+  overflow: clip;
   border-radius: var(--ss-radius-lg);
   background: var(--ss-ink);
 }
 .ss-player-video {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -1121,9 +1126,11 @@ h6,
   display: none;
 }
 .ss-player-message {
+  /* Khung khoá hoặc báo lỗi phải đủ cao cho cả các nút khi chữ xuống dòng. */
+  position: relative;
   place-content: center;
   gap: 0.25rem;
-  padding: 1.5rem;
+  padding: 1rem;
   text-align: center;
   background: var(--ss-overlay);
   pointer-events: auto;
@@ -1149,6 +1156,7 @@ h6,
 }
 .ss-chapter {
   display: flex;
+  overflow-wrap: anywhere;
   gap: 0.75rem;
   width: 100%;
   min-height: var(--ss-tap);
@@ -1218,7 +1226,8 @@ h6,
   color: var(--ss-danger);
 }
 .ss-chapter-time {
-  flex: 0 0 3.5rem;
+  flex: none;
+  min-width: 3.5rem;
   font-variant-numeric: tabular-nums;
   font-size: var(--ss-fs-sm);
   color: var(--ss-secondary);
@@ -1495,18 +1504,59 @@ h6,
   flex: 1 1 auto;
   min-width: 0;
 }
-/* Tên sự kiện, email và nội dung do người dùng nhập có thể dài liền mạch. */
-.ss-shell-main,
-[data-qa-mc] {
-  overflow-wrap: anywhere;
-}
-.ss-shell-main .table-responsive {
-  overflow-wrap: normal;
-}
 .ss-table-text {
   min-width: 12rem;
   max-width: 16rem;
   overflow-wrap: anywhere;
+}
+/* Năm bảng quản trị và ban tổ chức có thao tác hoặc trạng thái ở cột cuối. */
+@media (max-width: 767.98px) {
+  .ss-record-table,
+  .ss-record-table tbody {
+    display: block;
+  }
+  .ss-record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ss-record-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    padding: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .ss-record-table tbody tr + tr {
+    border-top: 1px solid var(--ss-border);
+  }
+  .ss-record-table tbody td {
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+  .ss-record-table td:first-child,
+  .ss-record-table .ss-table-text,
+  .ss-record-table .ss-record-wide {
+    grid-column: 1 / -1;
+  }
+  .ss-record-table td::before {
+    content: attr(data-label);
+    content: attr(data-label) / '';
+    display: block;
+    margin-bottom: 0.125rem;
+    color: var(--ss-text-muted);
+    font-size: var(--ss-fs-xs);
+    font-weight: 600;
+  }
+  .ss-record-table .btn {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
 }
 .ss-shell-main .ss-tabs {
   flex-wrap: wrap;
@@ -2109,11 +2159,6 @@ h6,
   border-radius: var(--ss-radius-round);
   border: 1px solid var(--ss-border);
 }
-.ss-checkin-counter {
-  display: flex;
-  align-items: baseline;
-  gap: 0.25rem;
-}
 .ss-qr-reader {
   width: 100%;
   min-height: 12rem;
@@ -2134,6 +2179,23 @@ h6,
   font-size: 2.5rem;
   line-height: 1;
 }
+@media (max-width: 991.98px) {
+  /* Giữ kết quả và bộ đếm trong tầm nhìn khi camera sau hiển thị video dọc. */
+  .ss-checkin-result {
+    position: sticky;
+    top: var(--ss-header-h);
+    z-index: 5;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+  .ss-checkin-result > .bi {
+    font-size: 1.5rem;
+  }
+  .ss-qr-reader {
+    max-width: min(22rem, 48svh);
+    margin-inline: auto;
+  }
+}
 .ss-checkin-result[data-state='ok'] {
   background: var(--ss-success-soft);
   border-color: var(--ss-success);
@@ -2153,7 +2215,7 @@ h6,
   border-radius: var(--ss-radius-sm);
   background: var(--ss-bg-deep);
 }
-.ss-chapter-time {
+input.ss-chapter-time {
   flex: 0 0 6rem;
 }
 .ss-chart {
@@ -3011,6 +3073,7 @@ h6,
 /* Chữ ẩn cho trình đọc màn hình nằm trong bảng cuộn ngang không được đẩy rộng cả trang trên điện thoại */
 .table-responsive {
   position: relative;
+  overflow-wrap: normal;
 }
 
 /* Đổi trang mượt: trình duyệt hỗ trợ sẽ mờ dần nội dung, thanh menu đứng yên. Không hỗ trợ thì chuyển trang như thường. */

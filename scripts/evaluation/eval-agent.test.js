@@ -1,11 +1,35 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { judge } = require('./eval-agent');
+const { judge, planAgent } = require('./eval-agent');
 const items = require('./datasets/agent.json');
 
 const expected = (id) => items.find((item) => item.id === id).expect;
 const correct = { toolOk: true, argsOk: true, missing: [] };
 const incorrect = { toolOk: false, argsOk: false, missing: [] };
+
+test('Chạy tiếp chỉ lấy câu chưa có, thử lại chỉ lấy câu lỗi và luôn giữ thứ tự bộ gốc', () => {
+  const old = [
+    { ...items[1], expected_tool: 'search_events', error: 'AI_UNAVAILABLE' },
+    { ...items[0], expected_tool: 'search_events', error: '' },
+  ];
+  assert.deepEqual(planAgent(items, old, { resume: true }), items.slice(2));
+  assert.deepEqual(planAgent(items, old, { retryErrors: true }), [items[1]]);
+  assert.deepEqual(planAgent(items, [], { only: 'a02, a01' }), items.slice(0, 2));
+  assert.throws(() => planAgent(items, old, { only: 'a01' }), /làm mất/);
+  assert.throws(() => planAgent(items, old, { resume: true, retryErrors: true }), /Chỉ chọn/);
+  for (const only of ['a02,a02', '', 'a00', 'a01,', 'a01,a99']) {
+    assert.throws(() => planAgent(items, [], { only }), /mã câu/);
+  }
+});
+
+test('Không ghép điểm với CSV lặp câu, thay lời nhắn, đổi người hỏi hoặc sai công cụ mong đợi', () => {
+  const a40 = { ...items.at(-1), expected_tool: 'get_event_detail / null' };
+  assert.equal(planAgent(items, [a40], { resume: true }).length, 39);
+  for (const change of [{}, { message: 'Khác' }, { user: 'guest' }, { expected_tool: 'search_faq' }, { id: 'a99' }]) {
+    const old = Object.keys(change).length ? [{ ...a40, ...change }] : [a40, a40];
+    assert.throws(() => planAgent(items, old, { resume: true }), /không khớp/);
+  }
+});
 
 test('40 lỗi dịch vụ phải được tính 0/40, kể cả các câu cho phép không gọi hàm', () => {
   assert.equal(items.length, 40);

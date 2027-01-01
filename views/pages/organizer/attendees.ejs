@@ -62,20 +62,20 @@
       <% } else { %>
         <% if (hasFilter) { %><p class="small text-secondary">Có <%= meta.total %> vé khớp bộ lọc.</p><% } %>
         <div class="table-responsive ss-panel p-0 mb-3">
-          <table class="table table-hover align-middle mb-0">
+          <table class="table ss-record-table table-hover align-middle mb-0">
             <thead>
               <tr><th scope="col">Người tham gia</th><th scope="col">Loại vé</th><th scope="col">Đăng ký</th><th scope="col">Check-in</th></tr>
             </thead>
             <tbody>
               <% items.forEach(function (a) { %>
                 <tr>
-                  <td class="ss-table-text">
+                  <td data-label="Người tham gia" class="ss-table-text">
                     <span class="fw-semibold"><%= a.full_name %></span>
                     <span class="d-block small text-secondary"><%= a.email %><% if (a.phone) { %> · <%= a.phone %><% } %></span>
                   </td>
-                  <td><%= a.ticket_type %><% if (a.status === 'refund_pending') { %> <span class="ss-badge ss-badge-warning">Chờ hoàn tiền</span><% } %></td>
-                  <td class="small"><%= fmtDateTime(a.issued_at) %></td>
-                  <td>
+                  <td data-label="Loại vé" class="ss-record-wide"><%= a.ticket_type %><% if (a.status === 'refund_pending') { %> <span class="ss-badge ss-badge-warning">Chờ hoàn tiền</span><% } %></td>
+                  <td data-label="Đăng ký" class="small"><%= fmtDateTime(a.issued_at) %></td>
+                  <td data-label="Check-in">
                     <% if (a.checked_in_at) { %><span class="ss-badge ss-badge-success"><i class="bi bi-check2" aria-hidden="true"></i><%= fmtDateTime(a.checked_in_at) %></span>
                     <% } else { %><span class="small text-secondary">Chưa</span><% } %>
                   </td>

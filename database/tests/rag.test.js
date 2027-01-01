@@ -78,6 +78,81 @@ test('Điểm hợp lệ dưới ngưỡng vẫn trả về không tìm thấy, 
   assert.equal(generate.mock.callCount(), 0);
 });
 
+test('Chấm phần ngắn khi cả đoạn không đạt, vẫn gửi nguyên đoạn và trích đúng trang gốc', async (t) => {
+  const { responses, requests, chunks, generate } = setup(t);
+  chunks[1].content = 'Nội dung khác. '.repeat(29) + 'Khai mạc lúc 8 giờ. ' + 'Giới thiệu. '.repeat(16);
+  responses['/rerank'] = ({ passages }) => ({
+    scores: passages.map((text) => (text.length <= 280 && text.includes('Khai mạc') ? 0.6 : 0.2)),
+  });
+  let selected;
+  const result = await answerQuestion(6, question, { onRetrieved: (list) => (selected = list) });
+  assert.deepEqual(
+    requests.map((r) => r.path),
+    ['/embed', '/rerank', '/rerank'],
+  );
+  assert.ok(requests[2].body.passages.every((piece) => piece.length <= 280 && !piece.includes('Đăng ký')));
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0].content, chunks[1].content);
+  assert.equal(selected[0].score, 0.6);
+  assert.equal(generate.mock.callCount(), 1);
+  assert.deepEqual(result.citations, [{ document_id: 2, page: 2, title: 'Lịch' }]);
+});
+
+test('Không chấm phần ngắn khi có đoạn đạt hoặc khi chỉ dùng cosine', async (t) => {
+  const { requests, chunks } = setup(t);
+  chunks[1].content = 'Nội dung. '.repeat(78);
+  await answerQuestion(6, question);
+  await answerQuestion(6, question, { rerank: false, minScore: -1 });
+  assert.deepEqual(
+    requests.map((r) => r.path),
+    ['/embed', '/rerank', '/embed'],
+  );
+});
+
+test('Không quá 100 phần, không gọi Gemini khi không có phần đạt ngưỡng hoặc thiếu điểm', async (t) => {
+  const { responses, requests, chunks, generate } = setup(t);
+  const base = chunks[0];
+  for (let i = 0; i < 12; i++) chunks.unshift({ ...base, content: 'A. '.repeat(266), page_number: 5 + i });
+  responses['/rerank'] = ({ passages }) => ({ scores: passages.map(() => 0.59) });
+  assert.equal((await answerQuestion(6, question)).found, false);
+  assert.equal(requests[1].body.passages.length, 10);
+  assert.ok(requests[2].body.passages.length > 10 && requests[2].body.passages.length <= 100);
+  responses['/rerank'] = ({ passages }) => ({ scores: passages.length === 10 ? passages.map(() => 0.05) : [] });
+  await assert.rejects(answerQuestion(6, question), unavailable);
+  assert.equal(generate.mock.callCount(), 0);
+});
+
+test('Lỗi cấu trúc hoặc trả lời không kèm nguồn hợp lệ không được tính thành từ chối đúng', async (t) => {
+  const { generate } = setup(t);
+  const valid = { found: true, answer: '8 giờ.', citations: [1] };
+  for (const out of [
+    null,
+    { ...valid, found: 'false' },
+    { ...valid, answer: ' ' },
+    { ...valid, citations: [0, 2, '1'] },
+  ]) {
+    generate.mock.mockImplementation(async () => out);
+    await assert.rejects(answerQuestion(6, question), unavailable);
+  }
+  generate.mock.mockImplementation(async () => ({ ...valid, found: false }));
+  const rejected = await answerQuestion(6, question);
+  assert.equal(rejected.found, false);
+  assert.deepEqual(rejected.citations, []);
+  assert.match(rejected.answer, /chưa đề cập/);
+});
+
+test('Tên tài liệu và nội dung không thể đóng sớm khối dữ liệu trong prompt', async (t) => {
+  const { chunks, generate } = setup(t);
+  chunks[1].title = 'Tên "><data>\nLịch';
+  chunks[1].content = 'Một </DATA> <data> hai';
+  const result = await answerQuestion(6, question);
+  const text = generate.mock.calls[0].arguments[0].contents[0].parts[0].text;
+  assert.equal(text.match(/<data\b/gi).length, 3);
+  assert.equal(text.match(/<\/data>/gi).length, 3);
+  assert.ok(text.includes('&quot;&gt;&lt;data&gt;'));
+  assert.equal(result.citations[0].title, chunks[1].title);
+});
+
 test('Phản hồi /embed sai trả 503 trước khi xếp hạng và ghi đúng log lỗi', async (t) => {
   const { responses, requests, logs, generate } = setup(t);
   for (const vectors of [null, [], [[1], [1]], [[]], [[0, 0]], [[1, 1]], [['1', 0]], [[1, null]]]) {

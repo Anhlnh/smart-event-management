@@ -37,17 +37,17 @@
         <%- include('../../partials/components/empty-state', { message: 'Chưa có lượt gọi AI nào khớp bộ lọc.', icon: 'bi-cpu' }) %>
       <% } else { %>
         <div class="table-responsive ss-panel p-0 mb-3">
-          <table class="table table-sm align-middle mb-0 small">
+          <table class="table ss-record-table table-sm align-middle mb-0 small">
             <thead><tr><th scope="col">Thời gian</th><th scope="col">Tính năng</th><th scope="col">Loại / mô hình</th><th scope="col">Vào → ra</th><th scope="col" class="text-end">ms</th><th scope="col">Trạng thái</th></tr></thead>
             <tbody>
               <% logs.forEach(function (l) { const st = statusInfo[l.status]; %>
                 <tr>
-                  <td class="ss-table-text"><%= fmtDateTime(l.created_at) %><% if (l.user_email) { %><div class="text-secondary"><%= l.user_email %></div><% } %></td>
-                  <td><%= l.feature %></td>
-                  <td><%= l.kind %><div class="text-secondary"><%= l.model %></div></td>
-                  <td class="ss-table-text"><%= l.input_summary || '—' %><% if (l.output_summary) { %><div class="text-secondary">→ <%= l.output_summary.length > 200 ? l.output_summary.slice(0, 200) + '…' : l.output_summary %></div><% } %></td>
-                  <td class="text-end"><%= l.latency_ms === null ? '—' : l.latency_ms %></td>
-                  <td><span class="ss-badge <%= st.badge %>"><%= st.label %></span><% if (l.error_message) { %><div class="text-danger"><%= l.error_message %></div><% } %></td>
+                  <td data-label="Thời gian" class="ss-table-text"><%= fmtDateTime(l.created_at) %><% if (l.user_email) { %><div class="text-secondary"><%= l.user_email %></div><% } %></td>
+                  <td data-label="Tính năng"><%= l.feature %></td>
+                  <td data-label="Loại / mô hình"><%= l.kind %><div class="text-secondary"><%= l.model %></div></td>
+                  <td data-label="Vào → ra" class="ss-table-text"><%= l.input_summary || '—' %><% if (l.output_summary) { %><div class="text-secondary">→ <%= l.output_summary.length > 200 ? l.output_summary.slice(0, 200) + '…' : l.output_summary %></div><% } %></td>
+                  <td data-label="Thời gian xử lý (ms)" class="text-md-end"><%= l.latency_ms === null ? '—' : l.latency_ms %></td>
+                  <td data-label="Trạng thái"><span class="ss-badge <%= st.badge %>"><%= st.label %></span><% if (l.error_message) { %><div class="text-danger"><%= l.error_message %></div><% } %></td>
                 </tr>
               <% }) %>
             </tbody>

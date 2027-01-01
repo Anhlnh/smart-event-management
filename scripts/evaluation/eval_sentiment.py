@@ -10,13 +10,14 @@ Cấu hình được so sánh:
         --model ai-service/output/xlmr-sems --model wonrax/phobert-base-vietnamese-sentiment
 
 Mô hình có "phobert" trong tên được tách từ bằng underthesea trước khi đưa vào (giống lúc train).
-Ghi sentiment.csv, sentiment_classes.csv và sentiment_confusion.json trong results/.
+Ghi sentiment.csv, sentiment_classes.csv, sentiment_predictions.csv và sentiment_confusion.json trong results/.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -128,7 +129,7 @@ def main(argv: list[str] | None = None) -> None:
 
     data_dir = Path(args.data_dir)
     tests = {"uit_vsfc": load(data_dir / "test.csv"), "sems_events": load(Path(args.sems_test))}
-    rows, per_class, confusion = [], [], {}
+    rows, per_class, predictions, confusion = [], [], [], {}
     # Nạp từng mô hình để không giữ đồng thời nhiều bộ trọng số trên GPU.
     systems = {"tfidf_lr": None, **dict(zip(names, args.model, strict=True))}
     for sys_name, model in systems.items():
@@ -142,14 +143,22 @@ def main(argv: list[str] | None = None) -> None:
             rows.append(row)
             per_class.extend(classes)
             confusion[f"{sys_name}/{test_name}"] = matrix
+            # Số thứ tự từ 1, không tính tiêu đề. Không sao chép nội dung phản hồi vào kết quả.
+            predictions.extend(
+                {"system": sys_name, "test": test_name, "sample": i, "gold": actual, "predicted": guess}
+                for i, (actual, guess) in enumerate(zip(gold, pred, strict=True), 1)
+            )
             print(row)
         del predict
 
     RESULTS.mkdir(exist_ok=True)
     write_csv("sentiment.csv", rows)
     write_csv("sentiment_classes.csv", per_class)
+    write_csv("sentiment_predictions.csv", predictions)
+    digest = hashlib.sha256((RESULTS / "sentiment_predictions.csv").read_bytes()).hexdigest()
     (RESULTS / "sentiment_confusion.json").write_text(
-        json.dumps({"labels": LABELS, "matrices": confusion}, indent=2), encoding="utf-8"
+        json.dumps({"labels": LABELS, "matrices": confusion, "predictions_sha256": digest}, indent=2),
+        encoding="utf-8",
     )
 
 

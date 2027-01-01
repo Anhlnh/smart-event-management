@@ -9,8 +9,6 @@
   let scanner = null;
   let mode = 'idle';
   let busy = false;
-  let lastToken = '';
-  let lastAt = 0;
 
   function show(state, title, detail) {
     $result.attr('data-state', state);
@@ -36,9 +34,7 @@
   }
 
   async function checkin(token, method) {
-    const now = Date.now();
-    // Camera đọc liên tục: bỏ qua cùng một mã trong 3 giây và khi đang chờ server
-    if (busy || (mode === 'live' && method === 'qr' && token === lastToken && now - lastAt < 3000)) return false;
+    if (busy) return false;
     busy = true;
     $submit.prop('disabled', true);
     $('#scanImage').prop('disabled', true);
@@ -58,8 +54,6 @@
       log(false, err.message);
       return false;
     } finally {
-      lastToken = token;
-      lastAt = Date.now();
       busy = false;
       $submit.prop('disabled', false);
       $('#scanImage').prop('disabled', mode !== 'idle');
@@ -100,14 +94,18 @@
     return false;
   }
 
-  function readCode(text) {
+  function readCode(token) {
     if (busy || document.hidden) return;
-    const token = String(text).trim().toLowerCase();
     if (!/^[0-9a-f]{64}$/.test(token)) {
       show('error', 'Mã QR không hợp lệ', 'Hãy quét mã QR trên vé SEMS hoặc nhập mã tay.');
       return;
     }
     return checkin(token, 'qr');
+  }
+
+  function releaseVideo() {
+    const video = document.querySelector('#qrReader video');
+    video?.srcObject?.getTracks().forEach((track) => track.stop());
   }
 
   async function stopCamera() {
@@ -122,8 +120,7 @@
       await scanner.stop();
     } catch {
       // Nếu thư viện dừng lỗi khi rời trang, vẫn phải trả camera cho thiết bị.
-      const video = document.querySelector('#qrReader video');
-      video?.srcObject?.getTracks().forEach((track) => track.stop());
+      releaseVideo();
     } finally {
       scanner = null;
       setMode('idle', 'Đã tắt camera. Bạn có thể chọn ảnh QR hoặc nhập mã tay.');
@@ -140,6 +137,8 @@
     try {
       const reader = new window.Html5Qrcode('qrReader');
       scanner = reader;
+      let lastToken = '';
+      let lastSeen = 0;
       await reader.start(
         { facingMode: 'environment' },
         {
@@ -150,14 +149,30 @@
           },
         },
         (text) => {
-          if (mode === 'live' && scanner === reader) return readCode(text);
+          if (mode !== 'live' || scanner !== reader || document.hidden) return;
+          const token = String(text).trim().toLowerCase();
+          const now = Date.now();
+          // Đếm từ khung hình gần nhất nhìn thấy vé, kể cả khi đang chờ phản hồi.
+          if (token === lastToken && now - lastSeen < 3000) {
+            lastSeen = now;
+            return;
+          }
+          if (busy) return;
+          lastToken = token;
+          lastSeen = now;
+          return readCode(token);
         },
         () => {},
       );
       const cancelled = mode === 'stopping' || document.hidden;
       setMode('live', 'Đưa mã QR trên vé vào khung. Tắt camera để chọn ảnh có sẵn.');
-      if (cancelled) await stopCamera();
+      if (cancelled) {
+        await stopCamera();
+      } else if (window.matchMedia('(max-width: 991.98px)').matches) {
+        document.getElementById('ciResult').scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
     } catch {
+      releaseVideo();
       scanner = null;
       setMode('idle', 'Không mở được camera. Kiểm tra quyền truy cập, chọn ảnh QR hoặc nhập mã tay.');
     }
@@ -180,7 +195,7 @@
     try {
       const reader = new window.Html5Qrcode('qrReader');
       const text = await reader.scanFile(file, false);
-      await readCode(text);
+      await readCode(String(text).trim().toLowerCase());
     } catch {
       show('error', 'Không đọc được ảnh QR', 'Chọn ảnh rõ nét có một mã QR hoặc nhập mã trên vé.');
     } finally {

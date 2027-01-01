@@ -33,6 +33,10 @@ DOCS = [
 def test_token_required():
     with TestClient(app) as c:
         assert c.post("/embed", json={"texts": ["a"]}).status_code == 401
+        probe = {"query": "SEMS", "passages": []}
+        assert c.post("/rerank", json=probe).status_code == 401
+        assert c.post("/rerank", json=probe, headers={"X-AI-Token": "other"}).status_code == 401
+        assert c.post("/rerank", json=probe, headers=H).json()["scores"] == []
 
 
 def test_search_modes_rank_relevant_first():

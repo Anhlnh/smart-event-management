@@ -1,0 +1,88 @@
+/* Phiếu khảo sát ngoại tuyến. In một trang ngang cho mỗi mô tả và 4 ảnh gốc. */
+body {
+  margin: 0;
+  color: var(--ss-ink);
+  background: var(--ss-bg);
+  font: 1rem/1.5 var(--ss-font);
+}
+main {
+  max-width: 75rem;
+  margin: auto;
+  padding: 0 1rem;
+}
+section {
+  margin: 2rem 0 4rem;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem;
+  border-top: 3px solid var(--ss-primary);
+  color: var(--ss-secondary);
+  padding-top: 0.5rem;
+}
+h1,
+h2,
+p {
+  margin: 0.5rem 0;
+}
+li {
+  padding: 0.5rem 0;
+}
+.answer {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border: 2px solid var(--ss-primary);
+  font-weight: 700;
+}
+.pictures {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media screen and (max-width: 640px) {
+  .pictures {
+    grid-template-columns: 1fr;
+  }
+}
+@page {
+  size: A4 landscape;
+  margin: 10mm 15mm;
+}
+@media print {
+  body {
+    font-size: 11pt;
+    line-height: 1.25;
+  }
+  main,
+  section {
+    margin: 0;
+    padding: 0;
+  }
+  section + section {
+    break-before: page;
+  }
+  .intro {
+    font-size: 14pt;
+    line-height: 1.45;
+  }
+  .intro h1 {
+    margin: 8mm 0;
+  }
+  h2 {
+    font-size: 16pt;
+    margin: 2mm 0;
+  }
+  p {
+    margin: 2mm 0;
+  }
+  .pictures {
+    gap: 2mm;
+  }
+}
