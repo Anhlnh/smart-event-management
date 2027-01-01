@@ -41,18 +41,18 @@
             { id: 'chCheckin', title: 'Tỉ lệ check-in', col: 'col-md-6 col-lg-4' },
             { id: 'chRevenue', title: 'Doanh thu theo loại vé', col: 'col-md-6' },
             { id: 'chVideo', title: 'Lượt xem video', col: 'col-md-6' },
-            { id: 'chRating', title: 'Điểm phản hồi', col: 'col-md-6' },
-            { id: 'chSentiment', title: 'Cảm xúc phản hồi (AI05)', col: 'col-md-6' },
+            { id: 'chRating', title: 'Điểm phản hồi', col: aiExtras ? 'col-md-6' : 'col-12' },
+            ...(aiExtras ? [{ id: 'chSentiment', title: 'Cảm xúc phản hồi (AI05)', col: 'col-md-6' }] : []),
           ].forEach(function (c) { %>
             <div class="<%= c.col %>">
               <section class="ss-panel h-100" aria-labelledby="<%= c.id %>H">
                 <h2 class="h6 fw-bold" id="<%= c.id %>H"><%= c.title %></h2>
                 <div class="ss-chart"><canvas id="<%= c.id %>" role="img" aria-label="Biểu đồ <%= c.title.toLowerCase() %>"></canvas></div>
                 <p class="small text-secondary mb-0 d-none" data-empty-for="<%= c.id %>">Chưa có dữ liệu.</p>
-                <% if (c.id === 'chSentiment') { %>
-                  <% if (stats.sentiment.unlabeled) { %>
-                    <p class="small text-secondary mb-1">Còn <%= stats.sentiment.unlabeled %> phản hồi chưa phân tích trong tổng số <%= stats.ratings.total %> phản hồi.</p>
-                  <% } %>
+                <% if (c.id === 'chSentiment' && stats.sentiment.unlabeled) { %>
+                  <p class="small text-secondary mb-1">Còn <%= stats.sentiment.unlabeled %> phản hồi chưa phân tích trong tổng số <%= stats.ratings.total %> phản hồi.</p>
+                <% } %>
+                <% if (c.id === 'chRating') { %>
                   <a class="small" href="/organizer/events/<%= event.id %>/feedback">Xem danh sách phản hồi</a>
                 <% } %>
               </section>

@@ -118,9 +118,11 @@
                   <div>
                     <label class="btn btn-outline-primary btn-sm" for="coverInput"><i class="bi bi-image me-1" aria-hidden="true"></i>Chọn ảnh bìa</label>
                     <input class="visually-hidden" id="coverInput" type="file" accept="image/jpeg,image/png,image/webp">
-                    <button class="btn btn-outline-secondary btn-sm ms-1" type="button" data-bs-toggle="modal" data-bs-target="#posterModal">
-                      <i class="bi bi-stars me-1" aria-hidden="true"></i>Sinh poster bằng AI
-                    </button>
+                    <% if (aiExtras) { %>
+                      <button class="btn btn-outline-secondary btn-sm ms-1" type="button" data-bs-toggle="modal" data-bs-target="#posterModal">
+                        <i class="bi bi-stars me-1" aria-hidden="true"></i>Sinh poster bằng AI
+                      </button>
+                    <% } %>
                     <p class="small text-secondary mb-0 mt-2">JPG, PNG hoặc WebP, tỉ lệ 16:9.</p>
                   </div>
                 </div>
@@ -189,7 +191,7 @@
   </div>
 </template>
 <%- include('../../partials/footer') %>
-<% if (editor) { %>
+<% if (editor && aiExtras) { %>
   <%# P5.04 — AI04: sinh 4 ảnh nền poster, chọn 1 làm ảnh bìa. JS: public/js/pages/organizer-poster.js %>
   <div class="modal fade" id="posterModal" tabindex="-1" aria-labelledby="posterModalTitle" aria-hidden="true"
        data-event-id="<%= ev.id %>" data-event-title="<%= ev.title %>" data-event-start="<%= ev.start_at %>">
@@ -236,4 +238,4 @@
     </div>
   </div>
 <% } %>
-<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-event-form.js', '/js/pages/organizer-poster.js'] }) %>
+<%- include('../../partials/scripts', { pageScripts: ['/js/pages/organizer-event-form.js', ...(aiExtras ? ['/js/pages/organizer-poster.js'] : [])] }) %>

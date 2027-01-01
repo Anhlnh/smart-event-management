@@ -6,6 +6,7 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { setTimeout: wait } = require('node:timers/promises');
 const dayjs = require('dayjs');
+process.env.AI_EXTRAS = 'true'; // kiểm cả bộ lọc cảm xúc, trên web đang tắt
 const db = require('../../src/config/db');
 const upload = require('../../src/services/upload');
 const aiService = require('../../src/services/aiService');

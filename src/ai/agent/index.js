@@ -145,4 +145,4 @@ async function runAgentTurn({ user = null, guestKey = null, sessionId = null, me
   return { session_id: sid, reply, cards, ...(handoff ? { handoff } : {}) };
 }
 
-module.exports = { runAgentTurn, ensureSession };
+module.exports = { runAgentTurn, ensureSession, save };

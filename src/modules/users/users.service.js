@@ -2,6 +2,7 @@
 // phản hồi sau sự kiện (P4.10). Không dùng req/res; user_id luôn do controller lấy từ session.
 const bcrypt = require('bcryptjs');
 const db = require('../../config/db');
+const env = require('../../config/env');
 const AppError = require('../../utils/AppError');
 const upload = require('../../services/upload');
 const sentiment = require('../../ai/sentiment');
@@ -156,6 +157,7 @@ const FEEDBACK_COLUMNS = `f.id, f.event_id, u.full_name AS user_name, f.rating, 
   f.sentiment_score, f.created_at`;
 
 function toFeedback(row) {
+  if (!env.ai.extras) return { ...row, sentiment: null, sentiment_score: null };
   return { ...row, sentiment_score: row.sentiment_score === null ? null : Number(row.sentiment_score) };
 }
 
@@ -209,7 +211,7 @@ async function getFeedbackPage(slug, userId) {
 }
 
 /**
- * POST /api/events/:id/feedback → Feedback. Lưu trước, rồi gắn nhãn AI05 (labelFeedbacks đã tự rơi về theo sao
+ * POST /api/events/:id/feedback → Feedback. Lưu trước, rồi gắn nhãn AI05 nếu bật AI_EXTRAS (labelFeedbacks đã tự rơi về theo sao
  * khi ai-service lỗi). Lỗi gắn nhãn không làm hỏng việc gửi phản hồi.
  */
 async function submitFeedback(userId, eventId, { rating, comment }) {
@@ -233,10 +235,12 @@ async function submitFeedback(userId, eventId, { rating, comment }) {
     if (err.code === 'ER_DUP_ENTRY') throw new AppError('CONFLICT', 'Bạn đã gửi phản hồi cho sự kiện này.', 409);
     throw err;
   }
-  try {
-    await sentiment.labelFeedbacks([insertId], { userId });
-  } catch (err) {
-    console.error('[AI05] không gắn được nhãn phản hồi', insertId, err.message);
+  if (env.ai.extras) {
+    try {
+      await sentiment.labelFeedbacks([insertId], { userId });
+    } catch (err) {
+      console.error('[AI05] không gắn được nhãn phản hồi', insertId, err.message);
+    }
   }
   return findFeedback(eventId, userId);
 }

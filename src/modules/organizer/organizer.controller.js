@@ -1,4 +1,5 @@
 // Controller khu ban tổ chức: organizer_id luôn lấy từ session.
+const env = require('../../config/env');
 const organizerService = require('./organizer.service');
 const photosService = require('./organizer.photos');
 const dayjs = require('dayjs');
@@ -201,7 +202,7 @@ async function feedbackPage(req, res) {
       errors: req.validationErrors,
     });
   }
-  const sentiment = req.query.sentiment || '';
+  const sentiment = env.ai.extras ? req.query.sentiment || '' : '';
   const data = await organizerService.listFeedback(orgId(req), req.params.id, sentiment, getPaging(req.query, 20));
   res.render('pages/organizer/feedback', { title: `Phản hồi: ${data.event.title}`, sentiment, ...data });
 }

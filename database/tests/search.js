@@ -117,6 +117,11 @@ async function main() {
   assert.equal((await search('khởi nghệp')).corrected, 'khởi nghiệp');
   assert.ok(!(await titles('đêm nhạc')).some((t) => /đếm/.test(t)), 'có dấu thì không lẫn "đêm" với "đếm"');
   assert.deepEqual(await titles('mua vé concert blackpink'), []);
+  for (const q of ['học máy', 'hoc may', 'machine learning']) {
+    const found = await titles(q);
+    assert.match(found[0], /học máy/i, q);
+    assert.ok(!found.some((t) => /bóng đá|Hội trại/.test(t)), `"${q}" không khớp vào giữa "khoa học máy tính"`);
+  }
   assert.deepEqual(await titles('%'), []);
   console.info('  ✔ Không dấu, sai chính tả, đúng dấu, câu lạc đề');
 

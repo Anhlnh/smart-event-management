@@ -37,7 +37,10 @@ services:
       # Gemini (AI02 agent, AI03 trợ lý tài liệu, AI04 dựng prompt poster)
       - key: GEMINI_API_KEY
         sync: false
+      # Model lite trả lời nhanh, hạn mức miễn phí rộng hơn; gemini-3.5-flash hay quá tải nên chỉ làm dự phòng.
       - key: GEMINI_MODEL_MAIN
+        value: gemini-3.1-flash-lite
+      - key: GEMINI_MODEL_FALLBACK
         value: gemini-3.5-flash
       - key: GEMINI_MODEL_LITE
         value: gemini-3.1-flash-lite
