@@ -92,7 +92,9 @@ function editDistance(a, b, max) {
   return prev.at(-1);
 }
 
-const bigrams = (tokens) => tokens.slice(1).map((t, i) => `${tokens.at(i)} ${t}`);
+// "máy tính" luôn là một từ nên "máy" không ghép với chữ đứng trước: "khoa học máy tính" không chứa cụm "học máy".
+const splitsWord = (tokens, i) => fold(tokens.at(i + 1)) === 'may' && fold(tokens[i + 2] || '') === 'tinh';
+const bigrams = (tokens) => tokens.slice(1).flatMap((t, i) => (splitsWord(tokens, i) ? [] : [`${tokens.at(i)} ${t}`]));
 
 /**
  * Lập chỉ mục. docs: [{ id, fields: [{ text, weight }] }].
@@ -179,18 +181,30 @@ function parseQuery(index, query) {
   const phraseTerms = (phrase, weight) => {
     const parts = phrase.split(' ');
     if (parts.length <= 2) return [{ term: phrase, weight }];
-    return bigrams(parts).map((term) => ({ term, weight: weight / (parts.length - 1), all: true }));
+    const pairs = bigrams(parts);
+    return pairs.map((term) => ({ term, weight: weight / pairs.length, all: true }));
   };
 
-  const concepts = plain.map((p, i) => ({
-    weight: 1,
-    options: variants(fixes.has(raw.at(i)) ? null : raw.at(i), p, 1),
-  }));
-  bigrams(plain).forEach((p, i) => {
-    const pair = raw.slice(i, i + 2);
-    const exact = pair.some((t) => fixes.has(t)) ? null : pair.join(' ');
-    concepts.push({ weight: 1.6, options: variants(exact, p, 1), bonus: true });
+  const concepts = [];
+  const pairs = plain.slice(1).flatMap((t, i) => {
+    if (splitsWord(plain, i)) return [];
+    const exact = raw.slice(i, i + 2);
+    const loose = `${plain.at(i)} ${t}`;
+    return [{ i, loose, options: variants(exact.some((w) => fixes.has(w)) ? null : exact.join(' '), loose, 1) }];
   });
+  // Từ ghép đã biết ("học máy", "bóng đá") tính là một ý: tài liệu có "học" và "máy" nằm rời nhau không được coi là khớp.
+  const inPhrase = new Set();
+  for (const { i, loose, options } of pairs) {
+    if (inPhrase.has(i) || !SYNONYMS.some((g) => g.includes(loose))) continue;
+    inPhrase.add(i).add(i + 1);
+    const same = synonymsOf(loose).filter((p) => p.split(' ').length <= 2);
+    concepts.push({ weight: 2, options: [...options, ...same.map((term) => ({ term, weight: 0.8 }))] });
+  }
+  plain.forEach((p, i) => {
+    if (inPhrase.has(i)) return;
+    concepts.push({ weight: 1, options: variants(fixes.has(raw.at(i)) ? null : raw.at(i), p, 1) });
+  });
+  for (const { options } of pairs) concepts.push({ weight: 1.6, options, bonus: true });
   for (const group of SYNONYMS) {
     for (const phrase of group) {
       if (!joined.includes(` ${phrase} `)) continue;

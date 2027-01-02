@@ -33,6 +33,7 @@
   window.Chart.defaults.maintainAspectRatio = false;
 
   function draw(id, hasData, config) {
+    if (!document.getElementById(id)) return; // biểu đồ cảm xúc chỉ có khi bật AI_EXTRAS
     if (!hasData) {
       document.getElementById(id).closest('.ss-chart').classList.add('d-none');
       document.querySelector(`[data-empty-for="${id}"]`).classList.remove('d-none');

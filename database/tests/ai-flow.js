@@ -18,6 +18,7 @@ Object.assign(process.env, {
   GEMINI_MODEL_LITE: 'fake-lite',
   AI_RATE_LIMIT_PER_MINUTE: '200',
   RAG_MIN_SCORE: '0.6',
+  AI_EXTRAS: 'true',
 });
 
 const db = require('../../src/config/db');
@@ -85,6 +86,20 @@ async function main() {
     assert.equal(r.data.error.code, 'AI_UNAVAILABLE');
     fakeAi.state.down = false;
     console.info('  ✔ Gemini hoặc ai-service lỗi → 503 AI_UNAVAILABLE, server không sập');
+
+    // Gemini tắt hẳn: khung chat trả lời bằng tra từ khoá, không báo bận.
+    fakeGemini.state.down = true;
+    r = await guest.api('POST', '/api/agent/chat', { message: 'workshop học máy' });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    created.sessions.push(r.data.data.session_id);
+    assert.match(r.data.data.reply, /quá tải.*từ khoá/);
+    assert.ok(r.data.data.cards.length >= 1, 'vẫn có thẻ sự kiện');
+    r = await guest.api('POST', '/api/agent/chat', { message: 'Cách huỷ vé và hoàn tiền thế nào?' });
+    assert.match(r.data.data.reply, /vé/i);
+    assert.deepEqual(r.data.data.cards, [], 'hỏi cách dùng thì trả bài hướng dẫn');
+    created.sessions.push(r.data.data.session_id);
+    fakeGemini.state.down = false;
+    console.info('  ✔ AI02: Gemini lỗi → tìm theo từ khoá hoặc trả bài hướng dẫn, không trả 503');
 
     // ----------------------------------------------------------------- AI02
     r = await guest.api('POST', '/api/agent/chat', { message: 'tìm workshop' });

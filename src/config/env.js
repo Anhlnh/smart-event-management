@@ -33,7 +33,7 @@ const env = {
     modelLite: process.env.GEMINI_MODEL_LITE || '',
     // Model dự phòng khi model chính quá tải (503) hoặc quá thời gian. Để trống = dùng GEMINI_MODEL_LITE; "off" = tắt.
     modelFallback: process.env.GEMINI_MODEL_FALLBACK || '',
-    timeoutMs: Number(process.env.GEMINI_TIMEOUT_MS || 45000),
+    timeoutMs: Number(process.env.GEMINI_TIMEOUT_MS || 15000),
     // Để trống khi chạy thật. Chỉ đặt khi kiểm thử với Gemini giả hoặc đi qua proxy.
     baseUrl: (process.env.GEMINI_BASE_URL || '').replace(/\/$/, ''),
   },
@@ -41,6 +41,8 @@ const env = {
   ai: {
     ragMinScore: Number(process.env.RAG_MIN_SCORE || 0.6),
     rateLimitPerMinute: Number(process.env.AI_RATE_LIMIT_PER_MINUTE || 10),
+    // Sinh poster (AI04) và nhãn cảm xúc (AI05) trên web. Mặc định tắt; "true" để bật khi có ai-service.
+    extras: process.env.AI_EXTRAS === 'true',
   },
 
   // Service Python chạy mô hình tự dựng (AI01, AI03, AI04, AI05) — xem ai-service/README.md

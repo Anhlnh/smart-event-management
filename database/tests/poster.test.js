@@ -15,6 +15,7 @@ Object.assign(process.env, {
   AI_SERVICE_TOKEN: randomUUID(),
   AI_RATE_LIMIT_PER_MINUTE: '100',
   GEMINI_API_KEY: '',
+  AI_EXTRAS: 'true',
 });
 const env = require('../../src/config/env');
 const db = require('../../src/config/db');
