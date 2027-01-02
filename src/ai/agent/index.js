@@ -57,6 +57,13 @@ function addCards(target, cards) {
   }
 }
 
+// AI03 đã đối chiếu số đoạn với tài liệu gốc. Số trong [n] là thứ tự đoạn, không phải số trang.
+function documentReply({ answer, citations }) {
+  const text = answer.replace(/ *\[\d+\](?:,? *\[\d+\])*/g, '').trim();
+  const sources = citations.map(({ title, page }) => (page ? `${title}, trang ${page}` : title));
+  return `${text}\n\nNguồn tham khảo\n${sources.map((s) => `• ${s}`).join('\n')}`;
+}
+
 // Giữ nguyên ID, số liệu, mã trạng thái và thẻ trên web. Chỉ bọc văn bản do bên ngoài cung cấp khi gửi Gemini.
 const TEXT_FIELDS = new Set([
   'title',
@@ -74,10 +81,33 @@ const TEXT_FIELDS = new Set([
   'answer',
 ]);
 
+// MySQL trả DATETIME theo giờ Việt Nam. Tính sẵn thứ trong tuần cho Gemini, không đổi dữ liệu thẻ và lịch sử.
+const vnTime = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  weekday: 'long',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function localTime(value) {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) {
+    value = new Date(value.replace(' ', 'T') + '+07:00');
+  }
+  return value instanceof Date && Number.isFinite(value.getTime()) ? vnTime.format(value) : null;
+}
+
 function toolData(value, field) {
   if (Array.isArray(value)) return value.map((item) => toolData(item, field));
   if (value && typeof value === 'object' && !(value instanceof Date)) {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, toolData(item, key)]));
+    const data = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, toolData(item, key)]));
+    for (const key of ['start', 'end']) {
+      const time = localTime(value[`${key}_at`]);
+      if (time) data[`${key}_local`] = time;
+    }
+    return data;
   }
   return typeof value === 'string' && TEXT_FIELDS.has(field) ? gemini.asData(field, value) : value;
 }
@@ -128,15 +158,26 @@ async function runAgentTurn({ user = null, guestKey = null, sessionId = null, me
         calls += 1;
         const out = await runTool(fc.name, fc.args, ctx);
         addCards(cards, out.cards);
-        if (out.handoff) handoff = out.handoff;
         // Giữ nguyên cả giá trị sai kiểu để bộ đánh giá chấm đúng tham số do mô hình sinh.
         await save(sid, 'tool', fc.name, { args: fc.args === undefined ? {} : fc.args, result: out.result });
+        // Phiên hỗ trợ đã mở. Không để lỗi ở lần gọi Gemini kế tiếp làm mất mã phiên của giao diện.
+        if (out.handoff) {
+          handoff = out.handoff;
+          reply = out.result.message;
+          break;
+        }
+        // Một câu chỉ hỏi tài liệu đã có câu trả lời kèm nguồn. Không nhờ Gemini đoán lại trang của DOCX.
+        if (calls === 1 && fnCalls.length === 1 && fc.name === 'ask_event_docs' && out.result.found) {
+          reply = documentReply(out.result);
+          break;
+        }
         result = toolData(out.result);
       }
       parts.push({
         functionResponse: { name: fc.name, response: { result }, ...(fc.id ? { id: fc.id } : {}) },
       });
     }
+    if (reply) break;
     contents.push({ role: 'user', parts });
   }
 

@@ -14,7 +14,8 @@ Object.assign(process.env, {
 const db = require('../../src/config/db');
 const gemini = require('../../src/ai/gemini');
 const { runAgentTurn } = require('../../src/ai/agent');
-const { runTool } = require('../../src/ai/agent/handlers');
+const { HANDLERS, runTool } = require('../../src/ai/agent/handlers');
+const { agentSystemPrompt } = require('../../src/ai/prompts/agent');
 const eventSearch = require('../../src/modules/events/events.search');
 const tickets = require('../../src/modules/tickets/tickets.service');
 const support = require('../../src/modules/support/support.service');
@@ -197,4 +198,73 @@ test('Tên hiển thị không vào chỉ dẫn, tên sự kiện chỉ được
   assert.equal(record.start_at, start);
   assert.equal(out.cards[0].title, title);
   assert.equal(saved[0].result.events[0].title, title);
+});
+
+test('Mốc năm của trợ lý đổi lúc nửa đêm Việt Nam dù máy chủ còn ở ngày 31/12 UTC', () => {
+  const before = agentSystemPrompt(null, new Date('2026-12-31T16:59:59Z'));
+  const after = agentSystemPrompt(null, new Date('2026-12-31T17:00:00Z'));
+  assert.match(before, /Năm nay là 2026.*năm tới" là 2027/);
+  assert.match(after, /Năm nay là 2027.*năm tới" là 2028.*năm ngoái" là 2026/);
+});
+
+test('Thời gian gửi Gemini dùng lịch Việt Nam cho sự kiện và vé, không sửa dữ liệu trả về', async (t) => {
+  const start = '2027-01-11 00:15:00';
+  const end = new Date('2027-01-11T17:30:00Z');
+  t.mock.method(eventSearch, 'search', async () => ({ events: [{ ...rows[0], start_at: start, end_at: end }] }));
+  t.mock.method(tickets, 'listMine', async () => ({
+    upcoming: [{ title: 'Vé', start_at: start, end_at: null }],
+    pending: [],
+  }));
+  const saved = mockTurn(t, [
+    { functionCalls: [{ name: 'get_my_tickets' }, { name: 'search_events', args: { query } }] },
+    { text: 'Thứ Hai.' },
+  ]);
+  const out = await runAgentTurn({ user: ctx.user, message: query });
+  const { contents } = gemini.generate.mock.calls.at(-1).arguments[0];
+  const [mine, found] = contents.at(-1).parts.map((p) => p.functionResponse.response.result);
+  const event = found.events[0];
+  assert.match(event.start_local, /00:15.*Thứ Hai.*11\/01\/2027/i);
+  assert.match(event.end_local, /00:30.*Thứ Ba.*12\/01\/2027/i);
+  assert.equal(mine.tickets[0].start_local, event.start_local);
+  assert.ok(!Object.hasOwn(mine.tickets[0], 'end_local'));
+  assert.equal(out.cards[0].start_at, start);
+  assert.ok(!Object.hasOwn(out.cards[0], 'start_local'));
+  assert.ok(!Object.hasOwn(saved[1].result.events[0], 'start_local'));
+});
+
+test('Đã chuyển nhân viên thì trả ngay mã phiên, không gọi lại Gemini hay chuyển trùng trong cùng lượt', async (t) => {
+  const transfer = t.mock.method(support, 'requestSupport', async () => ({
+    support_session_id: 50,
+    status: 'waiting',
+  }));
+  const call = { name: 'handoff_to_staff', args: {} };
+  const saved = mockTurn(t, [{ functionCalls: [call, call] }]);
+  const out = await runAgentTurn({ user: ctx.user, message: 'Gặp nhân viên' });
+  assert.equal(transfer.mock.callCount(), 1);
+  assert.equal(gemini.generate.mock.callCount(), 1);
+  assert.equal(saved.length, 1);
+  assert.equal(out.reply, saved[0].result.message);
+  assert.deepEqual(out.handoff, { support_session_id: 50 });
+  const payload = JSON.parse(db.query.mock.calls.at(-1).arguments[1][3]);
+  assert.deepEqual(payload.handoff, out.handoff);
+  assert.equal(payload.tool_calls, 1);
+});
+
+test('Trả đúng nguồn AI03 cho câu chỉ hỏi tài liệu, không lấy chỉ số đoạn làm trang của DOCX', async (t) => {
+  const result = {
+    found: true,
+    answer: 'Khai mạc lúc 8 giờ [2], [4].',
+    citations: [
+      { document_id: 11, title: 'Thể lệ.pdf', page: 3 },
+      { document_id: 12, title: 'Lịch trình.docx', page: null },
+    ],
+  };
+  t.mock.method(HANDLERS, 'ask_event_docs', async () => ({ result }));
+  const args = { event_id: 10, question: 'Khai mạc lúc nào?' };
+  const saved = mockTurn(t, [{ functionCalls: [{ name: 'ask_event_docs', args }] }]);
+  const out = await runAgentTurn({ guestKey: 'guest', message: args.question });
+  assert.equal(gemini.generate.mock.callCount(), 1);
+  assert.equal(out.reply, 'Khai mạc lúc 8 giờ.\n\nNguồn tham khảo\n• Thể lệ.pdf, trang 3\n• Lịch trình.docx');
+  assert.deepEqual(saved[0].result, result);
+  assert.equal(db.query.mock.calls.at(-1).arguments[1][2], out.reply);
 });

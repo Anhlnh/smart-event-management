@@ -147,8 +147,8 @@ async function main() {
     created.sessions.push(r.data.data.session_id);
 
     r = await b.api('POST', '/api/agent/chat', { session_id: u1.session_id, message: `thể lệ #${HACKATHON}` });
-    assert.match(r.data.data.reply, /"found":true/);
-    assert.match(r.data.data.reply, /"page":3/);
+    assert.match(r.data.data.reply, /^Theo tài liệu:/);
+    assert.match(r.data.data.reply, /Thể lệ Hackathon \(test\), trang 3/);
     r = await b.api('POST', '/api/agent/chat', { session_id: u1.session_id, message: 'chính sách hoàn vé' });
     assert.match(r.data.data.reply, /^Kết quả search_faq: \{"articles":\[\{"title"/);
     r = await b.api('POST', '/api/agent/chat', { session_id: u1.session_id, message: `chi tiết #${HACKATHON}` });
